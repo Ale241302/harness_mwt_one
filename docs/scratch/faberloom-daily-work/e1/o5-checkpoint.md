@@ -1,9 +1,9 @@
 # Punto de control — Ola O5 (E1: asignar, iterar, proponer)
 
 - Contrato: C-FL-04 · Etapa E1
-- Fecha: 2026-11-18
-- Rama de trabajo: `fix/guarda-operadores` publicada en `main` del fork `Ale241302/harness_mwt_one`
-- Estado global: **O5 parcial**. O5-01 a O5-05 entregados; O5-06A y O5-06B aprobados por revisión independiente; O5-07A parcial; O5-07B/C y O5-08 abiertos.
+- Fecha: 2026-11-23
+- Rama de trabajo: `feat/o5-close-e1` (sin publicar)
+- Estado global: **O5 técnicamente completo, READY_FOR_CEO**. O5-01 a O5-05 entregados; O5-06A/B aprobados por revisión independiente; O5-07A/B/C y R2-18 entregados en laboratorio; O5-08 preparado. PC3 no se firma ni se declara `CLOSED`.
 
 ## 1. Contratos entregados antes de esta sesión
 
@@ -21,7 +21,11 @@
 |---|---|---|
 | O5-06A activación humana | **PASS** revisión independiente ronda 2 | `teaching-activation.md`; `learning/tests/activation.spec.ts`; `view/tests/teachings.spec.ts` |
 | O5-06B ninguna ruta activa sola | **PASS** revisión independiente ronda 3 | `activation.spec.ts`; rechazo en tool, flujo y MCP; mirror y restore degradan a propuesta; el journal del mirror compara los bytes degradados y conserva la aprobación local frente al eco del par (`fb5a633db0`) |
-| O5-07A restore seguro | **parcial** | `restore-daily-state.md`; `backup/tests/restore-daily-state.spec.ts` |
+| O5-07A restore seguro | **entregado en laboratorio** | `restore-daily-state.md`; `backup/tests/restore-daily-state.spec.ts` |
+| O5-07B eventos, costos y topes | **entregado en laboratorio** | `execution/src/telemetry.ts`; `view/src/usage-report.ts`; `execution/tests/telemetry.spec.ts`; `view/tests/usage-report.spec.ts` |
+| O5-07C e2e de copias, telemétrica y no reactivación | **entregado en laboratorio** | `backup/tests/restore-daily-e2e.e2e.ts` |
+| R2-18 inventario y retirada de copias | **entregado para fixtures; procedimiento real escrito** | `scripts/audit-faberloom-copies.ts`; `scripts/audit-faberloom-copies.spec.ts` |
+| O5-08 demos a–d y paquete PC3 | **READY_FOR_CEO** | `docs/e1/demos-a-d.md`; `docs/e1/pc3-package.md` |
 
 ## 3. Huecos reales que la ola encontró
 
@@ -33,16 +37,21 @@
 | Una copia restaurada devolvía lecciones activas | `backup/src/index.ts` | Plan diario siempre aplicado |
 | El mirror replicaba lecciones activas | `mirror/src/sync.ts` | Llegan como propuesta |
 | El journal del mirror comparaba la fila activa con la degradada | `mirror/src/index.ts` | El hash usa los mismos bytes degradados; una edición del par sí llega |
+| La copia no incluía reglas de asignación, correcciones, propuestas ni cursores del tablero | `backup/src/spec.ts` | Se capturan; el outbox y las reservas de efecto no, para no reemitir un envío |
+| Una regla de asignación restaurada volvía a clasificar sin persona | `backup/src/restore-plan.ts` | Se suspende con `revokedAt` en el restore y se informa `RULES_REQUIRE_APPROVAL` |
+| `emailImage` no resolvía el host: un dominio público que resolvía a `127.0.0.1` pasaba | `view/src/index.ts` | Guardia compartida con `download.ts`: resuelve, rechaza cualquier respuesta privada, fija el socket y repite la comprobación en cada redirección |
+| Copia de servidores MCP | **corregido en esta sesión** | `backup/src/spec.ts` declaraba `faberloom_mcp: ['tokens']`; el dominio real es `faberloom_mcp_registry.servers`. Prueba: `backup/tests/backup-secrets.spec.ts` |
+| Contraseña del buzón en la copia | **corregido en esta sesión** | `ConnectionRecord.secret` viajaba en claro en el payload; ahora se redacta en el capture y en el restore, el dueño la reingresa y el plan lo avisa (`CONNECTION_SECRETS_REQUIRE_REENTRY`). Sin cambio de formato ni migración. |
+| Los contadores de trabajo no sobrevivían ni tenían denominadores | — | `faberloom_telemetry` con una fila por hecho y reporte con denominadores separados |
 
 ## 4. Lo que falta, con dueño
 
 | Pendiente | Dueño | Disparador |
 |---|---|---|
-| O5-07B eventos, costos y límites durables con denominadores y avisos | E1 | Antes de PC3 |
-| O5-07C e2e de copias, restore, telemetría y no reactivación | E1 | Tras 07A/07B |
-| O5-08 demos a–d, DC-4 y paquete PC3 | CEO + E1 | Requiere observación del CEO y `AUTH-REAL-READ` |
-| Inventario y retirada de copias del piloto | OPS/CEO | Antes de PC3 |
-| e2e de navegador propuesta → aprobación → uso | E1 | Puede entrar con 07C |
-| Límite de ejecución que detiene y avisa | E1 | O5-07B |
+| Observación del CEO sobre las demos a–d | CEO | Antes de PC3; `docs/e1/demos-a-d.md` |
+| `AUTH-REAL-READ` y verificación real de solo lectura en ambos buzones | CEO + E1 | PC3 |
+| Decisión `DC-4` (valor de E1, doble trabajo) | CEO | Con las demos y el período real |
+| Decisión escrita sobre concesiones restauradas | CEO + E1 | Antes de PC3 |
+| Retirada de las copias reales del piloto | OPS/CEO | Procedimiento en `docs/e1/pc3-package.md` §4 |
 
-O5-08 no se puede cerrar por el agente: las demos y PC3 exigen al CEO y la autorización de lectura real.
+O5-08 no se puede cerrar por el agente: las demos y PC3 exigen al CEO y la autorización de lectura real. La parte técnica está en `READY_FOR_CEO`; ninguna de estas filas se marca como cumplida sin firma.
