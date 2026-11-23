@@ -14,6 +14,7 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import type { KvTable } from '@deepseek-ai/dsh-storage-domain'
 import { backupDomainSpec, FABERLOOM_BACKUP_DOMAINS, type AppliedMigrationRecord, type BackupRecord } from './spec.ts'
 import { planDailyRestore } from './restore-plan.ts'
+import { redactRecord } from './redaction.ts'
 import type { Domain } from '@deepseek-ai/dsh-storage-domain'
 import type {
   FaberLoomBackupDomainDigest,
@@ -246,7 +247,7 @@ export class FaberLoomBackup extends Service {
       const tableDigests: FaberLoomBackupTableDigest[] = []
       for (const tableName of tables) {
         const records: Record<string, unknown> = {}
-        for (const [key, value] of live.table(tableName).entries()) records[key] = value
+        for (const [key, value] of live.table(tableName).entries()) records[key] = redactRecord(domainName, tableName, value).record
         domainPayload[tableName] = records
         tableDigests.push({
           domain: domainName,
@@ -354,7 +355,7 @@ export class FaberLoomBackup extends Service {
     if (sha256(record.payload) !== record.digest) {
       throw new Error(`faberloom: backup ${id} failed its integrity check; refusing to restore`)
     }
-    const { payload, plan } = planDailyRestore(JSON.parse(record.payload) as BackupPayload)
+    const { payload, plan } = planDailyRestore(JSON.parse(record.payload) as BackupPayload, new Date().toISOString())
     const tables: FaberLoomRestoreTable[] = []
     const skipped: FaberLoomRestoreSkip[] = []
     for (const [domainName, domainTables] of Object.entries(payload)) {

@@ -17,13 +17,15 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 export const FABERLOOM_BACKUP_DOMAINS: Readonly<Record<string, readonly string[]>> = {
   faberloom_spaces: ['spaces', 'files'],
   faberloom_agents: ['models', 'agents', 'selections', 'outcomes'],
-  faberloom_board: ['items'],
+  faberloom_board: ['items', 'keys', 'drafts', 'iteration_drafts', 'references'],
   faberloom_routines: ['routines', 'routine_versions', 'executions', 'effects', 'sources', 'event_keys'],
-  faberloom_memory: ['teachings', 'teaching_versions', 'teaching_activations', 'capture_failures', 'performance', 'late_errors'],
+  faberloom_memory: ['teachings', 'teaching_versions', 'teaching_activations', 'capture_failures', 'performance', 'late_errors', 'corrections', 'candidates'],
+  faberloom_assignment: ['rules'],
   faberloom_grants: ['grants'],
   faberloom_connections: ['connections'],
-  faberloom_mcp: ['tokens'],
+  faberloom_mcp_registry: ['servers'],
   faberloom_inbound: ['cursors'],
+  faberloom_telemetry: ['events'],
 }
 
 /** Durable backup record: one captured snapshot with its manifest and digest. */

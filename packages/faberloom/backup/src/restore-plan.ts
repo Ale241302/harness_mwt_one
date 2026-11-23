@@ -7,6 +7,8 @@
  * @module @deepseek-ai/dsh-faberloom-backup/restore-plan
  */
 
+import { redactPayload } from './redaction.ts'
+
 /** Canonical payload of one backup, as captured from the storage domains. */
 export type RestorePayload = Record<string, Record<string, Record<string, unknown>>>
 
@@ -15,6 +17,8 @@ export type RestoreReviewReason =
   | 'ROUTINES_PAUSED'
   | 'EXECUTIONS_DETACHED'
   | 'TEACHINGS_REQUIRE_APPROVAL'
+  | 'RULES_REQUIRE_APPROVAL'
+  | 'CONNECTION_SECRETS_REQUIRE_REENTRY'
   | 'ACCESS_RESTORED'
   | 'COPIES_NOT_REPLICATED'
 
@@ -51,6 +55,12 @@ export interface FaberLoomRestorePlan {
     readonly routinesPaused: number
     readonly executionsDetached: number
     readonly teachingsProposed: number
+    /** Restored assignment rules that were active and now wait for a person. */
+    readonly rulesSuspended: number
+    /** Connection secrets the copy carried and the restore left out. */
+    readonly connectionSecretsRedacted: number
+    /** Restored connection rows whose credential the owner must retype. */
+    readonly connectionsRestored: number
     readonly accessRestored: number
     readonly copiesWithheld: number
   }
@@ -75,19 +85,52 @@ function write(payload: RestorePayload, domain: string, table: string, key: stri
  * The input payload is never mutated. Domains the product does not back up are
  * ignored; a payload that carries the backup domain itself has it withheld, so
  * a restore can never duplicate the copies.
+ *
+ * A restored assignment rule that was not revoked resumes classifying new mail,
+ * so the plan revokes it at the restore instant: the rule and its criterion stay
+ * auditable and the owner must authorize it again, exactly as a lesson needs a
+ * new approval.
  * @param original - the verified payload read from the backup.
+ * @param at - ISO-8601 instant the restore happens; the revocation stamp of a
+ *   restored active rule. Defaults to now.
  * @returns the safe payload and its plan.
  */
-export function planDailyRestore(original: RestorePayload): { payload: RestorePayload; plan: FaberLoomRestorePlan } {
+export function planDailyRestore(
+  original: RestorePayload,
+  at: string = new Date().toISOString(),
+): { payload: RestorePayload; plan: FaberLoomRestorePlan } {
   const payload = structuredClone(original)
   const changes: RestorePlanChange[] = []
   const counts = {
     routinesPaused: 0,
     executionsDetached: 0,
     teachingsProposed: 0,
+    rulesSuspended: 0,
+    connectionSecretsRedacted: 0,
+    connectionsRestored: 0,
     accessRestored: 0,
     copiesWithheld: 0,
   }
+
+  // A copy captured before redaction existed, or produced by another path, may
+  // still carry a mailbox password. The restore drops it and says so, so the
+  // value never reaches the live domain again.
+  for (const change of redactPayload(payload)) {
+    changes.push({
+      domain: change.domain,
+      table: change.table,
+      key: change.key,
+      field: change.field,
+      from: '<stored>',
+      to: null,
+      reason: 'CONNECTION_SECRETS_REQUIRE_REENTRY',
+    })
+    counts.connectionSecretsRedacted += 1
+  }
+
+  // A copy never carries a mailbox password, so every restored connection has
+  // to be confirmed by its owner before it can authenticate again.
+  counts.connectionsRestored = Object.keys(payload['faberloom_connections']?.['connections'] ?? {}).length
 
   const routines = payload['faberloom_routines']?.['routines'] ?? {}
   for (const [key, record] of Object.entries(routines)) {
@@ -122,6 +165,14 @@ export function planDailyRestore(original: RestorePayload): { payload: RestorePa
   const grants = payload['faberloom_grants']?.['grants'] ?? {}
   for (const record of Object.values(grants)) if (field(record, 'revoked') !== true) counts.accessRestored += 1
 
+  const rules = payload['faberloom_assignment']?.['rules'] ?? {}
+  for (const [key, record] of Object.entries(rules)) {
+    if (field(record, 'revokedAt') !== null && field(record, 'revokedAt') !== undefined) continue
+    write(payload, 'faberloom_assignment', 'rules', key, { ...record as Record<string, unknown>, revokedAt: at, updatedAt: at })
+    changes.push({ domain: 'faberloom_assignment', table: 'rules', key, field: 'revokedAt', from: null, to: at, reason: 'RULES_REQUIRE_APPROVAL' })
+    counts.rulesSuspended += 1
+  }
+
   if (payload['faberloom_backup'] !== undefined) {
     counts.copiesWithheld = Object.values(payload['faberloom_backup']).reduce((total, table) => total + Object.keys(table).length, 0)
     delete payload['faberloom_backup']
@@ -131,11 +182,19 @@ export function planDailyRestore(original: RestorePayload): { payload: RestorePa
   if (counts.routinesPaused > 0) review.push('ROUTINES_PAUSED')
   if (counts.executionsDetached > 0) review.push('EXECUTIONS_DETACHED')
   if (counts.teachingsProposed > 0) review.push('TEACHINGS_REQUIRE_APPROVAL')
+  if (counts.rulesSuspended > 0) review.push('RULES_REQUIRE_APPROVAL')
+  if (counts.connectionSecretsRedacted > 0 || counts.connectionsRestored > 0) review.push('CONNECTION_SECRETS_REQUIRE_REENTRY')
   if (counts.accessRestored > 0) review.push('ACCESS_RESTORED')
   review.push('COPIES_NOT_REPLICATED')
 
   return {
     payload,
-    plan: { degraded: changes.length > 0, mode: 'read-only-until-review', review, changes, counts },
+    plan: {
+      degraded: changes.length > 0 || counts.connectionsRestored > 0,
+      mode: 'read-only-until-review',
+      review,
+      changes,
+      counts,
+    },
   }
 }

@@ -18,6 +18,9 @@
       "path": "../../../vendor/schemastery"
     },
     {
+      "path": "../../storage/storage-domain"
+    },
+    {
       "path": "../routines"
     },
     {

@@ -42,6 +42,39 @@ interface MwtWriteService {
     ref?: string,
   ): Promise<FaberLoomMwtProposalRow>
 }
+
+/** The spend source the usage report folds. */
+interface AgentCostService {
+  costs(filter: { readonly since?: string }): Promise<{
+    readonly currency: string | undefined
+    readonly total: number
+    readonly records: number
+    readonly partial: boolean
+    readonly byModel: readonly CostBucket[]
+    readonly byAgent: readonly CostBucket[]
+    readonly byTask: readonly CostBucket[]
+  }>
+}
+
+/**
+ * Project the agents cost summary into the day's spend, keeping every grouping
+ * so the report can show where the money went.
+ * @param summary - the summary the agents catalog returned.
+ * @returns known spend, its unknown part, and the three groupings.
+ */
+function daySpend(summary: {
+  readonly currency: string | undefined
+  readonly total: number
+  readonly records: number
+  readonly partial: boolean
+  readonly byModel: readonly CostBucket[]
+  readonly byAgent: readonly CostBucket[]
+  readonly byTask: readonly CostBucket[]
+}): { total: number; currency: string | undefined; partial: boolean; records: number; groups: readonly UsageCostGroup[] } {
+  const groups: UsageCostGroup[] = [...summary.byModel, ...summary.byAgent, ...summary.byTask]
+    .map(bucket => ({ by: bucket.by, key: bucket.key, cost: bucket.cost, records: bucket.records, partial: bucket.partial }))
+  return { total: summary.total, currency: summary.currency, partial: summary.partial, records: summary.records, groups }
+}
 // Type-only: the LLM service merge and the message frame the drafting call sends.
 import type {} from '@deepseek-ai/dsh-llm'
 import type { Message } from '@deepseek-ai/dsh-llm'
@@ -62,6 +95,9 @@ import { shapeExperience, type ExperienceSource } from '@deepseek-ai/dsh-faberlo
 import type { CorrectionInput, LearningActor, LearningScope } from '@deepseek-ai/dsh-faberloom-learning'
 import type {} from '@deepseek-ai/dsh-faberloom-learning'
 import type { FaberLoomAccess, SignatureStatus } from '@deepseek-ai/dsh-faberloom-access'
+import { buildUsageReport, type FaberLoomUsageReport, type UsageCostGroup } from './usage-report.ts'
+import { fetchEmailImage } from './email-image.ts'
+import { utcDayWindow } from '@deepseek-ai/dsh-faberloom-execution'
 import type {} from '@deepseek-ai/dsh-faberloom-mcp-server'
 // Type-only: the owner's MCP server registry, its probe, and the input it saves.
 import type { FaberLoomMcpRegistry, FaberLoomMcpServer, McpServerInput } from '@deepseek-ai/dsh-faberloom-mcp-registry'
@@ -1338,34 +1374,6 @@ function signatureRow(status: SignatureStatus): FaberLoomSignatureRow {
     expiresAt: status.expiresAt,
     signedBy: status.signedBy,
   }
-}
-
-/** Largest image the mail reader inlines through the Host, in bytes. */
-const EMAIL_IMAGE_MAX_BYTES = 4_000_000
-
-/** Milliseconds the Host waits for one remote image before giving up. */
-const EMAIL_IMAGE_TIMEOUT_MS = 8_000
-
-/**
- * Whether the Host must refuse to fetch an address on the owner's behalf: a
- * loopback, link-local, or private host could reach this deployment's own
- * services from inside the network.
- * @param hostname - the URL host to test.
- * @returns true when the address stays on the private network.
- */
-function isPrivateImageHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/gu, '')
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal')) return true
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(host)
-  if (ipv4 !== null) {
-    const first = Number(ipv4[1])
-    const second = Number(ipv4[2])
-    return first === 0 || first === 10 || first === 127
-      || (first === 169 && second === 254)
-      || (first === 172 && second >= 16 && second <= 31)
-      || (first === 192 && second === 168)
-  }
-  return host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80')
 }
 
 /**
@@ -5354,39 +5362,7 @@ export class FaberLoomViewService extends TypertRemoteService {
     // Reading mail is allowed for a reader identity, but the fetch still acts
     // for this deployment, so an identity must be present.
     this.actor()
-    let url: URL
-    try {
-      url = new URL(source)
-    } catch {
-      throw new Error('faberloom: the image address is not a URL')
-    }
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-      throw new Error('faberloom: only http and https images are fetched')
-    }
-    if (isPrivateImageHost(url.hostname)) throw new Error('faberloom: the image address points at a private host')
-    const response = await fetch(url, {
-      redirect: 'follow',
-      signal: AbortSignal.timeout(EMAIL_IMAGE_TIMEOUT_MS),
-      // Image CDNs commonly answer 403 to a client that sends neither a
-      // browser user agent nor a referer; the request carries no cookies.
-      headers: {
-        accept: 'image/*',
-        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
-        referer: `${url.origin}/`,
-      },
-    })
-    if (!response.ok) throw new Error(`faberloom: the image answered ${String(response.status)}`)
-    // A redirect may land somewhere the first check could not see.
-    if (response.url.length > 0 && isPrivateImageHost(new URL(response.url).hostname)) {
-      throw new Error('faberloom: the image redirected to a private host')
-    }
-    const mediaType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
-    if (!mediaType.startsWith('image/')) throw new Error('faberloom: the address is not an image')
-    const bytes = Buffer.from(await response.arrayBuffer())
-    if (bytes.byteLength === 0 || bytes.byteLength > EMAIL_IMAGE_MAX_BYTES) {
-      throw new Error('faberloom: the image is empty or larger than the reader accepts')
-    }
-    return { mediaType, dataBase64: bytes.toString('base64') }
+    return await fetchEmailImage(source)
   }
 
   /**
@@ -8353,6 +8329,32 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
+   * Today's usage: the autonomous runs that settled, what the experience filter
+   * proposed, omitted, or could not tell, the recorded spend, and the configured
+   * daily ceilings. Every counter that no producer observed comes back unknown
+   * with its reason; a cost without a rate never contributes zero.
+   * @returns the report the operations panel renders.
+   */
+  @Remote('usageReport')
+  async usageReport(): Promise<FaberLoomUsageReport> {
+    const actor = this.actor()
+    const now = new Date()
+    const period = utcDayWindow(now)
+    const executions: FaberLoomExecutions | undefined = this.ctx.get('faberloomExecutions')
+    const events = executions === undefined ? [] : await executions.usageEvents(actor.id, period)
+    const agents: AgentCostService | undefined = this.ctx.get('faberloomAgents')
+    const spend = agents === undefined ? null : daySpend(await agents.costs({ since: period.from }))
+    return buildUsageReport({
+      ownerId: actor.id,
+      period,
+      events,
+      spend,
+      limits: executions === undefined ? {} : executions.workLimits(),
+      now,
+    })
+  }
+
+  /**
    * Start a manual run of one active routine.
    * @param routineId - routine to run.
    * @returns the refreshed executions of that routine.
@@ -9035,7 +9037,23 @@ export class FaberLoomViewService extends TypertRemoteService {
         })
       }
     }
-    return shapeExperience(query, sources)
+    const answer = shapeExperience(query, sources)
+    const executions: FaberLoomExecutions | undefined = this.ctx.get('faberloomExecutions')
+    if (executions !== undefined) {
+      try {
+        await executions.recordExperience(actor.id, {
+          ref: `${spaceId}:${randomUUID()}`,
+          outcome: answer.kind === 'suggest' ? 'proposed' : 'omitted',
+          at: new Date().toISOString(),
+          reason: answer.kind === 'suggest' ? null : 'abstained',
+        })
+      } catch (error) {
+        // The panel's answer is the product; a telemetry write that fails is
+        // reported and never withholds the answer.
+        this.ctx.logger.warn(`faberloom: experience telemetry failed: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+    return answer
   }
 
   /**

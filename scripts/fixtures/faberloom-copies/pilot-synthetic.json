@@ -1,0 +1,67 @@
+{
+  "ownerId": "piloto@muitowork.com",
+  "capturedAt": "2026-11-23T08:00:00.000Z",
+  "stores": [
+    {
+      "id": "mirror-journal",
+      "kind": "mirror",
+      "destination": "harness.mwt.one/mirror-journal",
+      "synthetic": true,
+      "status": "active",
+      "records": 4,
+      "retentionDays": 90,
+      "containsSecrets": false,
+      "access": ["ops"],
+      "replicatedTo": ["harness.mwt.one"],
+      "capturedAt": "2026-11-20T10:00:00.000Z"
+    },
+    {
+      "id": "local-backup",
+      "kind": "backup",
+      "destination": "dsn-home/faberloom_backup",
+      "synthetic": true,
+      "status": "active",
+      "records": 12,
+      "retentionDays": 30,
+      "containsSecrets": false,
+      "access": ["owner"],
+      "capturedAt": "2026-11-22T10:00:00.000Z"
+    },
+    {
+      "id": "cfg-export",
+      "kind": "export",
+      "destination": "s3://pilot-cfg/2026-11",
+      "synthetic": true,
+      "status": "active",
+      "records": 1,
+      "retentionDays": 30,
+      "containsSecrets": true,
+      "access": ["ops"],
+      "capturedAt": "2026-11-21T10:00:00.000Z"
+    },
+    {
+      "id": "old-dump",
+      "kind": "dump",
+      "destination": "/var/backups/faberloom-2026-09",
+      "synthetic": true,
+      "status": "active",
+      "records": 400,
+      "retentionDays": 30,
+      "containsSecrets": false,
+      "access": ["ops"],
+      "capturedAt": "2026-09-01T10:00:00.000Z"
+    },
+    {
+      "id": "retired-export",
+      "kind": "export",
+      "destination": "s3://pilot-cfg/2026-08",
+      "synthetic": true,
+      "status": "retired",
+      "records": 0,
+      "retentionDays": 30,
+      "containsSecrets": true,
+      "access": ["ops"],
+      "capturedAt": "2026-08-01T10:00:00.000Z"
+    }
+  ]
+}

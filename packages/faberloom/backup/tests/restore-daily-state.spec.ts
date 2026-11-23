@@ -103,6 +103,26 @@ describe('safe daily restore plan (O5-07A)', () => {
     expect(original.faberloom_routines.routines.r1.status).toBe('active')
   })
 
+  it('suspends a restored assignment rule and keeps a revoked one revoked', () => {
+    const { payload, plan } = planDailyRestore({
+      faberloom_assignment: {
+        rules: {
+          r1: { revokedAt: null, updatedAt: NOW },
+          r2: { revokedAt: '2026-11-01T00:00:00.000Z', updatedAt: NOW },
+        },
+      },
+    }, '2026-11-20T12:00:00.000Z')
+
+    expect(payload['faberloom_assignment']?.['rules']?.['r1']).toMatchObject({
+      revokedAt: '2026-11-20T12:00:00.000Z',
+      updatedAt: '2026-11-20T12:00:00.000Z',
+    })
+    expect(payload['faberloom_assignment']?.['rules']?.['r2']).toMatchObject({ revokedAt: '2026-11-01T00:00:00.000Z' })
+    expect(plan.counts.rulesSuspended).toBe(1)
+    expect(plan.review).toContain('RULES_REQUIRE_APPROVAL')
+    expect(plan.changes.map(change => `${change.table}:${change.key}:${change.field}`)).toEqual(['rules:r1:revokedAt'])
+  })
+
   it('restores a captured medium without reviving a routine or a lesson', async () => {
     const { backup, memory } = await harness()
     await memory.table('teachings').put('t1', teaching('active'))

@@ -153,6 +153,12 @@
       name: '@deepseek-ai/dsh-faberloom-execution'
       config:
         ownerId: anonymous
+        # Techos diarios de trabajo autónomo (O5-07B). Cero apaga cada techo.
+        # El techo de gasto lee los registros de selección del catálogo de
+        # agentes; si el gasto no se puede observar, la autonomía se detiene y
+        # avisa en vez de contar un costo desconocido como cero.
+        maxRunsPerDay: !!js Number(process.env.FABERLOOM_MAX_RUNS_PER_DAY ?? '0') || 0
+        maxCostPerDay: !!js Number(process.env.FABERLOOM_MAX_COST_PER_DAY ?? '0') || 0
 
     # Recepcion de correo del buzon del usuario (IMAP configurado en Conexiones).
     - id: faberloom-inbound

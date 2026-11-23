@@ -25,6 +25,37 @@ import type {} from '@deepseek-ai/dsh-faberloom-board'
 import type {} from '@deepseek-ai/dsh-faberloom-connections'
 // Type-only: alerts are internal notices since E1; nothing is mailed.
 import type {} from '@deepseek-ai/dsh-faberloom-notices'
+import {
+  TelemetryStore,
+  evaluateWorkLimits,
+  utcDayWindow,
+  workLimitNotice,
+  type DaySpend,
+  type TelemetryEventRecord,
+  type TelemetryExperienceOutcome,
+  type WorkLimitStop,
+  type WorkLimits,
+} from './telemetry.ts'
+
+export {
+  TelemetryStore,
+  evaluateWorkLimits,
+  utcDayWindow,
+  workLimitNotice,
+  workLimitRows,
+  telemetryDomainSpec,
+  telemetryEventRecord,
+  type DaySpend,
+  type TelemetryEventRecord,
+  type TelemetryExperienceOutcome,
+  type TelemetryFilter,
+  type TelemetryKind,
+  type TelemetryRunOutcome,
+  type WorkLimitCode,
+  type WorkLimits,
+  type WorkLimitRow,
+  type WorkLimitStop,
+} from './telemetry.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -46,6 +77,17 @@ export interface Config {
    * how many were held back.
    */
   alertWindowMs?: number
+  /**
+   * Autonomous runs one UTC day may settle before the dispatcher stops starting
+   * work. Absent or zero disables the ceiling.
+   */
+  maxRunsPerDay?: number
+  /**
+   * Known spend one UTC day may reach before the dispatcher stops starting
+   * work. Absent or zero disables the ceiling. When the configured ceiling
+   * cannot be checked against observed spend, the dispatcher stops and says so.
+   */
+  maxCostPerDay?: number
 }
 
 /** Schemastery configuration for the dispatcher. */
@@ -54,6 +96,8 @@ export const Config: z<Config> = z.object({
   enabled: z.boolean(),
   intervalMs: z.number(),
   alertWindowMs: z.natural().default(6 * 60 * 60 * 1000),
+  maxRunsPerDay: z.natural(),
+  maxCostPerDay: z.number(),
 })
 
 /** Shortest pass interval the dispatcher accepts. */
@@ -75,6 +119,19 @@ export interface DispatchReport {
 
 /** Longest a `recurrence` match may ask for, so a typo cannot schedule a year. */
 const MAX_INTERVAL_MS = 31 * 24 * 60 * 60 * 1000
+
+/**
+ * The spend source the cost ceiling reads. The agents catalog owns the durable
+ * selection records; this port keeps the dispatcher from depending on it.
+ */
+interface CostSource {
+  costs(filter: { readonly since?: string }): Promise<{
+    readonly total: number
+    readonly currency: string | undefined
+    readonly partial: boolean
+    readonly records: number
+  }>
+}
 
 /** One routine's liveness, as the panel and the gateway metrics read it. */
 export interface RoutineHealth {
@@ -328,11 +385,17 @@ function localMinuteKey(local: LocalParts): string {
 
 /** The persistent driver over the routines engine. */
 export class FaberLoomExecutions extends Service {
-  static inject = ['faberloomRoutines']
+  static inject = ['faberloomRoutines', 'storageDomain']
 
   private running = false
 
   private readonly reported = new Set<string>()
+
+  /** The durable telemetry store, opened on first use. */
+  private telemetryStore: TelemetryStore | undefined
+
+  /** Last limit code this process announced, so one closed day alerts once. */
+  private lastLimitKey: string | null = null
 
   /** Executions dead-lettered to the board since this process started. */
   private deadLettered = 0
@@ -386,6 +449,11 @@ export class FaberLoomExecutions extends Service {
    * Run one pass. Acquires the engine's dispatcher lock first, so an overlapping
    * pass — a timer tick during a manual call, or the same owner served twice —
    * reports `another pass is running` instead of starting work twice.
+   *
+   * Before starting anything the pass records the executions that already
+   * settled and checks the configured daily ceilings. A closed ceiling starts no
+   * work and reports `limit:<code>`; uncertain effects are still reconciled,
+   * because leaving them pending would be worse than the stop itself.
    * @param now - the instant this pass considers current.
    * @returns what the pass did.
    */
@@ -395,7 +463,20 @@ export class FaberLoomExecutions extends Service {
     if (this.running || !this.ctx.faberloomRoutines.acquireLock()) return report('another pass is running')
     this.running = true
     try {
-      const started = await this.startDue(ownerId, now)
+      const executions = await this.ctx.faberloomRoutines.listExecutions()
+      await this.telemetry().syncRuns(ownerId, executions)
+      const window = utcDayWindow(now)
+      const used = await this.telemetry().runsBetween(ownerId, window)
+      const stop = await this.workLimitStop(now, used)
+      if (stop !== null) {
+        await this.announceLimit(ownerId, stop, now)
+        const reconciled = await this.reconcile()
+        return { skipped: `limit:${stop.code}`, started: [], advanced: [], reconciled, expired: [] }
+      }
+      const remaining = this.config.maxRunsPerDay === undefined || this.config.maxRunsPerDay <= 0
+        ? null
+        : Math.max(0, this.config.maxRunsPerDay - used)
+      const started = await this.startDue(ownerId, now, remaining)
       const { resumed } = await this.ctx.faberloomRoutines.tick({ events: [], now: now.toISOString() })
       const reconciled = await this.reconcile()
       const expired = await this.ctx.faberloomRoutines.expireWaits(now)
@@ -407,12 +488,124 @@ export class FaberLoomExecutions extends Service {
     }
   }
 
-  /** Start the active routines whose `date` or `recurrence` trigger is due. */
-  private async startDue(ownerId: string, now: Date): Promise<string[]> {
+  /** The durable telemetry store, opened on first use. */
+  private telemetry(): TelemetryStore {
+    this.telemetryStore ??= new TelemetryStore(this.ctx)
+    return this.telemetryStore
+  }
+
+  /**
+   * The configured daily ceilings, so the report shows what the dispatcher
+   * enforces instead of a second copy of the deployment's numbers.
+   * @returns the ceilings this deployment configured; absent ones are omitted.
+   */
+  workLimits(): WorkLimits {
+    return { maxRunsPerDay: this.config.maxRunsPerDay, maxCostPerDay: this.config.maxCostPerDay }
+  }
+
+  /**
+   * The rows the usage report folds for one period.
+   * @param ownerId - the owning identity.
+   * @param period - inclusive start and exclusive end.
+   * @returns the stored rows, oldest first.
+   */
+  async usageEvents(ownerId: string, period: { readonly from: string; readonly until: string }): Promise<TelemetryEventRecord[]> {
+    return await this.telemetry().list(ownerId, { since: period.from, until: period.until })
+  }
+
+  /**
+   * Record what the experience filter did for one request. The filter is the
+   * only producer that knows whether it proposed or abstained, so the report
+   * reads it here instead of inferring it later.
+   * @param ownerId - the owning identity.
+   * @param input - origin reference, outcome, instant, and optional reason.
+   * @returns the stored row.
+   */
+  async recordExperience(
+    ownerId: string,
+    input: { readonly ref: string; readonly outcome: TelemetryExperienceOutcome; readonly at: string; readonly reason?: string | null },
+  ): Promise<TelemetryEventRecord> {
+    return await this.telemetry().record({
+      ownerId,
+      kind: 'experience',
+      ref: input.ref,
+      outcome: input.outcome,
+      at: input.at,
+      reason: input.reason ?? null,
+    })
+  }
+
+  /**
+   * The configured ceilings evaluated against today's started runs and spend.
+   * @param now - the instant the decision reads.
+   * @param runs - runs started today, counted from the stored rows.
+   * @returns the closed window, or null when work may go on.
+   */
+  async workLimitStop(now: Date, runs: number): Promise<WorkLimitStop | null> {
+    const limits = this.workLimits()
+    if (limits.maxRunsPerDay === undefined && limits.maxCostPerDay === undefined) return null
+    const window = utcDayWindow(now)
+    let spend: DaySpend | null = null
+    if (limits.maxCostPerDay !== undefined && limits.maxCostPerDay > 0) {
+      const agents = this.ctx.get('faberloomAgents') as CostSource | undefined
+      if (agents !== undefined) {
+        const summary = await agents.costs({ since: window.from })
+        spend = {
+          total: summary.total,
+          currency: summary.currency,
+          partial: summary.partial,
+          records: summary.records,
+        }
+      }
+    }
+    return evaluateWorkLimits({ runs, spend, limits, now })
+  }
+
+  /** Store and publish one closed window, once per process and ceiling. */
+  private async announceLimit(ownerId: string, stop: WorkLimitStop, now: Date): Promise<void> {
+    const key = `${stop.code}:${utcDayWindow(now).from}`
+    if (this.lastLimitKey === key) return
+    this.lastLimitKey = key
+    await this.telemetry().record({
+      ownerId,
+      kind: 'limit',
+      ref: key,
+      outcome: stop.code,
+      at: now.toISOString(),
+      reason: stop.message,
+    })
+    const notices = this.ctx.get('faberloomNotices')
+    if (notices === undefined) return
+    const notice = workLimitNotice(stop)
+    try {
+      await notices.publish({
+        ownerId,
+        kind: 'work-limit',
+        title: notice.title,
+        body: notice.body,
+        source: `limit:${stop.code}`,
+        dedupeKey: key,
+      })
+    } catch (error) {
+      this.ctx.logger.warn(`faberloom: the limit notice failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
+
+  /**
+   * Start the active routines whose `date` or `recurrence` trigger is due.
+   * @param ownerId - the owning identity.
+   * @param now - the instant this pass considers current.
+   * @param remaining - new runs this pass may still start, or null for no cap.
+   */
+  private async startDue(ownerId: string, now: Date, remaining: number | null): Promise<string[]> {
     const started: string[] = []
     const executions = await this.ctx.faberloomRoutines.listExecutions()
     for (const routine of await this.ctx.faberloomRoutines.listRoutines(ownerId)) {
       if (routine.status !== 'active') continue
+      if (remaining !== null && started.length >= remaining) {
+        this.ctx.logger.info(`faberloom: the daily run limit left no budget for ${String(routine.id)}; it stays not started`)
+        break
+      }
       // A routine mirrored from the desktop can carry a step that edits a
       // local file. The VPS must not start it: the step would fail against a
       // path that only exists on the owner's PC. The desktop dispatcher still
@@ -454,6 +647,9 @@ export class FaberLoomExecutions extends Service {
         if (!result.deduped) {
           started.push(`${String(routine.id)}:${occurrence.key}`)
           active += 1
+          // The next routine's guard stops the pass once the day's budget is
+          // spent; an earlier dedupe hit does not consume budget.
+          if (remaining !== null && started.length >= remaining) break
         }
       }
     }
@@ -512,7 +708,7 @@ export class FaberLoomExecutions extends Service {
         const stepRef = review.stepId === null ? null : `step:${review.stepId}`
         let duplicate = false
         try {
-          const open = await board.list({ id: review.ownerId } as never, { state: 'PENDIENTE_CRITERIO' })
+          const open = await board.list({ id: review.ownerId }, { state: 'PENDIENTE_CRITERIO' })
           duplicate = open.some(item => item.routineId === review.routineId
             && /^dead letter/iu.test(item.title)
             && (stepRef === null || (item.evidence ?? []).includes(stepRef)))
