@@ -1,0 +1,6 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob hash of each
+# side as of the last confirmed-consistent state. Both languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-11-23-faberloom-work-telemetry-and-daily-ceilings.md
+2026-11-23-faberloom-work-telemetry-and-daily-ceilings.md: 7f6dc0e63cfec35dbd95c7c7a42ccf15ccac65a5
+2026-11-23-faberloom-work-telemetry-and-daily-ceilings.zh.md: 526593bd6feaf42cc1762b0b619e405c00b3f434

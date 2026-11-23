@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/bug-fix/2026-11-23-mail-download-refuses-private-targets.md
-2026-11-23-mail-download-refuses-private-targets.md: 4e818c21335021b0bb6830d200c6aa0fdb8a3e7f
-2026-11-23-mail-download-refuses-private-targets.zh.md: 0ca19bd7d40d9113c2a8b28328410a78b5aba82b
+2026-11-23-mail-download-refuses-private-targets.md: 42051a9de141e4d91cb5bafd840fddee4ea62ea5
+2026-11-23-mail-download-refuses-private-targets.zh.md: b251edc208fc3f50b577b26cee338fadc2901505

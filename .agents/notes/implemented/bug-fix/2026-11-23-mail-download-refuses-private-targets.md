@@ -10,9 +10,9 @@ English | [中文](2026-11-23-mail-download-refuses-private-targets.zh.md)
 
 ## Decision
 
-### The host is resolved and checked here
+### The host is resolved and checked in the shared guard
 
-`download.ts` resolves the hostname once and refuses the request when any answer is loopback, private, link-local, carrier-grade NAT, multicast, reserved, or unspecified. A literal address is checked without resolving it, and an IPv4-mapped IPv6 literal takes the verdict of the IPv4 address it embeds. Checking every answer, not only the first, keeps a mixed DNS answer set from hiding a private entry.
+`packages/faberloom/connections/src/egress-address.ts` resolves the hostname once and refuses the request when any answer is loopback, private, link-local, carrier-grade NAT, multicast, reserved, or unspecified. A literal address is checked without resolving it, and an IPv4-mapped IPv6 literal takes the verdict of the IPv4 address it embeds. Checking every answer, not only the first, keeps a mixed DNS answer set from hiding a private entry. `download.ts` imports this guard and re-exports its helpers, and the mail reader's `emailImage` uses the same module, so the product has one range table instead of one per consumer.
 
 ### The socket is pinned to the checked address
 
