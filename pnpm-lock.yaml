@@ -2774,6 +2774,124 @@ importers:
         specifier: workspace:~
         version: link:../../../vendor/cordis
 
+  packages/bundle/faberloom-app:
+    dependencies:
+      '@deepseek-ai/dsh-client-ui-faberloom':
+        specifier: workspace:^
+        version: link:../../client/ui-faberloom
+      '@deepseek-ai/dsh-credentials-console':
+        specifier: workspace:^
+        version: link:../../credentials/credentials-console
+      '@deepseek-ai/dsh-faberloom-access':
+        specifier: workspace:^
+        version: link:../../faberloom/access
+      '@deepseek-ai/dsh-faberloom-agent-plane':
+        specifier: workspace:^
+        version: link:../../faberloom/agent-plane
+      '@deepseek-ai/dsh-faberloom-agent-runtime':
+        specifier: workspace:^
+        version: link:../../faberloom/agent-runtime
+      '@deepseek-ai/dsh-faberloom-agents':
+        specifier: workspace:^
+        version: link:../../faberloom/agents
+      '@deepseek-ai/dsh-faberloom-assignment':
+        specifier: workspace:^
+        version: link:../../faberloom/assignment
+      '@deepseek-ai/dsh-faberloom-autonomy':
+        specifier: workspace:^
+        version: link:../../faberloom/autonomy
+      '@deepseek-ai/dsh-faberloom-backup':
+        specifier: workspace:^
+        version: link:../../faberloom/backup
+      '@deepseek-ai/dsh-faberloom-board':
+        specifier: workspace:^
+        version: link:../../faberloom/board
+      '@deepseek-ai/dsh-faberloom-checks-mwt':
+        specifier: workspace:^
+        version: link:../../faberloom/checks-mwt
+      '@deepseek-ai/dsh-faberloom-classifier-llm':
+        specifier: workspace:^
+        version: link:../../faberloom/classifier-llm
+      '@deepseek-ai/dsh-faberloom-connections':
+        specifier: workspace:^
+        version: link:../../faberloom/connections
+      '@deepseek-ai/dsh-faberloom-context':
+        specifier: workspace:^
+        version: link:../../faberloom/context
+      '@deepseek-ai/dsh-faberloom-defaults':
+        specifier: workspace:^
+        version: link:../../faberloom/defaults
+      '@deepseek-ai/dsh-faberloom-effects-mail':
+        specifier: workspace:^
+        version: link:../../faberloom/effects-mail
+      '@deepseek-ai/dsh-faberloom-effects-mwt':
+        specifier: workspace:^
+        version: link:../../faberloom/effects-mwt
+      '@deepseek-ai/dsh-faberloom-execution':
+        specifier: workspace:^
+        version: link:../../faberloom/execution
+      '@deepseek-ai/dsh-faberloom-handlers':
+        specifier: workspace:^
+        version: link:../../faberloom/handlers
+      '@deepseek-ai/dsh-faberloom-harness-projection':
+        specifier: workspace:^
+        version: link:../../faberloom/harness-projection
+      '@deepseek-ai/dsh-faberloom-inbound':
+        specifier: workspace:^
+        version: link:../../faberloom/inbound
+      '@deepseek-ai/dsh-faberloom-knowledge-index':
+        specifier: workspace:^
+        version: link:../../faberloom/knowledge-index
+      '@deepseek-ai/dsh-faberloom-learning':
+        specifier: workspace:^
+        version: link:../../faberloom/learning
+      '@deepseek-ai/dsh-faberloom-mcp-registry':
+        specifier: workspace:^
+        version: link:../../faberloom/mcp-registry
+      '@deepseek-ai/dsh-faberloom-mcp-server':
+        specifier: workspace:^
+        version: link:../../faberloom/mcp-server
+      '@deepseek-ai/dsh-faberloom-mirror':
+        specifier: workspace:^
+        version: link:../../faberloom/mirror
+      '@deepseek-ai/dsh-faberloom-model-catalog':
+        specifier: workspace:^
+        version: link:../../faberloom/model-catalog
+      '@deepseek-ai/dsh-faberloom-notices':
+        specifier: workspace:^
+        version: link:../../faberloom/notices
+      '@deepseek-ai/dsh-faberloom-publication':
+        specifier: workspace:^
+        version: link:../../faberloom/publication
+      '@deepseek-ai/dsh-faberloom-routines':
+        specifier: workspace:^
+        version: link:../../faberloom/routines
+      '@deepseek-ai/dsh-faberloom-session-agent':
+        specifier: workspace:^
+        version: link:../../faberloom/session-agent
+      '@deepseek-ai/dsh-faberloom-session-shares':
+        specifier: workspace:^
+        version: link:../../faberloom/session-shares
+      '@deepseek-ai/dsh-faberloom-shares':
+        specifier: workspace:^
+        version: link:../../faberloom/shares
+      '@deepseek-ai/dsh-faberloom-spaces':
+        specifier: workspace:^
+        version: link:../../faberloom/spaces
+      '@deepseek-ai/dsh-faberloom-view':
+        specifier: workspace:^
+        version: link:../../faberloom/view
+      '@deepseek-ai/dsh-faberloom-workflows':
+        specifier: workspace:^
+        version: link:../../faberloom/workflows
+      '@deepseek-ai/dsh-tool-faberloom':
+        specifier: workspace:^
+        version: link:../../faberloom/tool-faberloom
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:^
+        version: link:../../../vendor/cordis
+
   packages/bundle/headless:
     dependencies:
       '@deepseek-ai/dsh-brand':
@@ -8602,6 +8720,19 @@ importers:
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
+
+  packages/credentials/credentials-console:
+    dependencies:
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:^
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-credentials':
+        specifier: workspace:^
+        version: link:../credentials
 
   packages/credentials/credentials-local:
     dependencies:
