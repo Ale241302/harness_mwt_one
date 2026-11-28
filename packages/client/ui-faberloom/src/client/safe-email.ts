@@ -93,17 +93,48 @@ export function resolveEmailImages(
   return doc.documentElement.outerHTML
 }
 
+/** Leftmost labels that already name a service host, so `www.` is not prepended. */
+const SERVICE_HOST_HEADS = new Set(['mail', 'smtp', 'cdn', 'static', 'img', 'images', 'assets', 'api', 'app', 'web', 'portal'])
+
+/**
+ * The same address on the alternate host: `www.` added when the name has no
+ * service label, or removed when it starts with `www.`. Legacy sites commonly
+ * serve an image on only one of the two and redirect the other to a page.
+ * @param source - absolute image address.
+ * @returns the alternate address, or null when there is none to try.
+ */
+export function alternateImageHost(source: string): string | null {
+  try {
+    const url = new URL(source)
+    const labels = url.hostname.split('.')
+    if (labels.length < 2) return null
+    if (labels[0] === 'www') {
+      url.hostname = labels.slice(1).join('.')
+      return url.toString()
+    }
+    if (SERVICE_HOST_HEADS.has(labels[0] ?? '')) return null
+    url.hostname = `www.${url.hostname}`
+    return url.toString()
+  } catch { return null }
+}
+
 /**
  * Absolute base the sender's document declares, when it carries one. The `base`
  * element is removed before paint, so relative addresses are resolved here
- * first instead of being dropped.
+ * first instead of being dropped. A relative base (for example `/app/`) is
+ * resolved against the fallback the caller supplies.
  * @param html - the sender's HTML.
- * @returns the declared base, or null when it is absent or not http(s).
+ * @param fallback - absolute origin a relative base resolves against.
+ * @returns the base, or null when it cannot be made absolute.
  */
-export function emailBaseUrl(html: string): string | null {
+export function emailBaseUrl(html: string, fallback: string | null = null): string | null {
   const doc = new DOMParser().parseFromString(html, 'text/html')
   const href = doc.querySelector('base[href]')?.getAttribute('href')?.trim() ?? ''
-  return /^https?:\/\//iu.test(href) ? href : null
+  if (href.length === 0) return null
+  if (/^https?:\/\//iu.test(href)) return href
+  if (href.startsWith('//')) return `https:${href}`
+  if (fallback === null) return null
+  try { return new URL(href, fallback).toString() } catch { return null }
 }
 
 /** The address one image element means: its `src`, or the first `srcset` candidate. */

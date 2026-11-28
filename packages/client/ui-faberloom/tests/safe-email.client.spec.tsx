@@ -4,7 +4,7 @@
  * forms, remote resources and navigation do not reach the frame.
  */
 import { describe, expect, it } from 'vitest'
-import { emailBaseUrl, emailRemoteImages, resolveEmailImages, sanitizeEmailHtml } from '../src/client/safe-email.ts'
+import { alternateImageHost, emailBaseUrl, emailRemoteImages, resolveEmailImages, sanitizeEmailHtml } from '../src/client/safe-email.ts'
 
 /** Whether the serialized document still mentions a URL. */
 function mentions(html: string, needle: string): boolean {
@@ -108,6 +108,13 @@ describe('remote images fetched through the Host', () => {
     expect(emailRemoteImages(html)).toEqual(['https://sicop.go.cr/sicop/imagenes/logo.png'])
   })
 
+  it('resolves a relative base against the sender origin', () => {
+    const html = '<base href="/app/"><img src="sicopico.ico" alt="sicop">'
+
+    expect(emailBaseUrl(html, 'https://sicop.go.cr/')).toBe('https://sicop.go.cr/app/')
+    expect(emailRemoteImages(html, 'https://sicop.go.cr/app/')).toEqual(['https://sicop.go.cr/app/sicopico.ico'])
+  })
+
   it('uses the supplied base when the message declares none', () => {
     const html = [
       '<img src="/logo.png">',
@@ -136,6 +143,13 @@ describe('remote images fetched through the Host', () => {
 
     expect(resolved).toContain('src="data:image/png;base64,AAAA"')
     expect(resolved).not.toContain('logo-2x.png')
+  })
+
+  it('toggles the host when the bare domain does not serve the image', () => {
+    expect(alternateImageHost('https://sicop.go.cr/app/sicopico.ico')).toBe('https://www.sicop.go.cr/app/sicopico.ico')
+    expect(alternateImageHost('https://www.sicop.go.cr/app/sicopico.ico')).toBe('https://sicop.go.cr/app/sicopico.ico')
+    expect(alternateImageHost('https://mail.example.com/logo.png')).toBeNull()
+    expect(alternateImageHost('no-es-una-url')).toBeNull()
   })
 
   it('hides an image whose source could not be fetched', () => {

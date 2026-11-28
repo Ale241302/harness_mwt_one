@@ -34,7 +34,7 @@ import { FileKindIcon, fileKindOf, type FileKind } from './ui/file-kind.tsx'
 import { IconAgentPresetOutline16, IconArrowUpOutline16, IconCheckOutline16, IconChevronDownOutline14, IconChevronRightOutline14, IconCloseOutline16, IconCopyOutline16, IconEditOutline16, IconEyeOutline16, IconFolderClose16, IconFolderOpen16, IconFolderOpenOutline16, IconFullscreenOutline16, IconPlusOutline16, IconRightUpOutline16, IconShieldOutline16, IconSkillOutline16, IconThinkOutline14, IconTrashOutline16 } from './ui/glyphs.tsx'
 import { lookClassName, nextLook, readStoredLook, writeStoredLook, type LookId } from './appearance.ts'
 import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
-import { emailBaseUrl, emailRemoteImages, resolveEmailImages, sanitizeEmailHtml } from './safe-email.ts'
+import { alternateImageHost, emailBaseUrl, emailRemoteImages, resolveEmailImages, sanitizeEmailHtml } from './safe-email.ts'
 import { EmailBodyEditor } from './email-body-editor.tsx'
 import { forwardQuoteHtml, replyQuoteHtml, textHtml } from './mail-compose-html.ts'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -4612,6 +4612,25 @@ function mailBase(from: string | null): string | null {
   return domain.includes('.') ? `https://${domain}/` : null
 }
 
+/**
+ * Fetches one remote image, retrying once on the alternate host when the first
+ * address answers with a page instead of the image.
+ * @param read - the Host image reader.
+ * @param source - absolute image address.
+ * @returns the fetched image, or null when neither host answered with one.
+ */
+async function readImageWithHostFallback(
+  read: (source: string) => Promise<Result<FaberLoomEmailImage>>,
+  source: string,
+): Promise<FaberLoomEmailImage | null> {
+  const first = await read(source)
+  if (first.ok) return first.value
+  const alternate = alternateImageHost(source)
+  if (alternate === null) return null
+  const second = await read(alternate)
+  return second.ok ? second.value : null
+}
+
 /** Everything one mail reading surface derives from the stored message. */
 interface MailBodyState {
   /** Body read: loading, the parsed content, or the failure message. */
@@ -4653,13 +4672,13 @@ function useMailBody(input: {
     [uid, mailbox],
   )
   // Relative image addresses resolve against the document's own base, or the
-  // sender's domain when it declares none.
-  const base = useMemo(
-    () => content.kind === 'ready' && content.value.html !== null
-      ? emailBaseUrl(content.value.html) ?? mailBase(from)
-      : null,
-    [content, from],
-  )
+  // sender's domain when it declares none. A relative base such as `/app/`
+  // resolves against that domain.
+  const base = useMemo(() => {
+    if (content.kind !== 'ready' || content.value.html === null) return null
+    const fallback = mailBase(from)
+    return emailBaseUrl(content.value.html, fallback) ?? fallback
+  }, [content, from])
   const attachmentRead = useRef(readAttachment)
   attachmentRead.current = readAttachment
   const imageRead = useRef(readImage)
@@ -4716,9 +4735,9 @@ function useMailBody(input: {
     const missing = sources.filter(source => imageCache.get(source) === undefined)
     if (missing.length === 0) return
     void Promise.all(missing.map(async (source) => {
-      const result = await imageRead.current(source)
-      if (!result.ok) return
-      const url = `data:${result.value.mediaType};base64,${result.value.dataBase64}`
+      const result = await readImageWithHostFallback(imageRead.current, source)
+      if (result === null) return
+      const url = `data:${result.mediaType};base64,${result.dataBase64}`
       imageCache.set(source, url)
       // Publish each image as it arrives: a newsletter with a dozen images
       // must not wait for the slowest CDN before the first one shows.
