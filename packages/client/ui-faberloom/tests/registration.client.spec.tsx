@@ -891,6 +891,21 @@ describe('faberloom surface', () => {
     expect(await view.findByRole('heading', { name: 'Marluvas' })).toBeTruthy()
   })
 
+  it('asks for a responsible agent when the Space declares none', async () => {
+    const overview = {
+      ...OVERVIEW,
+      spaces: [{ ...OVERVIEW.spaces[0], agentId: null, agentName: null }],
+    }
+    const { runtime, view } = await bench({ ok: true, value: overview })
+    act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
+    fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+
+    // The card names the Space's gap instead of listing every catalog agent.
+    expect(await view.findByText('This Space declares no responsible agent')).toBeTruthy()
+    expect(view.getByRole('button', { name: 'Pick an agent' })).toBeTruthy()
+    expect(view.queryByRole('button', { name: 'Supervised' })).toBeNull()
+  })
+
   it('counts only the cards that actually need attention', async () => {
     const { runtime, view } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })

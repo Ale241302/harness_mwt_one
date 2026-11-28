@@ -2310,11 +2310,14 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     ? breadcrumb.map(space => space.title).join(' > ')
     : `Muito Work > ${spaceTitle}`
   const activeRoutineCount = scopedRoutines.filter(routine => routine.status === 'active').length
-  const highestPermission = scopedAgents.some(agent => agentPermissionOf(agent.id) === 'automatico')
-    ? 'automatico'
-    : scopedAgents.some(agent => agentPermissionOf(agent.id) === 'supervisado')
-      ? 'supervisado'
-      : 'propone'
+  // The permission lives on the Space, not on the catalog agent: the same agent
+  // can be Propone here and Supervisado in another Space.
+  const responsibleAgent = useMemo(() => {
+    if (self?.agentId === null || self?.agentId === undefined) return null
+    const known = scopedAgents.find(agent => agent.id === self.agentId)
+    return { id: self.agentId, name: known?.name ?? self.agentName ?? self.agentId }
+  }, [self, scopedAgents])
+  const responsibleLevel = responsibleAgent === null ? 'propone' : agentPermissionOf(responsibleAgent.id)
   const attentionItems = [
     {
       alert: waiting.length > 0 || boardNullSpace > 0,
@@ -2701,47 +2704,40 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
               <h2>{t('spaces.home.permissionsTitle')}</h2>
               <span className={styles.tableroWhy}>{t('spaces.home.permissionsMeta')}</span>
             </div>
-            <div className={styles.tableroSteps}>
-              <div className={`${styles.tableroStep} ${highestPermission === 'propone' ? styles.tableroStepOn : ''}`}>
-                <strong>{t('spaces.home.permissionPropone')}</strong>
-                <div className={styles.tableroSub}>
-                  {scopedRoutines.length === 0 ? 'modo actual' : `las ${String(scopedRoutines.length)} rutinas`}
-                </div>
-              </div>
-              <div className={`${styles.tableroStep} ${highestPermission === 'supervisado' ? styles.tableroStepOn : ''}`}>
-                <strong>{t('spaces.home.permissionSupervised')}</strong>
-                <div className={styles.tableroSub}>ejecuta, revisás cada caso</div>
-              </div>
-              <div className={`${styles.tableroStep} ${styles.tableroStepOff}`}>
-                <strong>{t('spaces.home.permissionAutomatic')}</strong>
-                <div className={styles.tableroSub}>solo trabajo interno</div>
-              </div>
-            </div>
 
-            {scopedAgents.length === 0
-              ? <p className={styles.tableroSub}>{t('spaces.home.noAgent')}</p>
-              : scopedAgents.map((agent) => {
-                const level = agentPermissionOf(agent.id)
-                return (
-                  <div className={styles.tableroRow} key={agent.id}>
-                    <div className={styles.homePermissionWho}>
-                      <strong>{agent.name}</strong>
-                      <div className={styles.tableroSub}>{permissionHint(t, level)}</div>
-                    </div>
-                    <div className={styles.homeSegmented} role="group" aria-label={`${t('spaces.home.permissionsTitle')}: ${agent.name}`}>
-                      {(['propone', 'supervisado', 'automatico'] as const).map(option => (
-                        <button className={`${styles.homeSegment} ${option === level ? styles.homeSegmentOn : ''}`}
-                          type="button" key={option} aria-pressed={option === level}
-                          disabled={option === 'automatico'}
-                          title={option === 'automatico' ? t('spaces.home.permissionBlocked') : undefined}
-                          onClick={() => { if (option !== level) changePermission(agent.id, option) }}>
-                          {permissionLabel(t, option)}
-                        </button>
-                      ))}
-                    </div>
+            {responsibleAgent === null
+              ? (
+                <div className={`${styles.tableroRow} ${styles.tableroRowCol}`}>
+                  <strong>{t('spaces.home.noResponsibleAgent')}</strong>
+                  <div className={styles.tableroSub}>{t('spaces.home.noResponsibleAgentBody')}</div>
+                  <button
+                    className={styles.tableroBtn}
+                    type="button"
+                    onClick={() => { document.getElementById('ajustes')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+                  >
+                    {t('spaces.home.pickAgent')}
+                  </button>
+                </div>
+              )
+              : (
+                <div className={styles.tableroRow}>
+                  <div className={styles.homePermissionWho}>
+                    <strong>{responsibleAgent.name}</strong>
+                    <div className={styles.tableroSub}>{permissionHint(t, responsibleLevel)}</div>
                   </div>
-                )
-              })}
+                  <div className={styles.homeSegmented} role="group" aria-label={`${t('spaces.home.permissionsTitle')}: ${responsibleAgent.name}`}>
+                    {(['propone', 'supervisado', 'automatico'] as const).map(option => (
+                      <button className={`${styles.homeSegment} ${option === responsibleLevel ? styles.homeSegmentOn : ''}`}
+                        type="button" key={option} aria-pressed={option === responsibleLevel}
+                        disabled={option === 'automatico'}
+                        title={option === 'automatico' ? t('spaces.home.permissionBlocked') : undefined}
+                        onClick={() => { if (option !== responsibleLevel) changePermission(responsibleAgent.id, option) }}>
+                        {permissionLabel(t, option)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
             <div className={styles.tableroSub}>
               <strong>{t('spaces.home.autonomyCardTitle')}</strong>{' '}
@@ -2765,12 +2761,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                 </div>
               )}
 
-            <ul className={styles.tableroRules}>
-              <li>{t('spaces.home.permissionsRuleUp')}</li>
-              <li>{t('spaces.home.permissionsRuleDown')}</li>
-              <li>{t('spaces.home.permissionsRuleStop')}</li>
-              <li>{t('spaces.home.permissionsRuleOutside')}</li>
-            </ul>
+            <div className={styles.tableroWhy}>{t('spaces.home.permissionRulesShort')}</div>
             <div className={styles.tableroWhy}>{t('spaces.home.permissionRule')}</div>
           </section>
 
