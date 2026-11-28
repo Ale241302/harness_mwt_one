@@ -47,37 +47,90 @@ function isInlineUrl(value: string): boolean {
 
 /**
  * Absolute http(s) image addresses one sender document references, in order,
- * without duplicates.
+ * without duplicates. A relative address is resolved against the document's own
+ * `base`, or against the base the caller supplies (the sender's domain).
  * @param html - the sender's HTML.
+ * @param base - absolute base for relative addresses, when one is known.
  * @returns each remote address once.
  */
-export function emailRemoteImages(html: string): string[] {
+export function emailRemoteImages(html: string, base: string | null = null): string[] {
   const doc = new DOMParser().parseFromString(html, 'text/html')
+  const origin = base ?? emailBaseUrl(html)
   const seen = new Set<string>()
   for (const image of [...doc.documentElement.querySelectorAll('img')]) {
-    const source = image.getAttribute('src')?.trim() ?? ''
-    if (!/^https?:\/\//iu.test(source) || seen.has(source)) continue
-    seen.add(source)
+    const absolute = absoluteSource(imageSource(image), origin)
+    if (absolute === null || seen.has(absolute)) continue
+    seen.add(absolute)
   }
   return [...seen]
 }
 
 /**
  * Swap the remote sources for the images the Host already fetched, so the frame
- * paints them from `data:` URLs under its own policy.
+ * paints them from `data:` URLs under its own policy. A relative source uses the
+ * same resolution as {@link emailRemoteImages}.
  * @param html - the sender's HTML.
  * @param images - fetched bytes keyed by the address the document carried.
+ * @param base - absolute base for relative addresses, when one is known.
  * @returns the document with every resolved source inlined.
  */
-export function resolveEmailImages(html: string, images: ReadonlyMap<string, string>): string {
+export function resolveEmailImages(
+  html: string,
+  images: ReadonlyMap<string, string>,
+  base: string | null = null,
+): string {
   if (images.size === 0) return html
   const doc = new DOMParser().parseFromString(html, 'text/html')
+  const origin = base ?? emailBaseUrl(html)
   for (const image of [...doc.documentElement.querySelectorAll('img')]) {
-    const source = image.getAttribute('src')?.trim() ?? ''
-    const inlined = images.get(source)
-    if (inlined !== undefined) image.setAttribute('src', inlined)
+    const absolute = absoluteSource(imageSource(image), origin)
+    const inlined = absolute === null ? undefined : images.get(absolute)
+    if (inlined === undefined) continue
+    image.setAttribute('src', inlined)
+    // The frame may not keep a remote candidate beside the inlined source.
+    image.removeAttribute('srcset')
   }
   return doc.documentElement.outerHTML
+}
+
+/**
+ * Absolute base the sender's document declares, when it carries one. The `base`
+ * element is removed before paint, so relative addresses are resolved here
+ * first instead of being dropped.
+ * @param html - the sender's HTML.
+ * @returns the declared base, or null when it is absent or not http(s).
+ */
+export function emailBaseUrl(html: string): string | null {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const href = doc.querySelector('base[href]')?.getAttribute('href')?.trim() ?? ''
+  return /^https?:\/\//iu.test(href) ? href : null
+}
+
+/** The address one image element means: its `src`, or the first `srcset` candidate. */
+function imageSource(image: HTMLImageElement): string {
+  const source = image.getAttribute('src')?.trim() ?? ''
+  if (source.length > 0) return source
+  const first = (image.getAttribute('srcset') ?? '').split(',')[0]?.trim() ?? ''
+  return first.split(/\s+/u)[0] ?? ''
+}
+
+/**
+ * Absolute http(s) address one document reference means, or null when it cannot
+ * be resolved without reaching the network.
+ * @param source - `src` or `srcset` candidate from the sender's HTML.
+ * @param base - absolute base for a relative address.
+ * @returns the absolute address, or null.
+ */
+function absoluteSource(source: string, base: string | null): string | null {
+  const value = source.trim()
+  if (value.length === 0 || value.startsWith('cid:')) return null
+  if (/^https?:\/\//iu.test(value)) return value
+  if (value.startsWith('//')) return `https:${value}`
+  if (base === null) return null
+  try {
+    const resolved = new URL(value, base)
+    return resolved.protocol === 'http:' || resolved.protocol === 'https:' ? resolved.toString() : null
+  } catch { return null }
 }
 
 /**
@@ -117,6 +170,11 @@ export function sanitizeEmailHtml(html: string): string {
     }
   }
   const head = doc.head
+  // A source the Host could not fetch is removed; hiding the element keeps the
+  // frame from painting the browser's broken-image icon in its place.
+  const style = doc.createElement('style')
+  style.textContent = 'img:not([src]),img[src=""]{display:none}'
+  head.prepend(style)
   const policy = doc.createElement('meta')
   policy.setAttribute('http-equiv', 'Content-Security-Policy')
   policy.setAttribute('content', EMAIL_CSP)

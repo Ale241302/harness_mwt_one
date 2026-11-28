@@ -35,6 +35,14 @@ describe('fetchEmailImage', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
+  it('accepts an image served without an image content type', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00])
+    const send = vi.fn(async () => answer(200, png, { 'content-type': 'application/octet-stream' }))
+
+    await expect(fetchEmailImage('https://img.example/a.png', { resolve: resolver('93.184.216.34'), send }))
+      .resolves.toEqual({ mediaType: 'image/png', dataBase64: png.toString('base64') })
+  })
+
   it('refuses a private literal and a non-image answer', async () => {
     await expect(fetchEmailImage('https://192.168.1.10/a.png', { resolve: resolver('93.184.216.34') }))
       .rejects.toThrow('points at a private address')

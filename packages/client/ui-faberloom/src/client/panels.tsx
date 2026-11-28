@@ -34,7 +34,7 @@ import { FileKindIcon, fileKindOf, type FileKind } from './ui/file-kind.tsx'
 import { IconAgentPresetOutline16, IconArrowUpOutline16, IconCheckOutline16, IconChevronDownOutline14, IconChevronRightOutline14, IconCloseOutline16, IconCopyOutline16, IconEditOutline16, IconEyeOutline16, IconFolderClose16, IconFolderOpen16, IconFolderOpenOutline16, IconFullscreenOutline16, IconPlusOutline16, IconRightUpOutline16, IconShieldOutline16, IconSkillOutline16, IconThinkOutline14, IconTrashOutline16 } from './ui/glyphs.tsx'
 import { lookClassName, nextLook, readStoredLook, writeStoredLook, type LookId } from './appearance.ts'
 import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
-import { emailRemoteImages, resolveEmailImages, sanitizeEmailHtml } from './safe-email.ts'
+import { emailBaseUrl, emailRemoteImages, resolveEmailImages, sanitizeEmailHtml } from './safe-email.ts'
 import { EmailBodyEditor } from './email-body-editor.tsx'
 import { forwardQuoteHtml, replyQuoteHtml, textHtml } from './mail-compose-html.ts'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -1557,6 +1557,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const previewBody = useMailBody({
     uid: previewMail?.id ?? null,
     mailbox: undefined,
+    from: previewMail?.from ?? null,
     read: emailRead,
     readAttachment: emailAttachment,
     readImage: emailImage,
@@ -4598,6 +4599,19 @@ const SIGNATURE_IMAGE_MAX_BYTES = 400_000
 /** Fetched images keyed by address, so re-opening a mail does not refetch them. */
 const imageCache = new Map<string, string>()
 
+/**
+ * Best-effort absolute base for a mail's relative addresses: the sender's own
+ * domain. A relative image in a message has no other origin to resolve against.
+ * @param from - the sender header.
+ * @returns the base address, or null when the sender carries no usable domain.
+ */
+function mailBase(from: string | null): string | null {
+  const address = senderOf(from).address
+  const at = address.lastIndexOf('@')
+  const domain = at < 0 ? '' : address.slice(at + 1).trim().toLowerCase()
+  return domain.includes('.') ? `https://${domain}/` : null
+}
+
 /** Everything one mail reading surface derives from the stored message. */
 interface MailBodyState {
   /** Body read: loading, the parsed content, or the failure message. */
@@ -4625,17 +4639,26 @@ interface MailBodyState {
 function useMailBody(input: {
   readonly uid: string | null
   readonly mailbox: string | undefined
+  readonly from: string | null
   readonly read: (uid: string, mailbox?: string) => Promise<Result<FaberLoomEmailContent>>
   readonly readAttachment: (uid: string, index: number) => Promise<Result<FaberLoomEmailAttachmentContent | undefined>>
   readonly readImage: (source: string) => Promise<Result<FaberLoomEmailImage>>
   readonly onError: (message: string) => void
 }): MailBodyState {
-  const { uid, mailbox, read, readAttachment, readImage, onError } = input
+  const { uid, mailbox, from, read, readAttachment, readImage, onError } = input
   const content = useLazy<FaberLoomEmailContent>(
     () => uid === null
       ? Promise.resolve({ ok: true as const, value: { account: null, text: '', html: null, attachments: [] } })
       : read(uid, mailbox),
     [uid, mailbox],
+  )
+  // Relative image addresses resolve against the document's own base, or the
+  // sender's domain when it declares none.
+  const base = useMemo(
+    () => content.kind === 'ready' && content.value.html !== null
+      ? emailBaseUrl(content.value.html) ?? mailBase(from)
+      : null,
+    [content, from],
   )
   const attachmentRead = useRef(readAttachment)
   attachmentRead.current = readAttachment
@@ -4682,7 +4705,7 @@ function useMailBody(input: {
       setRemoteImages({})
       return
     }
-    const sources = emailRemoteImages(inlineHtml ?? content.value.html).slice(0, EMAIL_IMAGE_LIMIT)
+    const sources = emailRemoteImages(inlineHtml ?? content.value.html, base).slice(0, EMAIL_IMAGE_LIMIT)
     if (sources.length === 0) { setRemoteImages({}); return }
     let live = true
     const known = sources.flatMap((source) => {
@@ -4702,16 +4725,17 @@ function useMailBody(input: {
       if (live) setRemoteImages(current => ({ ...current, [source]: url }))
     })).catch(() => { /* a missing image leaves its alt text */ })
     return () => { live = false }
-  }, [content, uid, inlineHtml])
+  }, [content, uid, inlineHtml, base])
   // The sender's HTML is data: the frame gets an inert document, not their code.
   const safeBody = useMemo(
     () => content.kind === 'ready' && content.value.html !== null
       ? sanitizeEmailHtml(resolveEmailImages(
         inlineHtml ?? content.value.html,
         new Map(Object.entries(remoteImages)),
+        base,
       ))
       : null,
-    [content, inlineHtml, remoteImages],
+    [content, inlineHtml, remoteImages, base],
   )
   const [previews, setPreviews] = useState<Readonly<Record<number, string>>>({})
   const track = useRef<HTMLDivElement | null>(null)
@@ -5189,6 +5213,7 @@ function emailScreen() {
     const reader = useMailBody({
       uid: selected === null || mode !== 'inbox' ? null : selected,
       mailbox: folder ?? undefined,
+      from: selected === null ? null : (inboxRows.find(row => row.id === selected)?.from ?? null),
       read: emailRead,
       readAttachment: emailAttachment,
       readImage: emailImage,

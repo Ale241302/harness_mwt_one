@@ -4,7 +4,7 @@
  * forms, remote resources and navigation do not reach the frame.
  */
 import { describe, expect, it } from 'vitest'
-import { emailRemoteImages, resolveEmailImages, sanitizeEmailHtml } from '../src/client/safe-email.ts'
+import { emailBaseUrl, emailRemoteImages, resolveEmailImages, sanitizeEmailHtml } from '../src/client/safe-email.ts'
 
 /** Whether the serialized document still mentions a URL. */
 function mentions(html: string, needle: string): boolean {
@@ -99,5 +99,46 @@ describe('remote images fetched through the Host', () => {
     const safe = sanitizeEmailHtml(resolved)
     expect(safe).toContain('src="data:image/png;base64,AAAA"')
     expect(safe).not.toContain('img.example')
+  })
+
+  it('resolves a relative image against the base the message declares', () => {
+    const html = '<base href="https://sicop.go.cr/sicop/"><img src="imagenes/logo.png" alt="sicop">'
+
+    expect(emailBaseUrl(html)).toBe('https://sicop.go.cr/sicop/')
+    expect(emailRemoteImages(html)).toEqual(['https://sicop.go.cr/sicop/imagenes/logo.png'])
+  })
+
+  it('uses the supplied base when the message declares none', () => {
+    const html = [
+      '<img src="/logo.png">',
+      '<img src="//cdn.example/a.png">',
+      '<img src="https://x.example/b.png">',
+    ].join('')
+
+    expect(emailRemoteImages(html, 'https://sicop.go.cr/')).toEqual([
+      'https://sicop.go.cr/logo.png',
+      'https://cdn.example/a.png',
+      'https://x.example/b.png',
+    ])
+  })
+
+  it('takes the first srcset candidate when the image carries no src', () => {
+    expect(emailRemoteImages('<img srcset="/a.png 1x, /b.png 2x">', 'https://m.example/'))
+      .toEqual(['https://m.example/a.png'])
+  })
+
+  it('inlines a resolved relative source and drops its remote srcset', () => {
+    const resolved = resolveEmailImages(
+      '<img src="/logo.png" srcset="/logo-2x.png 2x">',
+      new Map([['https://m.example/logo.png', 'data:image/png;base64,AAAA']]),
+      'https://m.example/',
+    )
+
+    expect(resolved).toContain('src="data:image/png;base64,AAAA"')
+    expect(resolved).not.toContain('logo-2x.png')
+  })
+
+  it('hides an image whose source could not be fetched', () => {
+    expect(sanitizeEmailHtml('<img alt="sicop">')).toContain('img:not([src])')
   })
 })

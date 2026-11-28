@@ -27,6 +27,30 @@ const IMAGE_HEADERS = {
   'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
 } as const
 
+/** PNG signature the file itself starts with. */
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+/**
+ * Media type the bytes themselves declare. Legacy mail templates are often
+ * served as `application/octet-stream`, and refusing those leaves the reader
+ * with a broken image instead of the logo the sender attached.
+ * @param bytes - the fetched body.
+ * @returns the image media type, or null when the bytes are not a known image.
+ */
+function sniffImageType(bytes: Buffer): string | null {
+  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(PNG_SIGNATURE)) return 'image/png'
+  if (bytes.length >= 3 && bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'image/jpeg'
+  const header = bytes.subarray(0, 6).toString('latin1')
+  if (header === 'GIF87a' || header === 'GIF89a') return 'image/gif'
+  if (bytes.length >= 12
+    && bytes.subarray(0, 4).toString('latin1') === 'RIFF'
+    && bytes.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp'
+  if (bytes.length >= 2 && bytes.subarray(0, 2).toString('latin1') === 'BM') return 'image/bmp'
+  const text = bytes.subarray(0, 512).toString('utf8').trimStart().toLowerCase()
+  if (text.startsWith('<svg') || (text.startsWith('<?xml') && text.includes('<svg'))) return 'image/svg+xml'
+  return null
+}
+
 /**
  * Fetch the bytes of one remote image referenced by a message body.
  * @param source - absolute address the sender's HTML carried.
@@ -44,7 +68,10 @@ export async function fetchEmailImage(
     accept: 'image/*',
     headers: IMAGE_HEADERS,
   }, deps)
-  if (!resource.mediaType.startsWith('image/')) throw new Error('faberloom: the address is not an image')
   if (resource.bytes.byteLength === 0) throw new Error('faberloom: the image is empty')
-  return { mediaType: resource.mediaType, dataBase64: resource.bytes.toString('base64') }
+  const mediaType = resource.mediaType.startsWith('image/')
+    ? resource.mediaType
+    : sniffImageType(resource.bytes)
+  if (mediaType === null) throw new Error('faberloom: the address is not an image')
+  return { mediaType, dataBase64: resource.bytes.toString('base64') }
 }
