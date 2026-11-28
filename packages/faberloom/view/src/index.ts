@@ -156,6 +156,7 @@ import type {
   FaberLoomSignatureRow, SignatureIssueInput,
   FaberLoomModelRow, FaberLoomModelRecommendation, FaberLoomModelCatalog, FaberLoomProviderModels,
   FaberLoomTeachingRow, FaberLoomPerformanceRow, FaberLoomCostRow, FaberLoomCostSummary, FaberLoomGrantRow,
+  FaberLoomAutonomyRow,
   FaberLoomTeachingHealthRow,
   TeachingSaveInput, GrantSaveInput, FaberLoomMcpTokenRow, McpTokenInput, McpTokenMintResult, FaberLoomMcpAuthorizationRow,
   FaberLoomBackupRow, FaberLoomBackupVerify, FaberLoomBackupRestore,
@@ -8880,6 +8881,43 @@ export class FaberLoomViewService extends TypertRemoteService {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot revoke autonomy')
     await this.ctx.faberloomAccess.revokeGrant(this.actor().id, id)
     return await this.grants()
+  }
+
+  /**
+   * Read the autonomy units of one Space: the level each agent and action pair
+   * holds. An unmounted autonomy service, or an identity without a tenant,
+   * answers an empty list instead of inventing a level.
+   * @param spaceId - space whose units are read.
+   * @returns the units of that Space.
+   */
+  @Remote('spaceAutonomy')
+  async spaceAutonomy(spaceId: string): Promise<readonly FaberLoomAutonomyRow[]> {
+    const service = this.ctx.get('faberloomAutonomy') as {
+      listUnits(
+        actor: { readonly id: string; readonly companyId?: string },
+        filter: { readonly spaceId: string },
+      ): Promise<readonly {
+        readonly id: string
+        readonly agentId: string
+        readonly actionType: string
+        readonly level: string
+        readonly suspension: { readonly cause?: string | null } | null
+      }[]>
+    } | undefined
+    const actor = this.actor()
+    if (service === undefined) return []
+    if (actor.companyId === undefined || actor.companyId.length === 0) return []
+    const units = await service
+      .listUnits({ id: actor.id, companyId: actor.companyId }, { spaceId })
+      .catch(() => [])
+    return units.map(unit => ({
+      id: unit.id,
+      agentId: unit.agentId,
+      actionType: unit.actionType,
+      level: unit.level,
+      suspended: unit.suspension !== null,
+      suspensionCause: unit.suspension?.cause ?? null,
+    }))
   }
 
   /**

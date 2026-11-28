@@ -41,7 +41,8 @@ import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/cli
 import type {
   AgentSaveInput, FaberLoomAgentDetail, FaberLoomBoardDetail, FaberLoomBoardDraftRow, FaberLoomBoardRow,
   FaberLoomConnection, FaberLoomExecutionRow,
-  FaberLoomGrantRow, FaberLoomMcpTokenRow, FaberLoomModelRecommendation, FaberLoomModelRow, FaberLoomModelCatalog, FaberLoomOverview,
+  FaberLoomGrantRow, FaberLoomAutonomyRow, FaberLoomMcpTokenRow, FaberLoomModelRecommendation, FaberLoomModelRow,
+  FaberLoomModelCatalog, FaberLoomOverview,
   FaberLoomPerformanceRow, FaberLoomRoutineDetail, FaberLoomSkillRow,
   FaberLoomCostSummary,
   FaberLoomTeachingRow, GrantSaveInput, McpTokenInput, McpTokenMintResult, TeachingSaveInput,
@@ -729,6 +730,7 @@ export interface FaberloomPanelInjected {
   ) => void
   /** List one routine's executions. */
   executions: (routineId?: string) => Promise<Result<readonly FaberLoomExecutionRow[]>>
+  spaceAutonomy: (spaceId: string) => Promise<Result<readonly FaberLoomAutonomyRow[]>>
   /** Start a manual run of one routine. */
   startRoutine: (routineId: string) => Promise<Result<readonly FaberLoomExecutionRow[]>>
   /** Advance the owner's runnable steps. */
@@ -1394,7 +1396,8 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const {
     t, spaceDetail, spaceTree, openSpaceFile, readSpaceFile, renameSpaceEntry, deleteSpaceEntries, moveSpaceEntry, openSpaceChat,
     saveSpace, deleteSpace, createSpace, spaceWorkspace, sessionsShare, setSpacePermissions, workflows,
-    spaceMemory, emailDrafts, emailInbox, emailRead, openMailChat, openDraftChat, openEmail, executions, routineDetail, costs,
+    spaceMemory, emailDrafts, emailInbox, emailRead, emailAttachment, emailImage, emailMarkSeen, emailTrash,
+    openMailChat, openDraftChat, openEmail, executions, spaceAutonomy, routineDetail, costs,
     startSpaceSession, openSession, setRoutineActive, skills,
     spaceLinks, linkSpace, unlinkSpace, searchSpaceSessions, setAgentPermission,
     agentDetail, saveAgent, deactivateAgent, purgeAgent, skillMarkdown, saveSkill, removeSkill,
@@ -1526,8 +1529,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const [showAllInbox, setShowAllInbox] = useState(false)
   const [showAllDrafts, setShowAllDrafts] = useState(false)
   const [previewMail, setPreviewMail] = useState<FaberLoomInboxRow | null>(null)
-  const [previewMailBody, setPreviewMailBody] = useState<FaberLoomEmailContent | null>(null)
-  const [previewMailLoading, setPreviewMailLoading] = useState(false)
+  const [inboxReload, setInboxReload] = useState(0)
   const [previewDraft, setPreviewDraft] = useState<FaberLoomEmailDraftRow | null>(null)
 
   const detail = useLazy<FaberLoomSpaceDetail | undefined>(() => spaceDetail(spaceId), [spaceId, detailReload])
@@ -1551,7 +1553,15 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     return { ok: true as const, value: [...rows.values()] }
   }, [scopeKey, memoryReload])
   const drafts = useLazy(() => emailDrafts(), [spaceId])
-  const inboxPage = useLazy<FaberLoomInboxPage>(() => emailInbox(50, 1), [spaceId])
+  const inboxPage = useLazy<FaberLoomInboxPage>(() => emailInbox(50, 1), [spaceId, inboxReload])
+  const previewBody = useMailBody({
+    uid: previewMail?.id ?? null,
+    mailbox: undefined,
+    read: emailRead,
+    readAttachment: emailAttachment,
+    readImage: emailImage,
+    onError: setMessage,
+  })
 
   const scopedBoard = useMemo(
     () => (overview?.board ?? []).filter(item => item.spaceId !== null && relatedIds.has(item.spaceId)),
@@ -1591,6 +1601,10 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     const ids = new Set(scopedRoutines.map(routine => routine.id))
     return runs.value.filter(run => ids.has(run.routineId))
   }, [runs, scopedRoutines])
+  // Autonomy levels the engine holds for this Space's units, read from the
+  // service that promotes and suspends them instead of from a decoration.
+  const autonomy = useLazy<readonly FaberLoomAutonomyRow[]>(() => spaceAutonomy(spaceId), [spaceId])
+  const autonomyRows = autonomy.kind === 'ready' ? autonomy.value : []
   const memberAgentNames = useMemo(
     () => new Set(members.map(space => space.agentName).filter((name): name is string => name !== null)),
     [members],
@@ -1695,7 +1709,6 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     setShowAllInbox(false)
     setShowAllDrafts(false)
     setPreviewMail(null)
-    setPreviewMailBody(null)
     setPreviewDraft(null)
   }, [spaceId])
 
@@ -2305,16 +2318,16 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     {
       alert: waiting.length > 0 || boardNullSpace > 0,
       title: waiting.length > 0
-        ? `${String(waiting.length)} casos esperan en la Mesa`
+        ? t('spaces.home.attentionCases', { count: String(waiting.length) })
         : activeRoutineCount > 0
-          ? `${String(activeRoutineCount)} rutinas activas en ${spaceTitle}`
-          : 'Rutinas listas para configurar',
+          ? t('spaces.home.attentionActive', { count: String(activeRoutineCount), space: spaceTitle })
+          : t('spaces.home.attentionRoutinesReady'),
       body: boardNullSpace > 0
-        ? `${String(boardNullSpace)} ítems de la Mesa aún no registran espacio. Pausar o ajustar se hace abajo.`
+        ? t('spaces.home.attentionBoardNull', { count: String(boardNullSpace) })
         : waiting.length > 0
-          ? 'Resultados preparados por los agentes esperan tu revisión en la Mesa.'
-          : 'Cada rutina declara su disparador, qué agente actúa y entrega en la Mesa.',
-      actionLabel: waiting.length > 0 ? 'Ir a la Mesa' : 'Ver dónde corre',
+          ? t('spaces.home.attentionWaitingBody')
+          : t('spaces.home.attentionRoutinesBody'),
+      actionLabel: waiting.length > 0 ? t('spaces.home.attentionGoBoard') : t('spaces.home.attentionSeeRuns'),
       onAction: () => {
         if (waiting.length > 0 && props.openBoard !== undefined) {
           props.openBoard()
@@ -2325,27 +2338,30 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     },
     {
       alert: false,
-      title: files.length === 0 ? 'Documentos sin cargar' : `${String(files.length)} documentos en el espacio`,
+      title: files.length === 0
+        ? t('spaces.home.attentionDocsEmpty')
+        : t('spaces.home.attentionDocs', { count: String(files.length) }),
       body: files.length === 0
-        ? 'Todavía no hay archivos en la carpeta del espacio ni en sus ámbitos conectados.'
-        : `Fuente compartida entre ${String(members.length)} ${t('spaces.home.spacesCount')}.`,
-      actionLabel: files.length === 0 ? 'Cargar o revisar' : 'Ver documentos',
+        ? t('spaces.home.attentionDocsEmptyBody')
+        : t('spaces.home.attentionDocsBody', { count: String(members.length) }),
+      actionLabel: files.length === 0 ? t('spaces.home.attentionDocsLoad') : t('spaces.home.attentionDocsSee'),
       onAction: () => {
         document.getElementById('archivos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       },
     },
     {
       alert: false,
-      title: scopedRuns.length < 10 ? 'Autonomía sin medir' : 'Autonomía en seguimiento',
+      title: scopedRuns.length < 10 ? t('spaces.home.attentionUnmeasured') : t('spaces.home.attentionMeasured'),
       body: scopedRuns.length === 0
-        ? 'FaberLoom aún no recibe corridas medidas en este espacio; los agentes trabajan en modo Propone.'
-        : `${String(scopedRuns.length)} corridas registradas. Subir permiso exige 10 casos medidos y 70 % sin cambios.`,
-      actionLabel: 'Ver permisos',
+        ? t('spaces.home.attentionNoRuns')
+        : t('spaces.home.attentionRuns', { count: String(scopedRuns.length) }),
+      actionLabel: t('spaces.home.attentionSeePermissions'),
       onAction: () => {
         document.getElementById('permisos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       },
     },
   ]
+  const alertItems = attentionItems.filter(item => item.alert)
 
   const visibleInboxMails = showAllInbox ? allInboxRows : scopedInboxMails
   const visibleDraftRows = showAllDrafts ? allDraftRows : scopedDrafts
@@ -2356,11 +2372,6 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
 
   const openMailPreview = (mail: FaberLoomInboxRow): void => {
     setPreviewMail(mail)
-    setPreviewMailBody(null)
-    setPreviewMailLoading(true)
-    void emailRead(mail.id).then((result) => {
-      if (result.ok) setPreviewMailBody(result.value)
-    }).catch(() => {}).finally(() => { setPreviewMailLoading(false) })
   }
 
   return (
@@ -2397,24 +2408,37 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
         {notice === null ? null : <p className={styles.treeNotice} role="status">{notice}</p>}
 
         <div>
-          <div className={styles.tableroAttHead}>Necesita tu atención · {attentionItems.length}</div>
-          <div className={styles.tableroAttStrip}>
-            {attentionItems.map((item, idx) => (
-              <div
-                key={item.title}
-                className={`${styles.tableroAtt} ${item.alert ? styles.tableroAttAlert : ''}`}
-              >
-                <span className={styles.tableroNum}>{idx + 1}</span>
-                <div className={styles.tableroAttBody}>
-                  <strong>{item.title}</strong>
-                  <div className={styles.tableroSub}>{item.body}</div>
-                  <button type="button" className={styles.tableroLinkBtn} onClick={item.onAction}>
-                    {item.actionLabel}
-                  </button>
+          <div className={styles.tableroAttHead}>{t('spaces.home.attentionHeader')} · {alertItems.length}</div>
+          {alertItems.length === 0
+            ? (
+              <div className={styles.tableroAttStrip}>
+                <div className={styles.tableroAtt}>
+                  <div className={styles.tableroAttBody}>
+                    <strong>{t('spaces.home.attentionCalmTitle')}</strong>
+                    <div className={styles.tableroSub}>{t('spaces.home.attentionCalmBody')}</div>
+                  </div>
                 </div>
               </div>
-            ))}
-          </div>
+            )
+            : (
+              <div className={styles.tableroAttStrip}>
+                {alertItems.map((item, idx) => (
+                  <div
+                    key={item.title}
+                    className={`${styles.tableroAtt} ${styles.tableroAttAlert}`}
+                  >
+                    <span className={styles.tableroNum}>{idx + 1}</span>
+                    <div className={styles.tableroAttBody}>
+                      <strong>{item.title}</strong>
+                      <div className={styles.tableroSub}>{item.body}</div>
+                      <button type="button" className={styles.tableroLinkBtn} onClick={item.onAction}>
+                        {item.actionLabel}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
         </div>
 
         <section id="rutinas" className={styles.tableroCard}>
@@ -2484,6 +2508,18 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                 : byId.get(routine.spaceId)?.title ?? ''
               const runCount = runCounts.get(routine.id) ?? 0
               const stepCount = row === undefined ? 0 : row.steps.length
+              // The gauge is the progress to the ten measured runs promotion
+              // needs, so its arc is the real share and not a fixed drawing.
+              const measured = Math.min(runCount, 10)
+              const gaugeAngle = Math.PI * (1 - measured / 10)
+              const gaugeX = 28 + 23 * Math.cos(gaugeAngle)
+              const gaugeY = 26 - 23 * Math.sin(gaugeAngle)
+              const routineOwner = routine.spaceId === null || routine.spaceId === undefined
+                ? self
+                : byId.get(routine.spaceId)
+              const routineLevel = routineOwner?.agentId === null || routineOwner?.agentId === undefined
+                ? 'propone'
+                : agentPermissionOf(routineOwner.agentId)
               return (
                 <div className={styles.tableroRow} key={routine.id}>
                   <div className={styles.tableroRLeft}>
@@ -2491,7 +2527,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       <svg width="56" height="30" viewBox="0 0 56 30" aria-hidden="true">
                         <path d="M 5 26 A 23 23 0 0 1 51 26" fill="none" stroke="#3a352f" strokeWidth="5" strokeLinecap="round" />
                         {runCount > 0 && (
-                          <path d="M 5 26 A 23 23 0 0 1 24 5" fill="none" stroke="#5aa9e6" strokeWidth="5" strokeLinecap="round" />
+                          <path d={`M 5 26 A 23 23 0 0 1 ${gaugeX.toFixed(2)} ${gaugeY.toFixed(2)}`} fill="none" stroke="#5aa9e6" strokeWidth="5" strokeLinecap="round" />
                         )}
                       </svg>
                       <span>{runCount > 0 ? `${String(Math.min(runCount, 10))}/10` : active ? 'sin historia' : 'sin corridas'}</span>
@@ -2509,9 +2545,11 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                         </span>
                       </div>
                       <div className={styles.tableroSub}>
-                        <span className={`${styles.tableroChip} ${styles.tableroChipProp}`}>Propone</span>
+                        <span className={`${styles.tableroChip} ${routineLevel === 'propone' ? styles.tableroChipProp : styles.tableroChipOk}`}>
+                          {permissionLabel(t, routineLevel)}
+                        </span>
                         {' '}
-                        {String(runCount)} de 10 corridas medidas · {active ? 'entrega resultados en la Mesa' : 'al activarla solo propone: nada sale sin tu aprobación'}
+                        {t('spaces.home.routineRuns', { count: String(runCount) })} · {active ? t('spaces.home.routineRunsActive') : t('spaces.home.routineRunsIdle')}
                       </div>
                     </div>
                   </div>
@@ -2704,28 +2742,50 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                 )
               })}
 
+            <div className={styles.tableroSub}>
+              <strong>{t('spaces.home.autonomyCardTitle')}</strong>{' '}
+              {scopedRuns.length === 0
+                ? t('spaces.home.autonomyCardNone')
+                : t('spaces.home.autonomyCardRuns', { count: String(scopedRuns.length) })}
+            </div>
+            {autonomyRows.length === 0
+              ? null
+              : (
+                <div className={styles.tableroChipRow}>
+                  {autonomyRows.map(unit => (
+                    <span
+                      key={unit.id}
+                      className={`${styles.tableroChip} ${unit.suspended ? styles.tableroChipProp : styles.tableroChipMute}`}
+                      title={unit.suspensionCause ?? unit.actionType}
+                    >
+                      {t(autonomyKey(unit.level))} · {unit.agentId}
+                    </span>
+                  ))}
+                </div>
+              )}
+
             <ul className={styles.tableroRules}>
-              <li><strong>Sube</strong> con 10 corridas, 70 % aceptadas sin cambios y tu aprobación.</li>
-              <li><strong>Baja sola</strong> si falla más del 10 % de las últimas 20.</li>
-              <li><strong>Se detiene ya</strong> ante un incidente grave.</li>
-              <li><strong>Lo que sale afuera</strong> siempre espera tu aprobación.</li>
+              <li>{t('spaces.home.permissionsRuleUp')}</li>
+              <li>{t('spaces.home.permissionsRuleDown')}</li>
+              <li>{t('spaces.home.permissionsRuleStop')}</li>
+              <li>{t('spaces.home.permissionsRuleOutside')}</li>
             </ul>
             <div className={styles.tableroWhy}>{t('spaces.home.permissionRule')}</div>
           </section>
 
           <section id="avisos" className={styles.tableroCard}>
             <div className={styles.tableroCardHead}>
-              <h2>Avisos</h2>
+              <h2>{t('spaces.home.noticesTitle')}</h2>
               <span className={styles.tableroWhy}>{t('spaces.home.noticesMeta')}</span>
             </div>
             <div className={`${styles.tableroRow} ${styles.tableroRowCol}`}>
-              <strong>Lo urgente, por WhatsApp a tu número</strong>
-              <div className={styles.tableroSub}>Incidente grave · aprobación S4 pendiente · prioridad 9–10 que vence hoy</div>
-              <div className={styles.tableroSub}>Silencio de 22:00 a 6:00, salvo incidentes graves</div>
-              <div>
-                <span className={`${styles.tableroChip} ${styles.tableroChipMute}`}>
-                  Por verificar si existe · si no, queda en la Mesa
-                </span>
+              <strong>{t('spaces.home.noticeChannelTitle')}</strong>
+              <div className={styles.tableroSub}>{t('spaces.home.noticeChannelBody')}</div>
+              <div className={styles.tableroSub}>
+                {t('spaces.home.noticeWaitingNow', {
+                  count: String(waiting.length),
+                  mail: String(mailWaiting.length),
+                })}
               </div>
             </div>
 
@@ -2767,17 +2827,20 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
               </div>
             )}
 
-            <div className={styles.tableroSub}>Lo demás no te interrumpe: espera en la Mesa.</div>
+            <div className={styles.tableroSub}>{t('spaces.home.noticesFooter')}</div>
           </section>
 
           <section id="correos" className={styles.tableroCard}>
             <div className={styles.tableroCardHead}>
               <div>
-                <h2>Correos del espacio</h2>
+                <h2>{t('spaces.home.mailTitle')}</h2>
                 <div className={styles.tableroSub}>
                   {showAllInbox
-                    ? `Bandeja general (${String(allInboxRows.length)} mensajes)`
-                    : `${String(scopedInboxMails.length)} del buzón · ${String(mailNotes.length)} guardados en memoria`}
+                    ? t('spaces.home.mailGeneral', { count: String(allInboxRows.length) })
+                    : t('spaces.home.mailScoped', {
+                      count: String(scopedInboxMails.length),
+                      notes: String(mailNotes.length),
+                    })}
                 </div>
               </div>
               <div className={styles.tableroBtns}>
@@ -2787,12 +2850,14 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     className={styles.tableroLinkBtn}
                     onClick={() => { setShowAllInbox(current => !current); setMailPage(0) }}
                   >
-                    {showAllInbox ? `Solo ${spaceTitle}` : `Ver buzón (${String(allInboxRows.length)})`}
+                    {showAllInbox
+                      ? t('spaces.home.onlySpace', { space: spaceTitle })
+                      : t('spaces.home.mailSeeInbox', { count: String(allInboxRows.length) })}
                   </button>
                 )}
                 {openEmail !== undefined && (
                   <button type="button" className={styles.tableroLinkBtn} onClick={openEmail}>
-                    Abrir Correo →
+                    {t('spaces.home.mailOpen')}
                   </button>
                 )}
               </div>
@@ -2801,9 +2866,9 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
             {mailPageRows.length === 0 && mailNotes.length === 0
               ? (
                 <div className={`${styles.tableroRow} ${styles.tableroRowCol}`}>
-                  <strong>Sin correos recibidos para este espacio</strong>
+                  <strong>{t('spaces.home.mailEmptyTitle')}</strong>
                   <div className={styles.tableroSub}>
-                    Cuando lleguen correos con «{spaceTitle}» o los enlaces desde Correo, aparecerán aquí.
+                    {t('spaces.home.mailEmptyBody', { space: spaceTitle })}
                   </div>
                 </div>
               )
@@ -2889,11 +2954,11 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
           <section id="borradores" className={styles.tableroCard}>
             <div className={styles.tableroCardHead}>
               <div>
-                <h2>Borradores respondidos por la IA</h2>
+                <h2>{t('spaces.home.draftsCardTitle')}</h2>
                 <div className={styles.tableroSub}>
                   {showAllDrafts
-                    ? `Todos los borradores (${String(allDraftRows.length)})`
-                    : `${String(scopedDrafts.length)} borradores de este espacio`}
+                    ? t('spaces.home.draftsAllCount', { count: String(allDraftRows.length) })
+                    : t('spaces.home.draftsScoped', { count: String(scopedDrafts.length) })}
                 </div>
               </div>
               <div className={styles.tableroBtns}>
@@ -2903,12 +2968,14 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     className={styles.tableroLinkBtn}
                     onClick={() => { setShowAllDrafts(current => !current); setDraftPage(0) }}
                   >
-                    {showAllDrafts ? `Solo ${spaceTitle}` : `Ver todos (${String(allDraftRows.length)})`}
+                    {showAllDrafts
+                      ? t('spaces.home.onlySpace', { space: spaceTitle })
+                      : t('spaces.home.draftsSeeAll', { count: String(allDraftRows.length) })}
                   </button>
                 )}
                 {openEmail !== undefined && (
                   <button type="button" className={styles.tableroLinkBtn} onClick={openEmail}>
-                    Ver en Correo →
+                    {t('spaces.home.draftsOpen')}
                   </button>
                 )}
               </div>
@@ -2920,7 +2987,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   <strong>{t('spaces.home.noDrafts')}</strong>
                   <div className={styles.tableroSub}>
                     {allDraftRows.length > 0
-                      ? `Hay ${String(allDraftRows.length)} borradores en el buzón general. Pulsa «Ver todos» arriba para revisarlos o vincularlos.`
+                      ? t('spaces.home.draftsElsewhere', { count: String(allDraftRows.length) })
                       : t('spaces.home.noticesDraftsHint')}
                   </div>
                 </div>
@@ -3032,6 +3099,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   const key = `${file.spaceId}\u0000${file.path}`
                   const checked = selected?.spaceId === file.spaceId && selected.path === file.path
                   const metaLine = file.spaceId === spaceId ? file.path : `${file.spaceTitle} · ${file.path}`
+                  const stamp = new Date(file.modifiedAt).toLocaleDateString()
                   return (
                     <div className={`${styles.homeFileLine} ${checked ? styles.homeFileLineOn : ''}`} key={key}>
                       <button className={styles.homeFilePick} type="button" aria-pressed={checked}
@@ -3042,7 +3110,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                           <span className={styles.homeFileMeta} title={metaLine}>{metaLine}</span>
                         </span>
                       </button>
-                      <span className={styles.homeFileDate}>{new Date(file.modifiedAt).toLocaleDateString()} · {sizeLabel(file.bytes)}</span>
+                      <span className={styles.homeFileDate}>{stamp} · {sizeLabel(file.bytes)}</span>
                       <span className={styles.homeFileTools}>
                         <button className={styles.homeFileAction} type="button" title={t('spaces.home.open')}
                           aria-label={`${t('spaces.home.open')}: ${file.name}`} onClick={() => { openFile(file) }}>
@@ -3583,15 +3651,48 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
 
       <Modal
         open={previewMail !== null}
-        onClose={() => { setPreviewMail(null); setPreviewMailBody(null) }}
+        onClose={() => { setPreviewMail(null) }}
         title={previewMail?.subject ?? t('email.read')}
         closeLabel={t('action.close')}
         className={styles.homeViewerDialog ?? ''}
         footer={(
           <>
-            <button className={styles.ghost} type="button" onClick={() => { setPreviewMail(null); setPreviewMailBody(null) }}>
+            <button className={styles.ghost} type="button" onClick={() => { setPreviewMail(null) }}>
               {t('action.close')}
             </button>
+            {previewMail !== null && previewMail.source !== 'mcp' && (
+              <button
+                className={styles.secondary}
+                type="button"
+                onClick={() => {
+                  const target = previewMail
+                  void emailMarkSeen(target.id, target.seen !== true).then((result) => {
+                    if (!result.ok) { setMessage(result.error.message); return }
+                    setPreviewMail(current => current === null ? null : { ...current, seen: current.seen !== true })
+                    setInboxReload(current => current + 1)
+                  }).catch((cause: unknown) => { setMessage(String(cause)) })
+                }}
+              >
+                {previewMail.seen === true ? t('email.markUnread') : t('email.markRead')}
+              </button>
+            )}
+            {previewMail !== null && previewMail.source !== 'mcp' && (
+              <button
+                className={styles.secondary}
+                type="button"
+                onClick={() => {
+                  const target = previewMail
+                  void emailTrash(target.id, target.from ?? undefined, target.subject ?? undefined).then((result) => {
+                    if (!result.ok) { setMessage(result.error.message); return }
+                    setPreviewMail(null)
+                    setInboxReload(current => current + 1)
+                    setNotice(t('email.trashed'))
+                  }).catch((cause: unknown) => { setMessage(String(cause)) })
+                }}
+              >
+                {t('email.trash')}
+              </button>
+            )}
             {openEmail !== undefined && (
               <button className={styles.secondary} type="button" onClick={() => { setPreviewMail(null); openEmail() }}>
                 Abrir en Correo
@@ -3603,13 +3704,14 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                 type="button"
                 onClick={() => {
                   const target = previewMail
+                  const content = previewBody.content
                   setPreviewMail(null)
                   openMailChat({
                     uid: target.id,
                     subject: target.subject,
                     from: target.from,
-                    body: previewMailBody?.text ?? '',
-                    attachments: previewMailBody?.attachments.map(att => att.name) ?? [],
+                    body: content.kind === 'ready' ? content.value.text : '',
+                    attachments: content.kind === 'ready' ? content.value.attachments.map(att => att.name) : [],
                     spaceId,
                     spaceTitle,
                   })
@@ -3621,22 +3723,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
           </>
         )}
       >
-        {previewMail !== null && (
-          <div className={styles.tableroPreviewMeta}>
-            <div><strong>{t('email.from')}:</strong> {previewMail.from ?? t('cell.none')}</div>
-            <div><strong>{t('email.date')}:</strong> {previewMail.date === null ? '' : new Date(previewMail.date).toLocaleString()}</div>
-            {previewMail.account !== null && <div><strong>{t('mesa.account')}:</strong> {previewMail.account}</div>}
-          </div>
-        )}
-        {previewMailLoading
-          ? <StateBlock kind="loading" title={t('state.loading')} />
-          : (
-            <pre className={styles.homeViewerText}>
-              {previewMailBody?.text && previewMailBody.text.trim().length > 0
-                ? previewMailBody.text
-                : t('email.noBody')}
-            </pre>
-          )}
+        {previewMail === null ? null : <MailBodyView mail={previewMail} body={previewBody} t={t} />}
       </Modal>
 
       <Modal
@@ -4511,6 +4598,247 @@ const SIGNATURE_IMAGE_MAX_BYTES = 400_000
 /** Fetched images keyed by address, so re-opening a mail does not refetch them. */
 const imageCache = new Map<string, string>()
 
+/** Everything one mail reading surface derives from the stored message. */
+interface MailBodyState {
+  /** Body read: loading, the parsed content, or the failure message. */
+  readonly content: { kind: 'loading' } | { kind: 'ready'; value: FaberLoomEmailContent } | { kind: 'error'; message: string }
+  /** Sanitized HTML with inline and remote images resolved, or null for text mail. */
+  readonly safeBody: string | null
+  /** Local preview URLs keyed by attachment index. */
+  readonly previews: Readonly<Record<number, string>>
+  /** Saves one attachment by index. */
+  readonly download: (index: number, name: string) => void
+  /** Attachment strip, so a surface can page it. */
+  readonly track: { readonly current: HTMLDivElement | null }
+  /** Moves the attachment strip one card at a time. */
+  readonly scroll: (direction: -1 | 1) => void
+}
+
+/**
+ * Reads one mail and resolves everything its reader shows: the body, the images
+ * inline in the HTML, the remote images fetched through the Host, and the
+ * attachment previews. Correo and the Space tablero share this pipeline so both
+ * read the same message the same way.
+ * @param input - the message, its mailbox, the readers, and the error sink.
+ * @returns the body state one reader renders.
+ */
+function useMailBody(input: {
+  readonly uid: string | null
+  readonly mailbox: string | undefined
+  readonly read: (uid: string, mailbox?: string) => Promise<Result<FaberLoomEmailContent>>
+  readonly readAttachment: (uid: string, index: number) => Promise<Result<FaberLoomEmailAttachmentContent | undefined>>
+  readonly readImage: (source: string) => Promise<Result<FaberLoomEmailImage>>
+  readonly onError: (message: string) => void
+}): MailBodyState {
+  const { uid, mailbox, read, readAttachment, readImage, onError } = input
+  const content = useLazy<FaberLoomEmailContent>(
+    () => uid === null
+      ? Promise.resolve({ ok: true as const, value: { account: null, text: '', html: null, attachments: [] } })
+      : read(uid, mailbox),
+    [uid, mailbox],
+  )
+  const attachmentRead = useRef(readAttachment)
+  attachmentRead.current = readAttachment
+  const imageRead = useRef(readImage)
+  imageRead.current = readImage
+  const errorRead = useRef(onError)
+  errorRead.current = onError
+  const [inlineHtml, setInlineHtml] = useState<string | null>(null)
+  useEffect(() => {
+    if (content.kind !== 'ready' || content.value.html === null || uid === null) {
+      setInlineHtml(null)
+      return
+    }
+    let live = true
+    const html = content.value.html
+    const inline = content.value.attachments
+      .map((attachment, index) => ({ attachment, index }))
+      .filter(entry => entry.attachment.contentId !== undefined)
+    if (inline.length === 0) {
+      setInlineHtml(html)
+      return
+    }
+    void Promise.all(inline.map(async ({ attachment, index }) => {
+      const result = await attachmentRead.current(uid, index)
+      return result.ok && result.value !== undefined && attachment.contentId !== undefined
+        ? { id: attachment.contentId, url: `data:${result.value.mediaType};base64,${result.value.contentBase64}` }
+        : undefined
+    })).then((images) => {
+      if (!live) return
+      let next = html
+      for (const image of images) {
+        if (image === undefined) continue
+        next = next.replaceAll(`cid:${image.id}`, image.url).replaceAll(`CID:${image.id}`, image.url)
+      }
+      setInlineHtml(/<meta[^>]+charset=/iu.test(next) ? next : `<meta charset="utf-8">${next}`)
+    }).catch(() => { if (live) setInlineHtml(html) })
+    return () => { live = false }
+  }, [content, uid])
+  // Remote images travel through the Host once per address: the frame never
+  // asks the sender's server, and a cache keeps a re-opened mail instant.
+  const [remoteImages, setRemoteImages] = useState<Readonly<Record<string, string>>>({})
+  useEffect(() => {
+    if (content.kind !== 'ready' || content.value.html === null || uid === null) {
+      setRemoteImages({})
+      return
+    }
+    const sources = emailRemoteImages(inlineHtml ?? content.value.html).slice(0, EMAIL_IMAGE_LIMIT)
+    if (sources.length === 0) { setRemoteImages({}); return }
+    let live = true
+    const known = sources.flatMap((source) => {
+      const cached = imageCache.get(source)
+      return cached === undefined ? [] : [[source, cached] as const]
+    })
+    if (known.length > 0) setRemoteImages(Object.fromEntries(known))
+    const missing = sources.filter(source => imageCache.get(source) === undefined)
+    if (missing.length === 0) return
+    void Promise.all(missing.map(async (source) => {
+      const result = await imageRead.current(source)
+      if (!result.ok) return
+      const url = `data:${result.value.mediaType};base64,${result.value.dataBase64}`
+      imageCache.set(source, url)
+      // Publish each image as it arrives: a newsletter with a dozen images
+      // must not wait for the slowest CDN before the first one shows.
+      if (live) setRemoteImages(current => ({ ...current, [source]: url }))
+    })).catch(() => { /* a missing image leaves its alt text */ })
+    return () => { live = false }
+  }, [content, uid, inlineHtml])
+  // The sender's HTML is data: the frame gets an inert document, not their code.
+  const safeBody = useMemo(
+    () => content.kind === 'ready' && content.value.html !== null
+      ? sanitizeEmailHtml(resolveEmailImages(
+        inlineHtml ?? content.value.html,
+        new Map(Object.entries(remoteImages)),
+      ))
+      : null,
+    [content, inlineHtml, remoteImages],
+  )
+  const [previews, setPreviews] = useState<Readonly<Record<number, string>>>({})
+  const track = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (content.kind !== 'ready' || uid === null) { setPreviews({}); return }
+    let live = true
+    const candidates = content.value.attachments
+      .map((attachment, index) => ({ attachment, index }))
+      .filter(({ attachment }) => attachment.size <= 8_000_000 && /^(image|video)\/|application\/pdf/iu.test(attachment.mediaType))
+    void Promise.all(candidates.map(async ({ index }) => {
+      const result = await attachmentRead.current(uid, index)
+      if (!result.ok || result.value === undefined) return undefined
+      const url = `data:${result.value.mediaType};base64,${result.value.contentBase64}`
+      return [index, url] as const
+    })).then((entries) => {
+      if (!live) return
+      setPreviews(Object.fromEntries(entries.filter((entry): entry is readonly [number, string] => entry !== undefined)))
+    }).catch(() => { if (live) setPreviews({}) })
+    return () => { live = false }
+  }, [content, uid])
+  /** Fetch one attachment's bytes and save it through a temporary link. */
+  const download = (index: number, name: string): void => {
+    if (uid === null) return
+    void attachmentRead.current(uid, index).then((result) => {
+      if (!result.ok) { errorRead.current(result.error.message); return }
+      if (result.value === undefined) { errorRead.current('faberloom: attachment unavailable'); return }
+      const bytes = Uint8Array.from(atob(result.value.contentBase64), char => char.charCodeAt(0))
+      const url = URL.createObjectURL(new Blob([bytes], { type: result.value.mediaType }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = name
+      link.click()
+      URL.revokeObjectURL(url)
+    }).catch((cause: unknown) => { errorRead.current(String(cause)) })
+  }
+  const scroll = (direction: -1 | 1): void => {
+    track.current?.scrollBy({ left: direction * 236, behavior: 'smooth' })
+  }
+  return { content, safeBody, previews, download, track, scroll }
+}
+
+/**
+ * The reading surface both Correo and the Space tablero render: who sent the
+ * mail, its attachments, and its body.
+ * @param input - the message, its body state, and the translator.
+ * @returns the reader markup.
+ */
+function MailBodyView(input: {
+  readonly mail: FaberLoomInboxRow | null
+  readonly body: MailBodyState
+  readonly t: TableroTranslate
+  readonly accountLabel?: (account: string) => string
+}) {
+  const { mail, body, t } = input
+  const accountName = input.accountLabel ?? ((account: string) => account)
+  const sender = senderOf(mail?.from ?? null)
+  return (
+    <>
+      {mail === null
+        ? null
+        : (
+          <div className={styles.mailReaderHeader}>
+            <span className={styles.mailAvatar} aria-hidden="true">{initialsOf(sender.name)}</span>
+            <span className={styles.mailReaderWho}>
+              <span className={styles.mailReaderName}>{sender.name || t('cell.none')}</span>
+              {sender.address !== sender.name
+                ? <span className={styles.mailReaderAddress}>{sender.address}</span>
+                : null}
+            </span>
+            <span className={styles.mailReaderWhen}>
+              {mail.account === null ? null : <span className={styles.mailListAccount}>{accountName(mail.account)}</span>}
+              <span className={styles.mailListDate}>{emailDate(mail.date)}</span>
+            </span>
+          </div>
+        )}
+      {body.content.kind === 'ready' && body.content.value.attachments.length > 0
+        ? (
+          <Field label={t('field.attachments')} hint={t('email.saveHint')}>
+            <div className={styles.mailAttachmentCarousel}>
+              <button className={styles.mailCarouselArrow} type="button" aria-label={t('email.previousAttachment')} onClick={() => { body.scroll(-1) }}>‹</button>
+              <div className={styles.mailAttachmentTrack} ref={body.track}>
+                {body.content.value.attachments.map((attachment, index) => {
+                  const url = body.previews[index]
+                  const image = attachment.mediaType.startsWith('image/')
+                  const video = attachment.mediaType.startsWith('video/')
+                  const pdf = attachment.mediaType === 'application/pdf'
+                  return (
+                    <div className={styles.mailAttachmentCard} key={`${attachment.name}-${String(index)}`}>
+                      <button className={styles.mailAttachmentPreview} type="button" title={attachment.name}
+                        onClick={() => { body.download(index, attachment.name) }}>
+                        {url !== undefined && image
+                          ? <img src={url} alt={attachment.name} />
+                          : url !== undefined && video
+                            ? <video src={url} muted preload="metadata" />
+                            : url !== undefined && pdf
+                              ? <embed src={url} type="application/pdf" />
+                              : (
+                                <span className={styles.mailAttachmentIcon}>
+                                  <FileKindIcon kind={fileIconKind(attachment.name)} size={30} />
+                                  <span>{attachment.name.split('.').pop()?.toUpperCase() ?? ''}</span>
+                                </span>
+                              )}
+                      </button>
+                      <span className={styles.mailAttachmentName} title={attachment.name}>{attachment.name}</span>
+                      <span className={styles.mailAttachmentMeta}>{sizeLabel(attachment.size)}</span>
+                    </div>
+                  )
+                })}
+              </div>
+              <button className={styles.mailCarouselArrow} type="button" aria-label={t('email.nextAttachment')} onClick={() => { body.scroll(1) }}>›</button>
+            </div>
+          </Field>
+        )
+        : null}
+      <div className={styles.mailReaderBody}>
+        {body.content.kind === 'loading'
+          ? <span className={styles.cellMuted}>{t('state.loading')}</span>
+          : body.content.kind === 'error'
+            ? <span className={styles.cellMuted}>{body.content.message}</span>
+            : body.content.value.html !== null
+              ? <iframe className={styles.emailHtml} sandbox="" referrerPolicy="no-referrer" srcDoc={body.safeBody ?? ''} title={t('field.body')} />
+              : <p className={styles.mailReaderText}>{body.content.value.text.length === 0 ? t('email.noBody') : body.content.value.text}</p>}
+      </div>
+    </>
+  )
+}
+
 /** Words a Space title shares with almost every business mail, so they never match alone. */
 const SPACE_STOP_WORDS = new Set([
   'cliente', 'clientes', 'correo', 'correos', 'pedido', 'pedidos', 'factura', 'facturas',
@@ -4858,125 +5186,15 @@ function emailScreen() {
     const drafts = useLazy<readonly FaberLoomEmailDraftRow[]>(() => emailDrafts(), [reload])
     const voice = useLazy<readonly FaberLoomTeachingRow[]>(() => emailVoice(), [reload])
     const signatures = useLazy<readonly FaberLoomEmailSignatureRow[]>(() => emailSignatures(), [reload])
-    const mailBody = useLazy<FaberLoomEmailContent>(
-      () => selected === null || mode !== 'inbox'
-        ? Promise.resolve({ ok: true as const, value: { account: null, text: '', html: null, attachments: [] } })
-        : emailRead(selected, folder ?? undefined),
-      [selected, mode, folder],
-    )
-    const [inlineHtml, setInlineHtml] = useState<string | null>(null)
-    const attachmentRead = useRef(emailAttachment)
-    attachmentRead.current = emailAttachment
-    const imageRead = useRef(emailImage)
-    imageRead.current = emailImage
-    useEffect(() => {
-      if (mailBody.kind !== 'ready' || mailBody.value.html === null || selected === null) {
-        setInlineHtml(null)
-        return
-      }
-      let live = true
-      const html = mailBody.value.html
-      const inline = mailBody.value.attachments
-        .map((attachment, index) => ({ attachment, index }))
-        .filter(entry => entry.attachment.contentId !== undefined)
-      if (inline.length === 0) {
-        setInlineHtml(html)
-        return
-      }
-      void Promise.all(inline.map(async ({ attachment, index }) => {
-        const result = await attachmentRead.current(selected, index)
-        return result.ok && result.value !== undefined && attachment.contentId !== undefined
-          ? { id: attachment.contentId, url: `data:${result.value.mediaType};base64,${result.value.contentBase64}` }
-          : undefined
-      })).then((images) => {
-        if (!live) return
-        let next = html
-        for (const image of images) {
-          if (image === undefined) continue
-          next = next.replaceAll(`cid:${image.id}`, image.url).replaceAll(`CID:${image.id}`, image.url)
-        }
-        setInlineHtml(/<meta[^>]+charset=/iu.test(next) ? next : `<meta charset="utf-8">${next}`)
-      }).catch(() => { if (live) setInlineHtml(html) })
-      return () => { live = false }
-    }, [mailBody, selected])
-    // Remote images travel through the Host once per address: the frame never
-    // asks the sender's server, and a cache keeps a re-opened mail instant.
-    const [remoteImages, setRemoteImages] = useState<Readonly<Record<string, string>>>({})
-    useEffect(() => {
-      if (mailBody.kind !== 'ready' || mailBody.value.html === null || selected === null) {
-        setRemoteImages({})
-        return
-      }
-      const sources = emailRemoteImages(inlineHtml ?? mailBody.value.html).slice(0, EMAIL_IMAGE_LIMIT)
-      if (sources.length === 0) { setRemoteImages({}); return }
-      let live = true
-      const known = sources.flatMap((source) => {
-        const cached = imageCache.get(source)
-        return cached === undefined ? [] : [[source, cached] as const]
-      })
-      if (known.length > 0) setRemoteImages(Object.fromEntries(known))
-      const missing = sources.filter(source => imageCache.get(source) === undefined)
-      if (missing.length === 0) return
-      void Promise.all(missing.map(async (source) => {
-        const result = await imageRead.current(source)
-        if (!result.ok) return
-        const url = `data:${result.value.mediaType};base64,${result.value.dataBase64}`
-        imageCache.set(source, url)
-        // Publish each image as it arrives: a newsletter with a dozen images
-        // must not wait for the slowest CDN before the first one shows.
-        if (live) setRemoteImages(current => ({ ...current, [source]: url }))
-      })).catch(() => { /* a missing image leaves its alt text */ })
-      return () => { live = false }
-    }, [mailBody, selected, inlineHtml])
-    // The sender's HTML is data: the frame gets an inert document, not their code.
-    const safeBody = useMemo(
-      () => mailBody.kind === 'ready' && mailBody.value.html !== null
-        ? sanitizeEmailHtml(resolveEmailImages(
-          inlineHtml ?? mailBody.value.html,
-          new Map(Object.entries(remoteImages)),
-        ))
-        : null,
-      [mailBody, inlineHtml, remoteImages],
-    )
-    const [attachmentUrls, setAttachmentUrls] = useState<Readonly<Record<number, string>>>({})
-    const attachmentTrack = useRef<HTMLDivElement | null>(null)
-    useEffect(() => {
-      if (mailBody.kind !== 'ready' || selected === null) { setAttachmentUrls({}); return }
-      let live = true
-      const candidates = mailBody.value.attachments
-        .map((attachment, index) => ({ attachment, index }))
-        .filter(({ attachment }) => attachment.size <= 8_000_000 && /^(image|video)\/|application\/pdf/iu.test(attachment.mediaType))
-      void Promise.all(candidates.map(async ({ index }) => {
-        const result = await attachmentRead.current(selected, index)
-        if (!result.ok || result.value === undefined) return undefined
-        const url = `data:${result.value.mediaType};base64,${result.value.contentBase64}`
-        return [index, url] as const
-      })).then((entries) => {
-        if (!live) return
-        setAttachmentUrls(Object.fromEntries(entries.filter((entry): entry is readonly [number, string] => entry !== undefined)))
-      }).catch(() => { if (live) setAttachmentUrls({}) })
-      return () => { live = false }
-    }, [mailBody, selected])
-
-    /** Move the attachment strip one card at a time. */
-    const scrollAttachments = (direction: -1 | 1): void => {
-      attachmentTrack.current?.scrollBy({ left: direction * 236, behavior: 'smooth' })
-    }
-
-    /** Fetch one attachment's bytes and save it through a temporary link. */
-    const downloadAttachment = (uid: string, index: number, name: string): void => {
-      void emailAttachment(uid, index).then((result) => {
-        if (!result.ok) { setMessage(result.error.message); return }
-        if (result.value === undefined) { setMessage(t('state.error')); return }
-        const bytes = Uint8Array.from(atob(result.value.contentBase64), char => char.charCodeAt(0))
-        const url = URL.createObjectURL(new Blob([bytes], { type: result.value.mediaType }))
-        const link = document.createElement('a')
-        link.href = url
-        link.download = name
-        link.click()
-        URL.revokeObjectURL(url)
-      }).catch((cause: unknown) => { setMessage(String(cause)) })
-    }
+    const reader = useMailBody({
+      uid: selected === null || mode !== 'inbox' ? null : selected,
+      mailbox: folder ?? undefined,
+      read: emailRead,
+      readAttachment: emailAttachment,
+      readImage: emailImage,
+      onError: setMessage,
+    })
+    const mailBody = reader.content
     const draftRows = drafts.kind === 'ready' ? drafts.value : []
     // The rail lists the accounts the inbox actually answered for, so a filter
     // never names an account whose mail could not be read.
@@ -5902,73 +6120,7 @@ function emailScreen() {
 
     /** Reader fields, shared by the side pane and the narrow single-pane view. */
     const readerFields = (
-      <>
-        {chosenMail === null
-          ? null
-          : (
-            <div className={styles.mailReaderHeader}>
-              <span className={styles.mailAvatar} aria-hidden="true">{initialsOf(senderOf(chosenMail.from).name)}</span>
-              <span className={styles.mailReaderWho}>
-                <span className={styles.mailReaderName}>{senderOf(chosenMail.from).name || t('cell.none')}</span>
-                {senderOf(chosenMail.from).address !== senderOf(chosenMail.from).name
-                  ? <span className={styles.mailReaderAddress}>{senderOf(chosenMail.from).address}</span>
-                  : null}
-              </span>
-              <span className={styles.mailReaderWhen}>
-                {chosenMail.account === null ? null : <span className={styles.mailListAccount}>{accountLabel(chosenMail.account)}</span>}
-                <span className={styles.mailListDate}>{emailDate(chosenMail.date)}</span>
-              </span>
-            </div>
-          )}
-        {mailBody.kind === 'ready' && mailBody.value.attachments.length > 0
-          ? (
-            <Field label={t('field.attachments')} hint={t('email.saveHint')}>
-              <div className={styles.mailAttachmentCarousel}>
-                <button className={styles.mailCarouselArrow} type="button" aria-label={t('email.previousAttachment')} onClick={() => { scrollAttachments(-1) }}>‹</button>
-                <div className={styles.mailAttachmentTrack} ref={attachmentTrack}>
-                  {mailBody.value.attachments.map((attachment, index) => {
-                    const url = attachmentUrls[index]
-                    const image = attachment.mediaType.startsWith('image/')
-                    const video = attachment.mediaType.startsWith('video/')
-                    const pdf = attachment.mediaType === 'application/pdf'
-                    return (
-                      <div className={styles.mailAttachmentCard} key={`${attachment.name}-${String(index)}`}>
-                        <button className={styles.mailAttachmentPreview} type="button" title={attachment.name}
-                          onClick={() => { downloadAttachment(selected ?? '', index, attachment.name) }}>
-                          {url !== undefined && image
-                            ? <img src={url} alt={attachment.name} />
-                            : url !== undefined && video
-                              ? <video src={url} muted preload="metadata" />
-                              : url !== undefined && pdf
-                                ? <embed src={url} type="application/pdf" />
-                                : (
-                                  <span className={styles.mailAttachmentIcon}>
-                                    <FileKindIcon kind={fileIconKind(attachment.name)} size={30} />
-                                    <span>{attachment.name.split('.').pop()?.toUpperCase() ?? ''}</span>
-                                  </span>
-                                )}
-                        </button>
-                        <span className={styles.mailAttachmentName} title={attachment.name}>{attachment.name}</span>
-                        <span className={styles.mailAttachmentMeta}>{sizeLabel(attachment.size)}</span>
-                      </div>
-                    )
-                  })}
-                </div>
-                <button className={styles.mailCarouselArrow} type="button" aria-label={t('email.nextAttachment')} onClick={() => { scrollAttachments(1) }}>›</button>
-              </div>
-            </Field>
-          )
-          : null}
-        <div className={styles.mailReaderBody}>
-          {mailBody.kind === 'loading'
-            ? <span className={styles.cellMuted}>{t('state.loading')}</span>
-            : mailBody.kind === 'error'
-              ? <span className={styles.cellMuted}>{mailBody.message}</span>
-              : mailBody.value.html !== null
-                ? <iframe className={styles.emailHtml} sandbox="" referrerPolicy="no-referrer" srcDoc={safeBody ?? ''} title={t('field.body')} />
-                : <p className={styles.mailReaderText}>{mailBody.value.text.length === 0 ? t('email.noBody') : mailBody.value.text}</p>}
-        </div>
-      </>
+      <MailBodyView mail={chosenMail} body={reader} t={t} accountLabel={accountLabel} />
     )
 
     /** Trash folder of the account this mail belongs to, when the server declares one. */

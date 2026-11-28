@@ -5370,6 +5370,13 @@ tr:hover .spaceOpenHint {
   color: #e8c77a;
 }
 
+.tableroChipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 2px;
+}
+
 .tableroChipOk {
   display: inline-block;
   font-size: 12px;

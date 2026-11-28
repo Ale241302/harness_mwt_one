@@ -315,6 +315,7 @@ async function bench(
   const saveRoutine = vi.fn(async () => ({ ok: true, value: OVERVIEW }))
   const removeRoutine = vi.fn(async () => ({ ok: true, value: OVERVIEW }))
   const executions = vi.fn(async () => ({ ok: true, value: [] }))
+  const spaceAutonomy = vi.fn(async () => ({ ok: true, value: [] }))
   const startRoutine = vi.fn(async () => ({ ok: true, value: [] }))
   const tickRoutine = vi.fn(async () => ({ ok: true, value: [] }))
   const reconcileExecution = vi.fn(async () => ({ ok: true, value: [] }))
@@ -413,7 +414,7 @@ async function bench(
     boardApproveWithExecution, boardEffectStatus, boardEffectAlerts, boardEffectPolicy,
     boardEffectRevert, boardEffectRetry, boardEffectReconcile, boardEffectProbe, boardEffectAdminClose,
     boardSignatures, boardSignatureStatus, boardSignatureIssue, boardSignatureRevoke,
-    removeRoutine, executions, startRoutine, tickRoutine, reconcileExecution, cancelExecutionEffect,
+    removeRoutine, executions, spaceAutonomy, startRoutine, tickRoutine, reconcileExecution, cancelExecutionEffect,
     emailDrafts, emailInbox, emailRead, emailImage, emailMarkSeen, emailTrash, emailMove, emailRestore,
     sendEmailDraft, emailSendIntents, emailResolveSend, deleteEmailDraft, saveEmailDraft,
     draftSessionHistory, draftRestore, draftSpaceSuggestion,
@@ -547,6 +548,7 @@ async function bench(
     emailSignatures, saveEmailSignature, deleteEmailSignature,
     emailFolders,
     deleteSpaceMemory, remember, spaceMemory, surface, view, registrations,
+    spaceAutonomy,
     proposeWork, experienceFor,
     connections, saveConnection, removeConnection, probeConnection, skills, contextEntries,
     workflowOverview, workflowDetail, createWorkflow, saveWorkflow, addNode, updateNode, removeNode,
@@ -887,6 +889,75 @@ describe('faberloom surface', () => {
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
     await waitFor(() => { expect(spaceDetail).toHaveBeenCalledWith('space-1') })
     expect(await view.findByRole('heading', { name: 'Marluvas' })).toBeTruthy()
+  })
+
+  it('counts only the cards that actually need attention', async () => {
+    const { runtime, view } = await bench()
+    act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
+    fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+
+    // The fixture holds one board item with no Space: exactly one card is urgent.
+    const head = await view.findByText(/Needs your attention/u)
+    expect(head.textContent).toBe('Needs your attention · 1')
+    expect(view.queryByText(/Needs your attention · 3/u)).toBeNull()
+    // The informational cards (documents, autonomy) stay out of the strip.
+    expect(view.queryByText('No documents yet')).toBeNull()
+  })
+
+  it('states there is no external notification channel instead of claiming one', async () => {
+    const { runtime, view } = await bench()
+    act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
+    fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+
+    expect(await view.findByText('No external channel configured')).toBeTruthy()
+    expect(view.queryByText(/WhatsApp/u)).toBeNull()
+  })
+
+  it('reads a Space mail in the same reader Correo uses', async () => {
+    const message = {
+      id: '1', connectionId: null, account: null, messageId: '<a@b>', from: 'Compras <compras@eguisa.example>',
+      to: 'yo@muitowork.com', cc: null, subject: 'Marluvas OC 700', date: '2026-09-27',
+      references: null, seen: true,
+    }
+    const { runtime, view, emailRead } = await bench(
+      { ok: true, value: OVERVIEW },
+      undefined,
+      { inbox: [message], drafts: [] },
+    )
+    emailRead.mockResolvedValue({
+      ok: true,
+      value: {
+        account: null,
+        text: '',
+        html: '<p>hola</p>',
+        attachments: [{ name: 'OC.pdf', size: 1200, mediaType: 'application/pdf' }],
+      },
+    } as never)
+    act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
+    fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByText('Marluvas OC 700'))
+
+    // The reader, not the old plain-text block: sender, attachment and body frame.
+    await waitFor(() => { expect(emailRead).toHaveBeenCalledWith('1', undefined) })
+    expect(await view.findByText('OC.pdf')).toBeTruthy()
+    expect(view.getByTitle(faberloomEn['field.body'])).toBeTruthy()
+    expect(view.queryByText(/^From:/u)).toBeNull()
+  })
+
+  it('shows the autonomy level the engine holds for the Space units', async () => {
+    const { runtime, view, spaceAutonomy } = await bench()
+    spaceAutonomy.mockResolvedValue({
+      ok: true,
+      value: [{
+        id: 'unit-1', agentId: 'Proformas', actionType: 'mail.send',
+        level: 'SUPERVISADO', suspended: false, suspensionCause: null,
+      }],
+    } as never)
+    act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
+    fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+
+    await waitFor(() => { expect(spaceAutonomy).toHaveBeenCalledWith('space-1') })
+    expect(await view.findByText('Supervised · Proformas')).toBeTruthy()
   })
 
   it('opens a Space document inline and shows its text', async () => {

@@ -885,6 +885,7 @@ function registerSurface(ctx: ClientContext): void {
         })
       },
       executions: routineId => viewRemote().executions(routineId),
+      spaceAutonomy: spaceId => viewRemote().spaceAutonomy(spaceId),
       startRoutine: routineId => viewRemote().startRoutine(routineId),
       tickRoutine: routineId => viewRemote().tickRoutine(routineId),
       reconcileExecution: id => viewRemote().reconcileExecution(id),

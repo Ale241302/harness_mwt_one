@@ -2357,6 +2357,22 @@ export interface FaberLoomGrantRow {
   readonly revoked: boolean
 }
 
+/** One autonomy unit of a Space, as the tablero reads it. */
+export interface FaberLoomAutonomyRow {
+  /** Unit storage id. */
+  readonly id: string
+  /** Catalog agent the unit delegates to. */
+  readonly agentId: string
+  /** Action type the unit runs. */
+  readonly actionType: string
+  /** Current level (`SHADOW`, `SUPERVISADO`, `AUTONOMO`). */
+  readonly level: string
+  /** Whether an automatic suspension is in force. */
+  readonly suspended: boolean
+  /** Why it was suspended, when it is. */
+  readonly suspensionCause: string | null
+}
+
 /** One execution as the panels render it. */
 export interface FaberLoomExecutionRow {
   /** Execution id. */
