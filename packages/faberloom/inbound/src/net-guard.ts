@@ -19,6 +19,7 @@ import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { lookup as dnsLookup } from 'node:dns/promises'
 import { BlockList, isIP } from 'node:net'
+import type { LookupFunction } from 'node:net'
 import type { IncomingHttpHeaders } from 'node:http'
 import type { Readable } from 'node:stream'
 
@@ -191,6 +192,25 @@ export async function readLimited(body: Readable, max: number, noun = 'link'): P
   return Buffer.concat(chunks, total)
 }
 
+/**
+ * Lookup callback that pins one connection to the checked address, keeping the
+ * two answer forms Node asks for: every address when it plans to fall back
+ * across them (`all: true`), and a single address otherwise. Answering the
+ * single form to an `all` question leaves Node without an address and the
+ * request fails before it reaches the server.
+ * @param address - the checked address the socket may use.
+ * @returns the lookup callback Node calls while connecting.
+ */
+export function pinnedLookup(address: ResolvedAddress): LookupFunction {
+  return (_hostname, options, callback) => {
+    if (options.all === true) {
+      callback(null, [{ address: address.address, family: address.family }])
+      return
+    }
+    callback(null, address.address, address.family)
+  }
+}
+
 /** Open one request whose socket goes to the checked address, not to a fresh DNS answer. */
 function sendPinned(
   url: URL,
@@ -205,9 +225,7 @@ function sendPinned(
       method: 'GET',
       signal,
       headers: { accept, 'user-agent': USER_AGENT, ...extra },
-      lookup: (_hostname, _options, callback) => {
-        callback(null, address.address, address.family)
-      },
+      lookup: pinnedLookup(address),
     }, (response) => {
       resolve({ status: response.statusCode ?? 0, headers: response.headers, body: response })
     })
