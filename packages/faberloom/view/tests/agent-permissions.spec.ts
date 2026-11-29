@@ -48,11 +48,13 @@ describe('agent permissions in the Space tablero', () => {
     expect(routines.pauseRoutine).not.toHaveBeenCalledWith('owner@muitowork.com', 'routine-3')
   })
 
-  it('never offers automatic while the results are unmeasured', async () => {
+  it('declares automatic without pausing the Space routines', async () => {
     const { view, spaces, routines } = harness()
-    await expect(view.setAgentPermission('sp-1', 'agent-1', 'automatico'))
-      .rejects.toThrow('automatic permission stays blocked')
-    expect(spaces.setAgentPermission).not.toHaveBeenCalled()
+    const result = await view.setAgentPermission('sp-1', 'agent-1', 'automatico')
+    expect(spaces.setAgentPermission).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'owner@muitowork.com' }), 'sp-1', 'agent-1', 'automatico',
+    )
+    expect(result).toEqual({ pausedRoutines: 0, level: 'automatico' })
     expect(routines.pauseRoutine).not.toHaveBeenCalled()
   })
 

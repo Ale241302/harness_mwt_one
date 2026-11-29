@@ -39,15 +39,16 @@ describe('FaberLoomSpaces', () => {
     await expect(spaces.get(SONDEL, 'missing' as FaberLoomSpaceId)).rejects.toThrow('not found')
   })
 
-  it('declares a per-agent permission and refuses automatic', async () => {
+  it('declares a per-agent permission, including automatic', async () => {
     const { spaces } = await harness()
     const space = await spaces.create(SONDEL, { title: 'Marluvas' })
     expect(await spaces.agentPermission(SONDEL, space.id, 'agent-1')).toBe('propone')
     const raised = await spaces.setAgentPermission(SONDEL, space.id, 'agent-1', 'supervisado')
     expect(raised.agentPermissions).toEqual({ 'agent-1': 'supervisado' })
     expect(await spaces.agentPermission(SONDEL, space.id, 'agent-1')).toBe('supervisado')
-    await expect(spaces.setAgentPermission(SONDEL, space.id, 'agent-1', 'automatico'))
-      .rejects.toThrow('automatic permission stays blocked')
+    const automatic = await spaces.setAgentPermission(SONDEL, space.id, 'agent-1', 'automatico')
+    expect(automatic.agentPermissions).toEqual({ 'agent-1': 'automatico' })
+    expect(await spaces.agentPermission(SONDEL, space.id, 'agent-1')).toBe('automatico')
     await expect(spaces.setAgentPermission(SONEPAR, space.id, 'agent-1', 'supervisado'))
       .rejects.toThrow('cannot manage this space')
   })

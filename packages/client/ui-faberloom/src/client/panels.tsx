@@ -1266,6 +1266,9 @@ type CatalogRow = {
 /** Rows one tablero table shows per page. */
 const TABLERO_PAGE_SIZE = 5
 
+/** Severities the Mesa assigns, in the order the Space notices read them. */
+const BOARD_SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const
+
 /** The panel translator, as every screen receives it. */
 type TableroTranslate = (key: FaberloomKey, params?: Readonly<Record<string, string>>) => string
 
@@ -2110,6 +2113,18 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const sessionPageRows = slicePage(sessionBoardRows, sessionPage, TABLERO_PAGE_SIZE)
   // Avisos: only mail that reached the Mesa, not every waiting item.
   const mailWaiting = waiting.filter(item => item.origin === 'mail')
+  // The board counts by priority for this Space and its sub-spaces; an item
+  // without a severity is reported apart instead of folded into a bucket.
+  const noticesBySeverity = useMemo(() => BOARD_SEVERITIES.map((level) => {
+    const rows = scopedBoard.filter(item => (item.severity ?? '').toUpperCase() === level)
+    return {
+      level,
+      rows,
+      waiting: rows.filter(item => item.status === 'waiting_approval' || item.status === 'reopened').length,
+    }
+  }), [scopedBoard])
+  const unclassifiedBoard = scopedBoard.length
+    - noticesBySeverity.reduce((total, bucket) => total + bucket.rows.length, 0)
   // A mail attached to a Space is stored as a memory entry titled by its subject.
   const mailNotes = memory.kind === 'ready' ? memory.value.filter(entry => entry.text.startsWith('Correo «')) : []
   const searchSpaceIds = members.map(space => space.id)
@@ -2729,8 +2744,6 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     {(['propone', 'supervisado', 'automatico'] as const).map(option => (
                       <button className={`${styles.homeSegment} ${option === responsibleLevel ? styles.homeSegmentOn : ''}`}
                         type="button" key={option} aria-pressed={option === responsibleLevel}
-                        disabled={option === 'automatico'}
-                        title={option === 'automatico' ? t('spaces.home.permissionBlocked') : undefined}
                         onClick={() => { if (option !== responsibleLevel) changePermission(responsibleAgent.id, option) }}>
                         {permissionLabel(t, option)}
                       </button>
@@ -2770,16 +2783,38 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
               <h2>{t('spaces.home.noticesTitle')}</h2>
               <span className={styles.tableroWhy}>{t('spaces.home.noticesMeta')}</span>
             </div>
-            <div className={`${styles.tableroRow} ${styles.tableroRowCol}`}>
-              <strong>{t('spaces.home.noticeChannelTitle')}</strong>
-              <div className={styles.tableroSub}>{t('spaces.home.noticeChannelBody')}</div>
-              <div className={styles.tableroSub}>
-                {t('spaces.home.noticeWaitingNow', {
-                  count: String(waiting.length),
-                  mail: String(mailWaiting.length),
-                })}
-              </div>
+
+            <div className={styles.tableroNoticeGrid}>
+              {noticesBySeverity.map(bucket => (
+                <div className={styles.tableroNoticeCard} key={bucket.level} data-severity={bucket.level}>
+                  <div className={styles.tableroNoticeCardHead}>
+                    <span>{t(severityKey(bucket.level))}</span>
+                    <strong className={bucket.rows.length > 0 ? undefined : styles.tableroInkMuted}>
+                      {bucket.rows.length}
+                    </strong>
+                  </div>
+                  <div className={styles.tableroNoticeCardMeta}>
+                    {bucket.waiting === 0
+                      ? t('spaces.home.severityWaitingNone')
+                      : t('spaces.home.severityWaiting', { count: String(bucket.waiting) })}
+                  </div>
+                  {bucket.rows.slice(0, 2).map(item => (
+                    <div className={styles.tableroNoticeItem} key={item.id} title={item.title}>{item.title}</div>
+                  ))}
+                  {bucket.rows.length > 2 && (
+                    <div className={styles.tableroNoticeMore}>
+                      {t('spaces.home.severityMore', { count: String(bucket.rows.length - 2) })}
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
+
+            {unclassifiedBoard > 0 && (
+              <div className={styles.tableroWhy}>
+                {t('spaces.home.severityUnclassified', { count: String(unclassifiedBoard) })}
+              </div>
+            )}
 
             <div className={styles.tableroNoticeSummary}>
               <div className={styles.tableroNoticePill}>
@@ -2795,31 +2830,6 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                 <strong>{scopedDrafts.length}</strong>
               </div>
             </div>
-
-            {(mailWaiting.length > 0 || mailNotes.length > 0 || scopedDrafts.length > 0) && (
-              <div className={styles.homeScrollList}>
-                {mailWaiting.slice(0, 2).map(item => (
-                  <div className={styles.tableroConn} key={item.id}>
-                    <span><strong>{item.title}</strong></span>
-                    <span className={styles.tableroWhy}>{item.severity ?? item.state} · en la Mesa</span>
-                  </div>
-                ))}
-                {scopedDrafts.slice(0, 2).map(draft => (
-                  <div className={styles.tableroConn} key={draft.id}>
-                    <span><strong>{draft.subject.length === 0 ? t('spaces.home.noSubject') : draft.subject}</strong></span>
-                    <span className={styles.tableroWhy}>{draft.status}</span>
-                  </div>
-                ))}
-                {mailNotes.slice(0, 2).map(entry => (
-                  <div className={styles.tableroConn} key={entry.id}>
-                    <span><strong>{mailSubject(entry.text)}</strong></span>
-                    <span className={styles.tableroWhy}>{new Date(entry.createdAt).toLocaleDateString()}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className={styles.tableroSub}>{t('spaces.home.noticesFooter')}</div>
           </section>
 
           <section id="correos" className={styles.tableroCard}>
@@ -3230,7 +3240,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
             <span className={styles.tableroWhy}>{t('spaces.home.catalogHint')}</span>
           </div>
           <div className={styles.tableroGrid2}>
-            <article className={styles.tableroCard}>
+            <article className={`${styles.tableroCard} ${styles.tableroCardScroll}`}>
               <header className={styles.tableroCardHead}>
                 <h3 className={styles.homeCardTitle}>{t('spaces.home.agentsCardTitle')}</h3>
                 <span className={styles.tableroChipMute}>{agentCatalogRows.length}</span>
@@ -3242,39 +3252,54 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     <thead>
                       <tr>
                         <th scope="col">{t('spaces.home.colName')}</th>
-                        <th scope="col">{t('spaces.home.stateCol')}</th>
+                        <th scope="col">{t('spaces.home.colPermission')}</th>
                         <th scope="col">{t('spaces.home.colActions')}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {agentPageRows.map(row => (
-                        <tr key={row.id}>
-                          <td>
-                            <div className={styles.homeListItemMain}>{row.name}</div>
-                            <div className={styles.homeListItemMeta}>{row.detail}</div>
-                          </td>
-                          <td>
-                            <span className={`${styles.tableroChip} ${row.active ? styles.tableroChipOk : styles.tableroChipMute}`}>
-                              {row.active ? t('spaces.home.agentActive') : t('spaces.home.agentInactive')}
-                            </span>
-                          </td>
-                          <td>
-                            <div className={styles.homeActions}>
-                              <button className={styles.tableroBtn} type="button" onClick={() => { editAgent(row.id) }}>
-                                {t('action.edit')}
-                              </button>
-                              <button className={styles.tableroBtn} type="button" disabled={!row.active}
-                                onClick={() => { deactivateCatalogAgent(row.id) }}>
-                                {t('spaces.home.deactivate')}
-                              </button>
-                              <button className={styles.danger} type="button"
-                                onClick={() => { setCatalogRemoving({ kind: 'agent', id: row.id, name: row.name }) }}>
-                                {t('action.delete')}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                      {agentPageRows.map((row) => {
+                        const level = agentPermissionOf(row.id)
+                        return (
+                          <tr key={row.id}>
+                            <td>
+                              <div className={styles.homeListItemMain}>{row.name}</div>
+                              <div className={styles.homeListItemMeta}>{row.detail}</div>
+                            </td>
+                            <td>
+                              <div className={`${styles.homeSegmented} ${styles.homeSegmentedTight}`}
+                                role="group" aria-label={`${t('spaces.home.colPermission')}: ${row.name}`}>
+                                {(['propone', 'supervisado', 'automatico'] as const).map(option => (
+                                  <button className={`${styles.homeSegment} ${option === level ? styles.homeSegmentOn : ''}`}
+                                    type="button" key={option} aria-pressed={option === level}
+                                    onClick={() => { if (option !== level) changePermission(row.id, option) }}>
+                                    {permissionLabel(t, option)}
+                                  </button>
+                                ))}
+                              </div>
+                            </td>
+                            <td>
+                              <div className={styles.homeFileTools}>
+                                <button className={styles.homeFileAction} type="button" title={t('action.edit')}
+                                  aria-label={`${t('action.edit')}: ${row.name}`} onClick={() => { editAgent(row.id) }}>
+                                  <IconEditOutline16 size={15} />
+                                </button>
+                                <button className={`${styles.homeSwitch} ${row.active ? styles.homeSwitchOn : ''}`}
+                                  type="button" role="switch" aria-checked={row.active} disabled={!row.active}
+                                  title={row.active ? t('spaces.home.deactivate') : t('spaces.home.agentInactive')}
+                                  aria-label={`${t('spaces.home.deactivate')}: ${row.name}`}
+                                  onClick={() => { deactivateCatalogAgent(row.id) }}>
+                                  <span className={styles.homeSwitchThumb} aria-hidden="true" />
+                                </button>
+                                <button className={styles.homeFileAction} type="button" title={t('action.delete')}
+                                  aria-label={`${t('action.delete')}: ${row.name}`}
+                                  onClick={() => { setCatalogRemoving({ kind: 'agent', id: row.id, name: row.name }) }}>
+                                  <IconTrashOutline16 size={15} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </table>
                 )}
@@ -3282,7 +3307,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                 previous={t('spaces.home.previous')} next={t('spaces.home.next')} of={t('spaces.home.agentsLabel')} />
             </article>
 
-            <article className={styles.tableroCard}>
+            <article className={`${styles.tableroCard} ${styles.tableroCardScroll}`}>
               <header className={styles.tableroCardHead}>
                 <h3 className={styles.homeCardTitle}>{t('spaces.home.skillsCardTitle')}</h3>
                 <span className={styles.tableroChipMute}>{skillCatalogRows.length}</span>
@@ -3308,13 +3333,15 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                             <span className={`${styles.tableroChip} ${styles.tableroChipMute}`}>{row.detail}</span>
                           </td>
                           <td>
-                            <div className={styles.homeActions}>
-                              <button className={styles.tableroBtn} type="button" onClick={() => { editSkill(row.id) }}>
-                                {t('action.edit')}
+                            <div className={styles.homeFileTools}>
+                              <button className={styles.homeFileAction} type="button" title={t('action.edit')}
+                                aria-label={`${t('action.edit')}: ${row.name}`} onClick={() => { editSkill(row.id) }}>
+                                <IconEditOutline16 size={15} />
                               </button>
-                              <button className={styles.danger} type="button"
+                              <button className={styles.homeFileAction} type="button" title={t('action.delete')}
+                                aria-label={`${t('action.delete')}: ${row.name}`}
                                 onClick={() => { setCatalogRemoving({ kind: 'skill', id: row.id, name: row.name }) }}>
-                                {t('action.delete')}
+                                <IconTrashOutline16 size={15} />
                               </button>
                             </div>
                           </td>

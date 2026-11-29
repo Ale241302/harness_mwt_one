@@ -95,7 +95,7 @@ import {
 } from './mcp-mail.ts'
 // Type-only: the route one synthetic MCP message id carries.
 import type { McpMailMessageRoute } from './mcp-mail.ts'
-import type { SpaceActor, FaberLoomSpaceId, FaberLoomSpace, SpaceContext } from '@deepseek-ai/dsh-faberloom-spaces'
+import type { SpaceActor, FaberLoomSpaceId, FaberLoomSpace, SpaceContext, FaberLoomAgentPermission } from '@deepseek-ai/dsh-faberloom-spaces'
 import type {} from '@deepseek-ai/dsh-faberloom-spaces'
 // Type-only: the workspace registry, read through ctx.get like the product services.
 import type { Workspace, WorkspaceRegistry, WorkspaceId } from '@deepseek-ai/dsh-workspace'
@@ -7403,16 +7403,13 @@ export class FaberLoomViewService extends TypertRemoteService {
    * paused in the same gesture, and the result reports how many.
    * @param spaceId - the Space whose declaration changes.
    * @param agentId - the agent the level applies to.
-   * @param level - `propone` or `supervisado`; `automatico` stays refused.
+   * @param level - the declared level.
    * @returns the refreshed overview and the count of paused routines.
    */
   @Remote('setAgentPermission')
   async setAgentPermission(spaceId: string, agentId: string, level: string): Promise<FaberLoomAgentPermissionChange> {
     const actor = this.requireWriter('change an agent permission')
-    if (level !== 'propone' && level !== 'supervisado') {
-      throw new Error('faberloom: automatic permission stays blocked until the routine results are measured')
-    }
-    await this.ctx.faberloomSpaces.setAgentPermission(actor, spaceId as FaberLoomSpaceId, agentId, level)
+    await this.ctx.faberloomSpaces.setAgentPermission(actor, spaceId as FaberLoomSpaceId, agentId, level as FaberLoomAgentPermission)
     let paused = 0
     if (level === 'propone') {
       const routines = await this.ctx.faberloomRoutines.listRoutines(actor.id)

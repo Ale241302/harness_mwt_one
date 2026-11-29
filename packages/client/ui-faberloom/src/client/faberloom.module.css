@@ -5196,6 +5196,11 @@ tr:hover .spaceOpenHint {
   background: #25221e;
 }
 
+/* A catalog card scrolls its table instead of widening the board. */
+.tableroCardScroll {
+  overflow-x: auto;
+}
+
 .tableroCard h2 {
   margin: 0;
   font-size: 17px;
@@ -5563,6 +5568,66 @@ tr:hover .spaceOpenHint {
   font-weight: 700;
   color: #ede7dd;
   font-variant-numeric: tabular-nums;
+}
+
+/* The board by priority: four cards, one per severity in the Mesa. */
+.tableroNoticeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tableroNoticeCard {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border-left: 2px solid #7d766b;
+  background: #2e2a25;
+}
+
+.tableroNoticeCard[data-severity='HIGH'] {
+  border-left-color: #c9a24a;
+}
+
+.tableroNoticeCard[data-severity='CRITICAL'] {
+  border-left-color: #f0a38f;
+}
+
+.tableroNoticeCardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #b3aa9c;
+}
+
+.tableroNoticeCardHead strong {
+  font-size: 22px;
+  font-weight: 700;
+  color: #ede7dd;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableroNoticeCardMeta {
+  font-size: 11px;
+  color: #9c9488;
+}
+
+.tableroNoticeItem {
+  overflow: hidden;
+  font-size: 12px;
+  color: #b3aa9c;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tableroNoticeMore {
+  font-size: 11px;
+  color: #8f877b;
 }
 
 .tableroDetails {
@@ -6315,6 +6380,62 @@ tr:hover .spaceOpenHint {
   color: var(--dsw-alias-label-primary);
   font-weight: 600;
   box-shadow: inset 0 0 0 0.5px var(--dsw-alias-brand-primary-new-colorprimary-new-color);
+}
+
+/* The catalog tables carry the same selector at one line per row. */
+.homeSegmentedTight {
+  padding: 2px;
+}
+
+.homeSegmentedTight .homeSegment {
+  min-height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.homeSwitch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-3);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 120ms ease;
+}
+
+.homeSwitchThumb {
+  position: absolute;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--dsw-alias-label-secondary);
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.homeSwitchOn {
+  background: var(--dsw-alias-brand-primary-new-colorprimary-new-color);
+}
+
+.homeSwitchOn .homeSwitchThumb {
+  transform: translateX(16px);
+  background: var(--dsw-alias-label-primary);
+}
+
+.homeSwitch:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.homeSwitch:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color);
+  outline-offset: 2px;
 }
 
 .homeRuleList {

@@ -17,7 +17,8 @@ export type SpaceContext = Record<string, string>
  * What one Space declares an agent may do on its own:
  * - `propone` — the agent proposes and the owner decides; nothing runs unattended,
  * - `supervisado` — routines of the Space may run, each case waits for approval,
- * - `automatico` — reserved; the product refuses it until results are measured.
+ * - `automatico` — internal work runs unattended; anything that leaves the
+ *   product still waits for its own grant and the owner's approval.
  */
 export type FaberLoomAgentPermission = 'propone' | 'supervisado' | 'automatico'
 

@@ -903,7 +903,8 @@ describe('faberloom surface', () => {
     // The card names the Space's gap instead of listing every catalog agent.
     expect(await view.findByText('This Space declares no responsible agent')).toBeTruthy()
     expect(view.getByRole('button', { name: 'Pick an agent' })).toBeTruthy()
-    expect(view.queryByRole('button', { name: 'Supervised' })).toBeNull()
+    const card = view.container.ownerDocument.getElementById('permisos') as HTMLElement
+    expect(within(card).queryByRole('button', { name: 'Supervised' })).toBeNull()
   })
 
   it('counts only the cards that actually need attention', async () => {
@@ -919,13 +920,31 @@ describe('faberloom surface', () => {
     expect(view.queryByText('No documents yet')).toBeNull()
   })
 
-  it('states there is no external notification channel instead of claiming one', async () => {
-    const { runtime, view } = await bench()
+  it('splits the Space board into one card per priority', async () => {
+    const overview = {
+      ...OVERVIEW,
+      board: [
+        { ...OVERVIEW.board[0], id: 'item-1', severity: 'HIGH', spaceId: 'space-1', title: 'Preparar proforma' },
+        { ...OVERVIEW.board[0], id: 'item-2', severity: 'CRITICAL', spaceId: 'space-1', status: 'reopened', title: 'OC vencida' },
+      ],
+    }
+    const { runtime, view } = await bench({ ok: true, value: overview })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
 
-    expect(await view.findByText('No external channel configured')).toBeTruthy()
-    expect(view.queryByText(/WhatsApp/u)).toBeNull()
+    const section = view.container.ownerDocument.getElementById('avisos') as HTMLElement
+    const cards = section.querySelectorAll('[data-severity]')
+    expect(cards).toHaveLength(4)
+    expect((cards[0] as HTMLElement).textContent).toContain('Low')
+    expect((cards[0] as HTMLElement).textContent).toContain('Nothing waiting for your approval')
+    expect((cards[2] as HTMLElement).textContent).toContain('High')
+    expect((cards[2] as HTMLElement).textContent).toContain('1 waiting for your approval')
+    expect((cards[2] as HTMLElement).textContent).toContain('Preparar proforma')
+    expect((cards[3] as HTMLElement).textContent).toContain('Critical')
+    expect((cards[3] as HTMLElement).textContent).toContain('OC vencida')
+    // The old channel paragraph is gone; only the mail counts remain.
+    expect(section.textContent).not.toContain('No external channel configured')
+    expect(within(section).getByText('Mail in the Mesa')).toBeTruthy()
   })
 
   it('reads a Space mail in the same reader Correo uses', async () => {
@@ -1027,10 +1046,30 @@ describe('faberloom surface', () => {
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
 
-    fireEvent.click(await view.findByRole('button', { name: 'Supervised' }))
+    const card = view.container.ownerDocument.getElementById('permisos') as HTMLElement
+    fireEvent.click(await within(card).findByRole('button', { name: 'Supervised' }))
     await waitFor(() => { expect(setAgentPermission).toHaveBeenCalledWith('space-1', 'agent-1', 'supervisado') })
-    // Automatic is shown and locked, never offered as a working control.
-    expect(view.getByRole('button', { name: 'Automatic' }).hasAttribute('disabled')).toBe(true)
+    // The three levels are offered, automatic included.
+    const automatic = within(card).getAllByRole('button', { name: 'Automatic' })
+    expect(automatic).toHaveLength(1)
+    expect(automatic[0]?.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(automatic[0] as HTMLButtonElement)
+    await waitFor(() => { expect(setAgentPermission).toHaveBeenCalledWith('space-1', 'agent-1', 'automatico') })
+  })
+
+  it('sets an agent permission from the agents table', async () => {
+    const detail = {
+      id: 'space-1', title: 'Marluvas', parentId: null, inheritContext: true, excluded: [], members: [],
+      sources: [], contextKeys: [], prompt: '', agentId: 'agent-1', agentPermissions: {},
+    }
+    const { runtime, view, setAgentPermission } = await bench({ ok: true, value: OVERVIEW }, { ok: true, value: detail })
+    act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
+    fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+
+    const section = view.container.ownerDocument.getElementById('agentes') as HTMLElement
+    const row = (await within(section).findByText('Proformas')).closest('tr') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: 'Automatic' }))
+    await waitFor(() => { expect(setAgentPermission).toHaveBeenCalledWith('space-1', 'agent-1', 'automatico') })
   })
 
   it('finds a chat session by something written in it', async () => {
@@ -1125,7 +1164,7 @@ describe('faberloom surface', () => {
 
     const section = view.container.ownerDocument.getElementById('agentes') as HTMLElement
     const row = (await within(section).findByText('mwt-admin')).closest('tr') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }))
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit: mwt-admin' }))
     await waitFor(() => { expect(skillMarkdown).toHaveBeenCalledWith('mwt-admin') })
     expect(await view.findByDisplayValue(/name: mwt-admin-builder-crear/u)).toBeTruthy()
   })

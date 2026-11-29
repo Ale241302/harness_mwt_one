@@ -509,10 +509,11 @@ export class FaberLoomSpaces extends Service {
   }
 
   /**
-   * Declare what one agent may do in one Space. `automatico` stays refused while
-   * no measured result supports it; the caller reports the reason to the owner.
-   * Lowering the level to `propone` removes the Space's authority to run its
-   * routines; the caller pauses them and reports how many.
+   * Declare what one agent may do in one Space. `automatico` lets the agent run
+   * the Space's internal work unattended; an effect that leaves the product
+   * still needs its own grant, so the declaration never widens an outside
+   * action. Lowering the level to `propone` removes the Space's authority to run
+   * its routines; the caller pauses them and reports how many.
    * @param actor - the acting identity.
    * @param id - space id.
    * @param agentId - agent whose level changes.
@@ -528,9 +529,6 @@ export class FaberLoomSpaces extends Service {
     const { table, record } = await this.requireRecord(id)
     if (!await this.mayManage(id, record, actor)) throw new Error('faberloom: identity cannot manage this space')
     if (agentId.trim().length === 0) throw new Error('faberloom: an agent permission needs an agent')
-    if (level === 'automatico') {
-      throw new Error('faberloom: automatic permission stays blocked until the routine results are measured')
-    }
     const next: SpaceRecord = {
       ...record,
       agentPermissions: { ...record.agentPermissions, [agentId]: level },
