@@ -907,17 +907,18 @@ describe('faberloom surface', () => {
     expect(within(card).queryByRole('button', { name: 'Supervised' })).toBeNull()
   })
 
-  it('counts only the cards that actually need attention', async () => {
+  it('lists the Space to-dos with their real counts', async () => {
     const { runtime, view } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
 
-    // The fixture holds one board item with no Space: exactly one card is urgent.
     const head = await view.findByText(/Needs your attention/u)
-    expect(head.textContent).toBe('Needs your attention · 1')
-    expect(view.queryByText(/Needs your attention · 3/u)).toBeNull()
-    // The informational cards (documents, autonomy) stay out of the strip.
-    expect(view.queryByText('No documents yet')).toBeNull()
+    expect(head.textContent).toBe('Needs your attention · 4')
+    // Each card names what to do instead of hiding the pending ones.
+    expect(view.getByText('Unclassified Mesa')).toBeTruthy()
+    expect(view.getByText('Routines ready to configure')).toBeTruthy()
+    expect(view.getByText('No documents yet')).toBeTruthy()
+    expect(view.getByText('Proformas only proposes')).toBeTruthy()
   })
 
   it('splits the Space board into one card per priority', async () => {

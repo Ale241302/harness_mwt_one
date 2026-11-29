@@ -1263,6 +1263,20 @@ type CatalogRow = {
   readonly active: boolean
 }
 
+/** One card of the Space attention strip; its tone sets the border and number. */
+type AttentionItem = {
+  /** Whether the card blocks work (`urgent`) or only waits (`pending`). */
+  readonly tone: 'urgent' | 'pending'
+  /** Headline naming what to do. */
+  readonly title: string
+  /** Why it matters, with the real count when there is one. */
+  readonly body: string
+  /** Label of the action that resolves it. */
+  readonly actionLabel: string
+  /** Moves the owner to the section that resolves it. */
+  readonly onAction: () => void
+}
+
 /** Rows one tablero table shows per page. */
 const TABLERO_PAGE_SIZE = 5
 
@@ -2333,54 +2347,100 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     return { id: self.agentId, name: known?.name ?? self.agentName ?? self.agentId }
   }, [self, scopedAgents])
   const responsibleLevel = responsibleAgent === null ? 'propone' : agentPermissionOf(responsibleAgent.id)
-  const attentionItems = [
-    {
-      alert: waiting.length > 0 || boardNullSpace > 0,
-      title: waiting.length > 0
-        ? t('spaces.home.attentionCases', { count: String(waiting.length) })
-        : activeRoutineCount > 0
-          ? t('spaces.home.attentionActive', { count: String(activeRoutineCount), space: spaceTitle })
-          : t('spaces.home.attentionRoutinesReady'),
-      body: boardNullSpace > 0
-        ? t('spaces.home.attentionBoardNull', { count: String(boardNullSpace) })
-        : waiting.length > 0
-          ? t('spaces.home.attentionWaitingBody')
-          : t('spaces.home.attentionRoutinesBody'),
-      actionLabel: waiting.length > 0 ? t('spaces.home.attentionGoBoard') : t('spaces.home.attentionSeeRuns'),
-      onAction: () => {
-        if (waiting.length > 0 && props.openBoard !== undefined) {
-          props.openBoard()
-          return
+  // The strip is the owner's to-do list: only cards that name something to do
+  // are built, and the tone says whether it blocks work or only waits.
+  const attentionCards: AttentionItem[] = [
+    waiting.length > 0
+      ? {
+        tone: 'urgent',
+        title: t('spaces.home.attentionCases', { count: String(waiting.length) }),
+        body: t('spaces.home.attentionWaitingBody'),
+        actionLabel: t('spaces.home.attentionGoBoard'),
+        onAction: () => {
+          if (props.openBoard !== undefined) props.openBoard()
+        },
+      }
+      : boardNullSpace > 0
+        ? {
+          tone: 'pending',
+          title: t('spaces.home.attentionBoardNullTitle'),
+          body: t('spaces.home.attentionBoardNull', { count: String(boardNullSpace) }),
+          actionLabel: t('spaces.home.attentionGoBoard'),
+          onAction: () => {
+            if (props.openBoard !== undefined) props.openBoard()
+          },
         }
-        document.getElementById('rutinas')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      },
-    },
-    {
-      alert: false,
-      title: files.length === 0
-        ? t('spaces.home.attentionDocsEmpty')
-        : t('spaces.home.attentionDocs', { count: String(files.length) }),
-      body: files.length === 0
-        ? t('spaces.home.attentionDocsEmptyBody')
-        : t('spaces.home.attentionDocsBody', { count: String(members.length) }),
-      actionLabel: files.length === 0 ? t('spaces.home.attentionDocsLoad') : t('spaces.home.attentionDocsSee'),
-      onAction: () => {
-        document.getElementById('archivos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      },
-    },
-    {
-      alert: false,
-      title: scopedRuns.length < 10 ? t('spaces.home.attentionUnmeasured') : t('spaces.home.attentionMeasured'),
-      body: scopedRuns.length === 0
-        ? t('spaces.home.attentionNoRuns')
-        : t('spaces.home.attentionRuns', { count: String(scopedRuns.length) }),
-      actionLabel: t('spaces.home.attentionSeePermissions'),
-      onAction: () => {
-        document.getElementById('permisos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      },
-    },
-  ]
-  const alertItems = attentionItems.filter(item => item.alert)
+        : null,
+    scopedRoutines.length === 0
+      ? {
+        tone: 'urgent',
+        title: t('spaces.home.attentionRoutinesReady'),
+        body: t('spaces.home.attentionRoutinesBody'),
+        actionLabel: t('spaces.home.attentionConfigureRoutine'),
+        onAction: () => {
+          if (props.openRoutines !== undefined) {
+            props.openRoutines()
+            return
+          }
+          document.getElementById('rutinas')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        },
+      }
+      : activeRoutineCount === 0
+        ? {
+          tone: 'pending',
+          title: t('spaces.home.attentionRoutinesPaused', { count: String(scopedRoutines.length) }),
+          body: t('spaces.home.attentionRoutinesPausedBody'),
+          actionLabel: t('spaces.home.attentionSeeRoutines'),
+          onAction: () => {
+            document.getElementById('rutinas')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          },
+        }
+        : null,
+    files.length === 0
+      ? {
+        tone: 'pending',
+        title: t('spaces.home.attentionDocsEmpty'),
+        body: t('spaces.home.attentionDocsEmptyBody'),
+        actionLabel: t('spaces.home.attentionDocsLoad'),
+        onAction: () => {
+          document.getElementById('archivos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        },
+      }
+      : null,
+    responsibleAgent === null
+      ? {
+        tone: 'urgent',
+        title: t('spaces.home.attentionAgentMissingTitle'),
+        body: t('spaces.home.attentionAgentMissingBody'),
+        actionLabel: t('spaces.home.attentionSeePermissions'),
+        onAction: () => {
+          document.getElementById('permisos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        },
+      }
+      : responsibleLevel === 'propone'
+        ? {
+          tone: 'pending',
+          title: t('spaces.home.attentionAgentPropone', { name: responsibleAgent.name }),
+          body: t('spaces.home.attentionAgentProponeBody'),
+          actionLabel: t('spaces.home.attentionSeePermissions'),
+          onAction: () => {
+            document.getElementById('permisos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          },
+        }
+        : scopedRuns.length < 10
+          ? {
+            tone: 'pending',
+            title: t('spaces.home.attentionUnmeasured'),
+            body: scopedRuns.length === 0
+              ? t('spaces.home.attentionNoRuns')
+              : t('spaces.home.attentionRuns', { count: String(scopedRuns.length) }),
+            actionLabel: t('spaces.home.attentionSeePermissions'),
+            onAction: () => {
+              document.getElementById('permisos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            },
+          }
+          : null,
+  ].filter((item): item is AttentionItem => item !== null)
 
   const visibleInboxMails = showAllInbox ? allInboxRows : scopedInboxMails
   const visibleDraftRows = showAllDrafts ? allDraftRows : scopedDrafts
@@ -2427,8 +2487,8 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
         {notice === null ? null : <p className={styles.treeNotice} role="status">{notice}</p>}
 
         <div>
-          <div className={styles.tableroAttHead}>{t('spaces.home.attentionHeader')} · {alertItems.length}</div>
-          {alertItems.length === 0
+          <div className={styles.tableroAttHead}>{t('spaces.home.attentionHeader')} · {attentionCards.length}</div>
+          {attentionCards.length === 0
             ? (
               <div className={styles.tableroAttStrip}>
                 <div className={styles.tableroAtt}>
@@ -2441,10 +2501,10 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
             )
             : (
               <div className={styles.tableroAttStrip}>
-                {alertItems.map((item, idx) => (
+                {attentionCards.map((item, idx) => (
                   <div
                     key={item.title}
-                    className={`${styles.tableroAtt} ${styles.tableroAttAlert}`}
+                    className={`${styles.tableroAtt} ${item.tone === 'urgent' ? styles.tableroAttAlert : styles.tableroAttPending}`}
                   >
                     <span className={styles.tableroNum}>{idx + 1}</span>
                     <div className={styles.tableroAttBody}>

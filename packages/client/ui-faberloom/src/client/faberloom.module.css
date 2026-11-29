@@ -5298,6 +5298,16 @@ tr:hover .spaceOpenHint {
   color: #1b1916;
 }
 
+.tableroAttPending {
+  border: 1px solid #8a6d2f;
+  background: #2f2a20;
+}
+
+.tableroAttPending .tableroNum {
+  background: #c9a24a;
+  color: #1b1916;
+}
+
 .tableroRow {
   display: flex;
   flex-wrap: wrap;
