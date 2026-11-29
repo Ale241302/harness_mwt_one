@@ -435,7 +435,7 @@ function registerSurface(ctx: ClientContext): void {
         bound.openWorkflow({ workflowId, spaceId })
         ctx.layout.selectPanel('faberloom-workflows' as never)
       },
-      startConversation: () => { ctx.layout.selectPanel(null) },
+      startConversation: () => { ctx.uiWorkspace.startSession() },
       openMailChat: (input) => {
         writeMailSuggestion({
           uid: input.uid,

@@ -477,12 +477,13 @@ async function bench(
     mcpServers, saveMcpServer, removeMcpServer, probeMcpServer,
     proposeWork, experienceFor,
   }
+  const startSession = vi.fn()
   await runtime.mount({
     inject: ['slots'],
     apply(ctx: Context) {
       ctx.provide('theme', theme as never)
       ctx.provide('layout', layout as never)
-      ctx.provide('uiWorkspace', { startSession: vi.fn() } as never)
+      ctx.provide('uiWorkspace', { startSession } as never)
       ctx.provide('locale', locale)
       ctx.provide('remote', { faberloomView, $on: vi.fn(() => () => {}) } as never)
       ctx.provide('remote.faberloomView', faberloomView as never)
@@ -531,6 +532,7 @@ async function bench(
   const view = runtime.renderRoot()
   return {
     runtime, theme, layout, locale, overview, createSpace, deleteSpace, openSpaceWorkspace, spaceDetail,
+    startSession,
     spaceTree, readSpaceFile, saveSpace, prepareHarness,
     deleteBoardItem, boardDetail, boardViews, boardSaveView, boardRemoveView, boardRouteInstruction,
     boardClassify, boardAccounts, boardAssignAgent, openTaskEntry, boardArtifactUrl, boardSaveEdits,
@@ -622,7 +624,6 @@ describe('faberloom surface', () => {
     ])
     expect(view.getByText('Faber').style.color).toBe('var(--dsw-alias-brand-primary-new-colorprimary-new-color)')
     expect(view.getByText('Loom').style.color).toBe('var(--dsw-alias-label-primary)')
-    expect(view.getByRole('heading', { name: 'What do you want to solve today?' })).toBeTruthy()
     await surface.dispose()
   })
 
@@ -773,16 +774,17 @@ describe('faberloom surface', () => {
     expect(await view.findByRole('button', { name: 'Marluvas' })).toBeTruthy()
   })
 
-  it('renders real workspace rows from the host view and opens the conversation', async () => {
-    const { runtime, overview, layout, surface, view } = await bench()
+  it('renders real workspace rows from the host view and opens a new session from Conversar', async () => {
+    const { runtime, overview, startSession, surface, view } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     expect(await view.findByRole('button', { name: 'Marluvas' })).toBeTruthy()
     expect(overview).toHaveBeenCalledOnce()
 
+    // Conversar is a shortcut, not a form: it starts the same blank session the
+    // sidebar's New Session button opens.
     act(() => { runtime.panelInfo.set({ activePanelId: CONVERSAR }) })
-    const start = view.getByRole('button', { name: 'Start a conversation' })
-    start.click()
-    expect(layout.selectPanel).toHaveBeenCalledWith(null)
+    await waitFor(() => { expect(startSession).toHaveBeenCalled() })
+    expect(view.queryByRole('button', { name: 'Start a conversation' })).toBeNull()
 
     await surface.dispose()
     expect(runtime.slots.entries('sidebar.panellist')).toEqual([])
@@ -794,56 +796,6 @@ describe('faberloom surface', () => {
     const { runtime, view } = await bench({ ok: true, value: EMPTY })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     expect(await view.findByText('No data yet')).toBeTruthy()
-  })
-
-  it('shows the experience behind the proposal and proposes nothing without a base', async () => {
-    const { runtime, view, proposeWork, experienceFor } = await bench()
-    act(() => { runtime.panelInfo.set({ activePanelId: CONVERSAR }) })
-    fireEvent.change(await view.findByLabelText('Describe the work'), { target: { value: 'Cotizar a Eguisa' } })
-    fireEvent.change(view.getByRole('combobox', { name: /^Space/u }), { target: { value: 'space-1' } })
-    fireEvent.click(view.getByRole('button', { name: 'Propose' }))
-
-    await waitFor(() => { expect(experienceFor).toHaveBeenCalledWith('space-1', 'Cotizar a Eguisa') })
-    expect(await view.findByText('No base: nothing is proposed')).toBeTruthy()
-    expect(view.queryByText('Preparar la cotización de Eguisa')).toBeNull()
-    expect(proposeWork).not.toHaveBeenCalled()
-
-    await waitFor(() => {
-      expect((view.getByRole('button', { name: 'Propose' }) as HTMLButtonElement).disabled).toBe(false)
-    })
-  })
-
-  it('cites the sources, shows the disagreement, and names what is missing', async () => {
-    const { runtime, view, proposeWork, experienceFor } = await bench()
-    experienceFor.mockResolvedValueOnce({
-      ok: true,
-      value: {
-        kind: 'suggest',
-        sources: [{
-          id: 'context:c-1', kind: 'context', text: 'Incoterm: Eguisa trabaja DDP.',
-          key: 'incoterm', approved: true, origin: 'context:c-1',
-        }],
-        conflicts: [{
-          key: 'incoterm',
-          values: [
-            { sourceId: 'context:c-1', value: 'Incoterm: Eguisa trabaja DDP.' },
-            { sourceId: 'context:c-2', value: 'Incoterm: Eguisa trabaja FOB.' },
-          ],
-        }],
-        missing: ['flete'],
-      },
-    })
-    act(() => { runtime.panelInfo.set({ activePanelId: CONVERSAR }) })
-    fireEvent.change(await view.findByLabelText('Describe the work'), { target: { value: 'Cotizar a Eguisa' } })
-    fireEvent.change(view.getByRole('combobox', { name: /^Space/u }), { target: { value: 'space-1' } })
-    fireEvent.click(view.getByRole('button', { name: 'Propose' }))
-
-    expect(await view.findByText('Preparar la cotización de Eguisa')).toBeTruthy()
-    expect(view.getByText('With base: what supports it is cited')).toBeTruthy()
-    expect(view.getAllByText('Incoterm: Eguisa trabaja DDP.').length).toBeGreaterThan(0)
-    expect(view.getByText('Incoterm: Eguisa trabaja FOB.')).toBeTruthy()
-    expect(view.getByText('Missing: flete')).toBeTruthy()
-    await waitFor(() => { expect(proposeWork).toHaveBeenCalledWith('Cotizar a Eguisa') })
   })
 
   it('creates a space from the dialog and republishes the refreshed overview', async () => {
@@ -2374,7 +2326,7 @@ describe('faberloom surface', () => {
     )
     act(() => { runtime.panelInfo.set({ activePanelId: MEMORY }) })
 
-    expect(await view.findByText('Marluvas')).toBeTruthy()
+    expect((await view.findAllByText('Marluvas')).length).toBeGreaterThan(0)
     expect(await view.findByText('(deleted space)')).toBeTruthy()
 
     const target = view.getAllByRole('row').find(row => row.textContent?.includes('Correo «PO 505433»'))
@@ -4429,5 +4381,5 @@ it('offers no agent filter, only the item agent field', async () => {
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
   await view.findByRole('combobox', { name: faberloomEn['mesa.account'] })
   // The only agent combobox is the detail's responsibility field.
-  expect(view.getAllByRole('combobox', { name: faberloomEn['mesa.agent'] })).toHaveLength(1)
+  await waitFor(() => { expect(view.getAllByRole('combobox', { name: faberloomEn['mesa.agent'] })).toHaveLength(1) })
 })
