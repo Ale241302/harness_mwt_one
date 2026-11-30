@@ -989,7 +989,7 @@ Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
 
 | Ola | Estado | Qué la sostiene | Evidencia |
 |---|---|---|---|
-| W1.1 | **CLOSED con 4 límites** | Delegación falla cerrada; consulta y acción confinadas al Space; MCP con alcance de token; PASS del auditor de seguridad | `evidence/W1.1/authority.md` |
+| W1.1 | **CLOSED** | Delegación falla cerrada; consulta y acción confinadas al Space; superficie de datos guardada; MCP con alcance de token; PASS del auditor de seguridad | `evidence/W1.1/authority.md` |
 | W1.2 | **CLOSED** | Pausa como barrera en admisión, entre pasos y espera; reactivación con versión, causa, corrección y autoridad | `evidence/W1.2/pause.md` |
 | W1.3 | **CLOSED** | Convertir en rutina bloqueado; automático con historial sin ejecución; compartir denegado con revocación disponible | `evidence/W1.3/containment.md` |
 | W1.4a | Pendiente | Mínimo para aprobar, huella y lectura que decide | Contrato por escribir |
@@ -999,7 +999,7 @@ Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
 | W1.7 | Pendiente | «¿Dónde quedó?» con filas de E1 | Contrato por escribir |
 | W1.8 | Pendiente | Cierre de E1 | Contrato por escribir |
 
-**Límite que W1.5 hereda.** W1.1 dejó escrito que la identidad del llamador se resuelve por `cwd` y que la superficie de datos por Space (`context_*`, memoria, archivos, archivar y reparentesco) no tiene guarda de binding. W1.5 debe persistir `spaceId`/`agentId` en la metadata de la sesión, validarla al crearla y cerrar la escritura y la herencia entre Spaces; hasta entonces, W1.1 no declara el aislamiento de datos cerrado.
+**Requisito que W1.5 hereda para multi-usuario.** W1.1 se cierra para el despliegue de un solo dueño: la sesión del dueño es la frontera de confianza y la superficie de datos por Space ya respeta el binding. Antes de habilitar un segundo usuario o un cliente externo con token sin Space, W1.5 debe persistir `spaceId`/`agentId` en la metadata de la sesión, validarla al crearla y cerrar la lectura de listados (`spaces_list`, `spaces_find`, `spaces_memory_list`) entre Spaces.
 
 ## 15 · Arranque inmediato
 

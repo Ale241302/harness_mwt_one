@@ -726,6 +726,17 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
+   * Refuse writing or archiving data in a Space other than the caller's. The
+   * owner session keeps the full surface.
+   */
+  async function requireSpaceData(exec: unknown, spaceId: string): Promise<void> {
+    const binding = await callingBinding(exec)
+    if (binding !== undefined && binding.spaceId !== spaceId) {
+      throw new Error('faberloom: el agente no puede operar sobre datos de otro espacio')
+    }
+  }
+
+  /**
    * Refuse editing a Space outside the caller's own when the caller acts as a
    * Space agent. Content, parents, members, and sources follow the same rule as
    * the responsible agent; the owner session keeps the full surface.
@@ -836,10 +847,14 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Created space ${value.title} (${value.id}).` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      const binding = await callingBinding(exec)
+      if (binding !== undefined && args.parentId !== undefined && args.parentId !== binding.spaceId) {
+        throw new Error('faberloom: el agente no puede crear un sub-espacio bajo otro espacio')
+      }
       const space = await spaces(ctx).create(actor(config), {
         title: args.title,
-        ...args.parentId === undefined ? {} : { parentId: args.parentId as FaberLoomSpaceId },
+        ...(binding?.spaceId ?? args.parentId) === undefined ? {} : { parentId: (binding?.spaceId ?? args.parentId) as FaberLoomSpaceId },
       })
       // Materialize the Space's folder (nested under its parent) through the
       // view service; a deployment without it still returns the record.
@@ -1060,6 +1075,12 @@ export function apply(ctx: Context, config: Config): void {
     },
     execute: async (args, exec) => {
       await requireSpaceUpdate(exec, args.id)
+      if (args.parentId !== undefined && args.parentId.trim().length > 0) {
+        const binding = await callingBinding(exec)
+        if (binding !== undefined && args.parentId !== binding.spaceId) {
+          throw new Error('faberloom: el agente no puede mover su espacio bajo otro espacio')
+        }
+      }
       if (args.agentId !== undefined) await requireSpaceAssignment(exec, args.id, args.agentId)
       const patch: {
         title?: string
@@ -1219,7 +1240,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Archived space ${value.id}.` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireSpaceData(exec, args.id)
       const space = await spaces(ctx).archive(actor(config), args.id as FaberLoomSpaceId)
       return { id: space.id, archived: space.archived }
     },
@@ -1273,7 +1295,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Attached file ${value.fileId} (${String(value.size)} bytes).` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireSpaceData(exec, args.id)
       const file = await spaces(ctx).attachFile(actor(config), args.id as FaberLoomSpaceId, {
         name: args.name,
         mediaType: args.mediaType ?? 'text/plain',
@@ -1683,7 +1706,8 @@ export function apply(ctx: Context, config: Config): void {
         },
         render: (_args, value) => [{ type: 'text', text: `Remembered on ${value.id}: ${value.text}` }],
       },
-      execute: async (args) => {
+      execute: async (args, exec) => {
+        await requireSpaceData(exec, args.id)
         const entry = await spaces(ctx).remember(actor(config), args.text, [args.id as FaberLoomSpaceId])
         return { id: entry.id, text: entry.text }
       },
@@ -1914,7 +1938,11 @@ export function apply(ctx: Context, config: Config): void {
         text: 'El contexto de un Workspace/Space es la memoria curada de hechos y reglas, aparte de la memoria episódica. Cuando una conversación fije un hecho, una regla o un documento que el Space deba recordar, guárdalo con faberloom_context_create (título, cuerpo y spaceId si aplica) sin que el usuario lo pida; consulta faberloom_context_list antes de duplicar, edita con faberloom_context_update, y revisa o restaura versiones con faberloom_context_versions y faberloom_context_restore. Como dueño del Space, indexa o deja privada una entrada pendiente con faberloom_context_approve o faberloom_context_reject.',
       }), 'tool-faberloom: context prompt')
     }
-    registerContextTools(ctx, typeof config.ownerId === 'string' && config.ownerId.length > 0 ? actor(config) : { id: '' } as SpaceActor)
+    registerContextTools(
+      ctx,
+      typeof config.ownerId === 'string' && config.ownerId.length > 0 ? actor(config) : { id: '' } as SpaceActor,
+      async exec => (await callingBinding(exec))?.spaceId,
+    )
   }
 
   // The workspace file tools are not opt-in: the workspace tree is core to the

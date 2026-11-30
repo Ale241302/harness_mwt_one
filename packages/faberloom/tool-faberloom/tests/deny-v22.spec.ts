@@ -260,6 +260,33 @@ describe('W1.1 deny matrix', () => {
     expect(update).not.toHaveBeenCalled()
   })
 
+  it('allows same-Space administration, the declared boundary', async () => {
+    const deactivateAgent = vi.fn(async (id: string) => ({ id, active: false }))
+    const updateAgent = vi.fn(async (id: string) => ({ id, version: 2 }))
+    const agents = {
+      getAgent: vi.fn(async (id: string) => id === 'agent-caller' ? caller('space-a') : target('space-a')),
+      deactivateAgent,
+      updateAgent,
+    }
+    const tools = harness(CONFIG, {
+      faberloomAgents: agents,
+      faberloomSpaces: { list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-a', agentId: 'agent-caller' }]) },
+      workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
+    })
+    const exec = { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal }
+    await expect(tools.get('faberloom_agents_deactivate')!.execute({ id: 'agent-target' } as never, exec as never))
+      .resolves.toMatchObject({ active: false })
+    await expect(tools.get('faberloom_agents_update')!.execute(
+      { id: 'agent-target', responsibility: 'nueva' } as never, exec as never,
+    )).resolves.toMatchObject({ version: 2 })
+    expect(deactivateAgent).toHaveBeenCalledWith('agent-target')
+    expect(updateAgent).toHaveBeenCalledWith('agent-target', expect.objectContaining({ responsibility: 'nueva' }))
+
+    await expect(tools.get('faberloom_agents_update')!.execute(
+      { id: 'agent-target', webAccess: true } as never, exec as never,
+    )).rejects.toThrow('no cambia la autoridad')
+  })
+
   it('resolves only one unambiguous caller binding, including a subdirectory', () => {
     const spaces = [{ workspaceId: 'ws-1', agentId: 'agent-caller' }]
     expect(resolveCallerAgentId(spaces, [{ id: 'ws-1', path: '/home/space-a' }], '/home/space-a')).toBe('agent-caller')

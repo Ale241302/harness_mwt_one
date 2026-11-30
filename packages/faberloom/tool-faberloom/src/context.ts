@@ -82,7 +82,26 @@ interface ContextTool {
   readonly name: string
   readonly description: string
   readonly parameters: ParameterSchemaSpec
-  readonly run: (service: FaberLoomContext, actor: SpaceActor, args: ContextArgs) => Promise<Record<string, unknown>>
+  readonly run: (service: FaberLoomContext, actor: SpaceActor, args: ContextArgs, scope?: string) => Promise<Record<string, unknown>>
+}
+
+/** Refuse one entry outside the caller's Space. */
+async function requireEntry(service: FaberLoomContext, actor: SpaceActor, entryId: string, scope: string | undefined): Promise<void> {
+  if (scope === undefined) return
+  const entry = (await service.list({ id: actor.id })).find(candidate => candidate.id === entryId)
+  if (entry === undefined || entry.spaceId !== scope) {
+    throw new Error('faberloom: el agente no puede operar sobre contexto de otro espacio')
+  }
+}
+
+/** Resolve the target Space, forcing a Space-scoped caller into its own. */
+function scopedSpace(scope: string | undefined, requested: unknown): string | null {
+  const target = typeof requested === 'string' && requested.length > 0 ? requested : null
+  if (scope === undefined) return target
+  if (target !== null && target !== scope) {
+    throw new Error('faberloom: el agente no puede operar sobre contexto de otro espacio')
+  }
+  return scope
 }
 
 /** The context tools this package registers. */
@@ -91,7 +110,11 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
     name: 'faberloom_context_list',
     description: 'List the context entries the user can see, newest first: id, title, version, visibility, and space.',
     parameters: {},
-    run: async (service, actor) => ({ entries: (await service.list({ id: actor.id })).map(summarize), count: 0 }),
+    run: async (service, actor, _args, scope) => {
+      const entries = await service.list({ id: actor.id })
+      const visible = scope === undefined ? entries : entries.filter(entry => entry.spaceId === scope)
+      return { entries: visible.map(summarize), count: 0 }
+    },
   },
   {
     name: 'faberloom_context_create',
@@ -101,10 +124,10 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
       body: { type: 'string', required: true, description: 'The context text.' },
       spaceId: { type: 'string', description: 'Space id to attach it to; omit for the personal scope.' },
     },
-    run: async (service, actor, args) => summarize(await service.create({ id: actor.id }, {
+    run: async (service, actor, args, scope) => summarize(await service.create({ id: actor.id }, {
       title: asText(args.title),
       body: asText(args.body),
-      spaceId: typeof args.spaceId === 'string' && args.spaceId.length > 0 ? args.spaceId : null,
+      spaceId: scopedSpace(scope, args.spaceId),
     })),
   },
   {
@@ -115,28 +138,34 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
       title: { type: 'string', description: 'New title.' },
       body: { type: 'string', description: 'New context text.' },
     },
-    run: async (service, actor, args) => {
+    run: async (service, actor, args, scope) => {
       const edit: FaberLoomContextEdit = {
         ...args.title === undefined ? {} : { title: asText(args.title) },
         ...args.body === undefined ? {} : { body: asText(args.body) },
       }
-      return summarize(await service.update({ id: actor.id }, String(args.entryId), edit))
+      const entryId = String(args.entryId)
+      await requireEntry(service, actor, entryId, scope)
+      return summarize(await service.update({ id: actor.id }, entryId, edit))
     },
   },
   {
     name: 'faberloom_context_versions',
     description: 'List one context entry\'s version history, newest first.',
     parameters: { entryId: { type: 'string', required: true, description: 'Entry id.' } },
-    run: async (service, actor, args) => ({
-      entries: (await service.versions({ id: actor.id }, String(args.entryId))).map(version => ({
-        entryId: args.entryId,
-        title: version.title,
-        version: version.version,
-        visibility: `by ${version.authorId} at ${version.createdAt}`,
-        authorId: version.authorId,
-      })),
-      count: 0,
-    }),
+    run: async (service, actor, args, scope) => {
+      const entryId = String(args.entryId)
+      await requireEntry(service, actor, entryId, scope)
+      return {
+        entries: (await service.versions({ id: actor.id }, entryId)).map(version => ({
+          entryId: args.entryId,
+          title: version.title,
+          version: version.version,
+          visibility: `by ${version.authorId} at ${version.createdAt}`,
+          authorId: version.authorId,
+        })),
+        count: 0,
+      }
+    },
   },
   {
     name: 'faberloom_context_restore',
@@ -145,27 +174,41 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
       entryId: { type: 'string', required: true, description: 'Entry id.' },
       version: { type: 'number', required: true, description: 'Version number to restore from faberloom_context_versions.' },
     },
-    run: async (service, actor, args) => summarize(await service.restore({ id: actor.id }, String(args.entryId), Number(args.version))),
+    run: async (service, actor, args, scope) => {
+      const entryId = String(args.entryId)
+      await requireEntry(service, actor, entryId, scope)
+      return summarize(await service.restore({ id: actor.id }, entryId, Number(args.version)))
+    },
   },
   {
     name: 'faberloom_context_approve',
     description: 'Index one pending context entry into the Space\'s shared context (owner only).',
     parameters: { entryId: { type: 'string', required: true, description: 'Pending entry id.' } },
-    run: async (service, actor, args) => summarize(await service.approve({ id: actor.id }, String(args.entryId))),
+    run: async (service, actor, args, scope) => {
+      const entryId = String(args.entryId)
+      await requireEntry(service, actor, entryId, scope)
+      return summarize(await service.approve({ id: actor.id }, entryId))
+    },
   },
   {
     name: 'faberloom_context_reject',
     description: 'Keep one pending context entry private to its author (owner only).',
     parameters: { entryId: { type: 'string', required: true, description: 'Pending entry id.' } },
-    run: async (service, actor, args) => summarize(await service.reject({ id: actor.id }, String(args.entryId))),
+    run: async (service, actor, args, scope) => {
+      const entryId = String(args.entryId)
+      await requireEntry(service, actor, entryId, scope)
+      return summarize(await service.reject({ id: actor.id }, entryId))
+    },
   },
   {
     name: 'faberloom_context_remove',
     description: 'Remove one context entry and its history.',
     parameters: { entryId: { type: 'string', required: true, description: 'Entry id.' } },
-    run: async (service, actor, args) => {
-      await service.remove({ id: actor.id }, String(args.entryId))
-      return { entryId: String(args.entryId), title: '', version: 0, visibility: 'removed' }
+    run: async (service, actor, args, scope) => {
+      const entryId = String(args.entryId)
+      await requireEntry(service, actor, entryId, scope)
+      await service.remove({ id: actor.id }, entryId)
+      return { entryId, title: '', version: 0, visibility: 'removed' }
     },
   },
   {
@@ -175,9 +218,13 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
       spaceId: { type: 'string', description: 'Space to export; omit for the personal scope plus every Space.' },
       format: { type: 'string', enum: ['json', 'markdown'], description: 'Output format; defaults to json.' },
     },
-    run: async (service, actor, args) => {
+    run: async (service, actor, args, scope) => {
+      const requested = typeof args.spaceId === 'string' && args.spaceId.length > 0 ? args.spaceId : undefined
+      if (scope !== undefined && requested !== undefined && requested !== scope) {
+        throw new Error('faberloom: el agente no puede exportar contexto de otro espacio')
+      }
       const exported = await service.export({ id: actor.id }, {
-        ...typeof args.spaceId === 'string' && args.spaceId.length > 0 ? { spaceId: args.spaceId } : {},
+        ...(scope ?? requested) === undefined ? {} : { spaceId: (scope ?? requested) as string },
         ...args.format === 'markdown' ? { format: 'markdown' as const } : {},
       })
       return { filename: exported.filename, content: exported.content, count: exported.entries }
@@ -189,7 +236,10 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
     parameters: {
       payload: { type: 'string', required: true, description: 'The exported JSON body.' },
     },
-    run: async (service, actor, args) => {
+    run: async (service, actor, args, scope) => {
+      if (scope !== undefined) {
+        throw new Error('faberloom: importar contexto es una operación del dueño; un agente de espacio no puede importar')
+      }
       const result = await service.import({ id: actor.id }, asText(args.payload))
       return { created: result.created, skipped: result.skipped }
     },
@@ -200,8 +250,13 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
  * Register the Context tools on the calling agent's tool registry.
  * @param ctx - context carrying `tools` and the `faberloomContext` service.
  * @param actor - the acting identity, from the deployment config.
+ * @param callerSpace - resolves the caller's Space, when the session is bound.
  */
-export function registerContextTools(ctx: Context, actor: SpaceActor): void {
+export function registerContextTools(
+  ctx: Context,
+  actor: SpaceActor,
+  callerSpace?: (exec: unknown) => Promise<string | undefined>,
+): void {
   const service = (): FaberLoomContext => {
     const mounted = ctx.get('faberloomContext')
     if (mounted === undefined) throw new Error('faberloom: the context service is not mounted')
@@ -213,7 +268,10 @@ export function registerContextTools(ctx: Context, actor: SpaceActor): void {
       description: tool.description,
       parameters: tool.parameters,
       output: CONTEXT_OUTPUT,
-      execute: async (args: ContextArgs) => await tool.run(service(), actor, args),
+      execute: async (args: ContextArgs, exec: unknown) => {
+        const scope = callerSpace === undefined ? undefined : await callerSpace(exec)
+        return await tool.run(service(), actor, args, scope)
+      },
       presentCall: (callArgs: ContextArgs) => ({ card: 'generic', title: tool.name, kind: 'other', rawInput: callArgs }),
     }))
   }

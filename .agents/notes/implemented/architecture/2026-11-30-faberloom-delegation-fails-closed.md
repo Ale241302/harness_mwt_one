@@ -20,4 +20,4 @@ Keeping the empty list as "unrestricted" was the status quo and the source of th
 
 ## Known limits
 
-The Space data surface (`context_*`, `spaces_remember`, `spaces_attach_file`, `spaces_archive`, and reparenting through `spaces_create`/`spaces_update`) has no caller-binding guard, so a Space session can still write or inherit another Space's data. That is data-plane isolation, not delegation authority, and W1.5 owns it together with the strong session binding.
+The Space data surface for context, memory, files, archive, and reparenting follows the caller binding. Listing tools (`spaces_list`, `spaces_find`, `spaces_memory_list`) and strong session metadata remain multi-user prerequisites owned by W1.5; the single-owner deployment treats the owner session as the trust boundary.

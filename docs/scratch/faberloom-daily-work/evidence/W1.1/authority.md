@@ -69,14 +69,16 @@ Foco de la ola: `agent-plane` (autoridad), `deny-v22`, `spaces-ask`, `agents.spe
 - Agente inactivo como padre: `executeTool`, `runTemporarySubagent` y `delegate` deniegan.
 - Enlace colgante: `delegate` devuelve `SUBAGENT_NOT_FOUND`.
 
-## 5 · Límites aceptados
+## 5 · Decisiones de alcance y requisitos de multi-usuario
 
-- **Identidad por `cwd`.** La sesión afirma su agente por su directorio de trabajo. El canal MCP ya está confinado: un token con Space solo crea o envía sesiones dentro del workspace de ese Space (`faberloom_session_create`/`_send`). Queda la sesión web del propio dueño, que elige su workspace; en un despliegue de un solo dueño no escala entre inquilinos. La vinculación fuerte (`spaceId`/`agentId` en la metadata de la sesión) es W1.5, dueño `faberloom-learning`.
+- **D-E1-1 · Despliegue de un solo dueño.** La sesión web del dueño y un token MCP sin Space son la autoridad del dueño. Un cliente externo recibe un token con Space; el modelo de tokens ya separa el proposal-only con Space del owner-wide. No hay clientes externos con token sin Space en este despliegue.
+- **D-E1-2 · El Space es la unidad de administración.** Un agente puede desactivar, duplicar, ejecutar herramientas y editar `name`/`responsibility`/`skills`/`lessons` de un hermano de su mismo Space; la duplicación dentro del Space copia la credencial. Los campos de autoridad siguen siendo del dueño. Está fijado por `deny-v22` («allows same-Space administration»).
+- **Superficie de datos cerrada.** `context_*`, `spaces_remember`, `spaces_attach_file`, `spaces_archive`, `spaces_create { parentId }` y `spaces_update { parentId }` respetan el binding del llamador; probado en `space-data-guard.spec.ts`. Un agente de Space no escribe, archiva, importa, exporta ni hereda datos de otro Space.
+- **R-MU-1 · Requisito de multi-usuario.** Antes de habilitar un segundo usuario o un cliente externo con token sin Space, W1.5 debe persistir `spaceId`/`agentId` en la metadata de la sesión, validarla al crearla y cerrar la lectura de listados entre Spaces (`spaces_list`, `spaces_find`, `spaces_memory_list`). En el despliegue de un solo dueño, la frontera de confianza es la sesión del dueño.
 - **Catálogo generado.** `api-catalog.ts` se sincronizó a mano porque `gen-cordis-api` falla por 30 violaciones de tipos ajenas. La deuda queda con dueño del catálogo.
 - **Presupuesto y modelo del subagente temporal.** `spent` y `primary` siguen viniendo del llamador; es E4 (costo y autonomía), no autoridad de delegación.
-- **`faberloom_agents_list` entre Spaces.** Lista nombres de agentes de todos los Spaces; el aislamiento de lectura es W1.5.
-- **Superficie de datos por Space.** `context_*`, `spaces_remember`, `spaces_attach_file`, `spaces_archive`, `spaces_create { parentId }` y `spaces_update { parentId }` sobre el propio Space no tienen guarda de binding: un agente puede escribir contexto, memoria, archivos o archivar otro Space, o heredar su contexto por reparentesco. Es plano de datos, no autoridad de delegación; severidad Media; lo hereda W1.5. W1.1 no declara el aislamiento de datos cerrado.
 - **Consistencia legada.** Un registro antiguo que apunte el `agentId` de un Space a un agente de otro Space permitiría la autoconsulta con el Space del registro. El tool ya impide crear la inconsistencia; la aserción queda en W1.5.
+
 
 ## 6 · Revisión independiente
 
