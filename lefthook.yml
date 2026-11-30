@@ -51,8 +51,9 @@ pre-merge-commit:
 
 pre-push:
   jobs:
-    # Incremental project build (warm tsbuildinfo): the same type check as
-    # `pnpm run typecheck` without the tsdown bundling passes, which only
-    # produce artifacts CI rebuilds anyway.
+    # The Host lib phase must finish Typert contract generation before the
+    # Client typecheck. A raw `tsc -b` reads a stale
+    # `lib/typert.remote-client.d.ts` and fails on a newly added `@Remote`;
+    # `pnpm run typecheck` is the prepared command that regenerates it.
     - name: typecheck
-      run: node --max-old-space-size=4096 ./node_modules/typescript/bin/tsc -b tsconfig.host.json tsconfig.client.json
+      run: corepack pnpm run typecheck

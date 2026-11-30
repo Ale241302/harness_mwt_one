@@ -313,6 +313,7 @@ Para UI se agrega el e2e del navegador que corresponda. Para correo, el laborato
 | W0.3 | — | Arnés v2.2, registro y controles negativos | W0.1 |
 | W0.4 | — | Publicación y rollback ensayados en aislado | W0.3 |
 | W0.5 | — | Hallazgos de capas v0.6 cerrados para E3/E5/E7 | W0.2 |
+| W0.6 | — | Pre-push regenera Typert; un `lib/` viejo no produce un fallo falso | W0.1 |
 | W1.1 | E1 | Autoridad que falla cerrada en UI, API y MCP | W0.1, W0.3 |
 | W1.2 | E1 | La pausa detiene de verdad y reactivar tiene puerta | W1.1 |
 | W1.3 | E1 | Las tres puertas abiertas quedan contenidas con motivo | W1.1 |
@@ -474,6 +475,28 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 | Aprueba si | Astra da «LISTA» o «LISTA CON CAMBIOS APLICADOS»; cada hallazgo tiene dueño y destino; ningún cambio mueve una entrega |
 | No cierra si | Queda un hallazgo sin dueño o una pantalla sin captura |
 | Retroceso | No aplica: documentos |
+
+### W0.6 · Frescura de los contratos Typert en el pre-push
+
+| Campo | Valor |
+|---|---|
+| Entrega | Preparación transversal; protege E1 a E7 |
+| Objetivo | Que un `lib/` viejo no produzca un fallo de typecheck que no es del cambio; que el pre-push regenere los contratos Typert antes de compilar el cliente |
+| Depende de | W0.1 |
+| Superficies | `lefthook.yml`, `.agents/skills/dsh-pre-push-checks/SKILL.md`, `docs/development.md` y la nota de Typert que ya posee el contrato |
+| Agente | `faberloom-release` + `faberloom-qa` |
+| Skills | `dsh-pre-push-checks`, `verification-loop`, `ci-cd-and-automation` |
+| Trabajo | Restaurar `corepack pnpm run typecheck` como comando del pre-push; eliminar el atajo de `tsc -b` directo; alinear la skill y el comentario del hook con la regla de que el pre-push completa la fase Host y genera Typert antes del typecheck del cliente |
+| Pruebas | Reproducción con un `typert.remote-client.d.ts` al que le falta un `@Remote` recién agregado: el comando viejo falla con `TS2339`; el nuevo regenera y pasa. Repetir en árbol limpio sin `lib/` y con `lib/` tibio |
+| Casos | HAR-V22-01 y HAR-V22-07: un artefacto viejo no puede producir un `PASS` ni un `FAIL` atribuido al cambio; el veredicto se apoya en el artefacto regenerado |
+| Evidencia | `docs/scratch/faberloom-daily-work/evidence/W0.6/typert-prepush.md` con los dos comandos, códigos de salida, el error viejo, el `PASS` nuevo y el tiempo del hook; más el `git diff` de `lefthook.yml` y la skill |
+| Aprueba si | El pre-push corre `pnpm run typecheck`; el caso del `@Remote` nuevo pasa sin intervención manual; el árbol limpio también pasa; el tiempo del hook queda medido y aceptado por Alejandro; no se tocó producto ni se agregó un segundo generador |
+| No cierra si | Se resuelve con un `--no-verify`, con un `lib/` commiteado, con un script que duplica el generador o con una instrucción manual que el hook no ejecuta |
+| Retroceso | Revertir `lefthook.yml` y la skill; no hay cambio de producto ni migración |
+
+**Por qué no se elige un chequeo de frescura solamente.** Un chequeo que falla y pide «corré el build» sigue dejando el trabajo manual y el error aparece en el peor momento. El hook ya tiene el comando preparado y documentado; se usa ese. Si el tiempo del hook supera el presupuesto aceptado, la optimización se evalúa como una ola aparte, con su propia prueba de frescura, no como un atajo silencioso.
+
+**Regla para las olas siguientes.** Ninguna ola puede declarar `PASS` de typecheck sobre un `lib/` que no regeneró sus contratos. El pre-push es la garantía local; CI es la garantía del commit limpio. Un `TS2339` sobre un `@Remote` recién agregado se diagnostica como artefacto viejo antes de tocar el código.
 
 ## 8 · E1 · Mesa controlable y espacios aislados
 
@@ -869,13 +892,14 @@ La publicación es por entrega, no por ola. El orden es:
 
 1. Álvaro confirma R2-D1 = B, R2-D3 = sí y D5 = 3. Sin eso, E1 no se emite.
 2. Corren en paralelo W0.1 (inventario), W0.2 (diseño nativo) y W0.3 (arnés), con dueños distintos.
-3. W0.4 ensaya publicación y rollback en el laboratorio.
-4. Empieza E1 por la contención: W1.1, W1.2 y W1.3. Son las que evitan que algo salga sin permiso.
-5. Sigue W1.4a y W1.4b: el mínimo para aprobar y el contrato por operación.
-6. Sigue W1.5: aislamiento de espacios, con revisión Astra.
-7. Cierran W1.6 y W1.7: Mesa, archivar, incidente y «¿Dónde quedó?».
-8. W1.8 cierra E1 con pruebas, revisión y retroceso, y publica en el VPS.
-9. Solo entonces se emiten las órdenes de E2 y E3. W0.5 debe estar cerrado antes de E3.
+3. W0.6 restaura el pre-push que regenera Typert y se prueba con un `@Remote` nuevo y un `lib/` viejo.
+4. W0.4 ensaya publicación y rollback en el laboratorio.
+5. Empieza E1 por la contención: W1.1, W1.2 y W1.3. Son las que evitan que algo salga sin permiso.
+6. Sigue W1.4a y W1.4b: el mínimo para aprobar y el contrato por operación.
+7. Sigue W1.5: aislamiento de espacios, con revisión Astra.
+8. Cierran W1.6 y W1.7: Mesa, archivar, incidente y «¿Dónde quedó?».
+9. W1.8 cierra E1 con pruebas, revisión y retroceso, y publica en el VPS.
+10. Solo entonces se emiten las órdenes de E2 y E3. W0.5 debe estar cerrado antes de E3.
 
 **Lo que se puede mostrar al CEO al final de cada corte.** Una pantalla que se usa, una prueba que se repite, un comprobante que se lee y un rollback que se ensayó. Nada más.
 
