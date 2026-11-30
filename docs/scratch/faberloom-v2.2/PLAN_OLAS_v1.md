@@ -1,0 +1,980 @@
+---
+title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
+description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
+owner: Alejandro, con decisiones de producto de Álvaro
+created: 2026-11-30
+status: proposed · requiere aprobación de Álvaro antes de emitir la orden de E1
+scope: deepseek-harness · docs/scratch y packages/faberloom
+---
+
+# FaberLoom v2.2 · plan de olas, arnés y loop de agentes
+
+## 0 · Decisión en una página
+
+**Qué versión se hace.** Se implementa **el plan v2.2**, no las capas v3 ni el prototipo. El plan v2.2 manda sobre el qué y el cuándo; `05_capas_v3` y `06_pantallas_v3` mandan sobre cómo se ve y cómo se navega, y solo desde E3. El prototipo `07_prototipo_react/prototipo_v3.html` es una simulación de comportamiento: se lee, no se copia.
+
+**Qué se construye.** Siete entregas, E1 a E7, en el orden del plan: primero contener y aislar, después registrar, priorizar, medir autonomía, ajustar la página del espacio, conectar espacios y aceptar. Cada entrega se puede usar al terminar y se cierra con pruebas reproducidas, revisión independiente y aprobación cuando corresponde.
+
+**Qué no se hace.** No se implementan las 156 variantes de una vez, no se construye la pantalla P13 completa en E1 (R2-D1 = B), no se habilitan capacidades por pasar un script, no se sube `03_acuerdos_base/` al repositorio público y no se inventan fechas. La estimación sale del inventario de cada entrega.
+
+**La regla que no se negocia.** Toda pantalla nueva **se tiene que sentir nativa y hacer parte del producto**. Si parece una aplicación pegada dentro de otra, no está terminada. El §2 de este documento es el contrato de diseño y se aplica a cada ola de UI.
+
+**Estado real del punto de partida.** El repositorio está en `7c19c31f`, la HEAD que cita el plan v2.2. Ya existen los paquetes `packages/faberloom/*`, la configuración `.opencode` con 11 agentes, 7 comandos y 10 skills, y el arnés `scripts/faberloom-daily`. Las olas O3 y O4 de la etapa E1 anterior cerraron autoridad y lectura; **no cierran E1 de la v2.2**: la pausa, las tres puertas abiertas, el mínimo para aprobar, el contrato por operación y el aislamiento de espacios siguen abiertos. Este plan no rehace lo cerrado: lo usa como base y lo verifica de nuevo sobre el commit integrado.
+
+**Qué falta para arrancar.** Álvaro decide R2-D1 (recomendación B), R2-D3 (recomendación sí) y D5 (recomendación 3 clics). Sin esas tres decisiones no se emite la orden de E1. Mientras tanto se pueden adelantar W0.1 (inventario), W0.2 (contrato de diseño) y W0.3 (arnés), que no tocan producto.
+
+## 1 · Jerarquía de fuentes y estado de cada una
+
+| Fuente | Qué manda | Estado | Cómo se usa |
+|---|---|---|---|
+| `00_plan_v2.2/PLAN_IMPLEMENTACION_v2.2.md` y Anexos A/B | Alcance, entregas, puertas, pruebas y criterios de cierre | Vigente; falta aprobación de Álvaro | Autoridad principal. Si algo no coincide, manda el plan |
+| `04_P13_y_contratos/ANATOMIA_DETALLE_SOLUCION.md` §9.1–§9.5 | Contratos de aprobación, piezas, operación, conversación y rutina | Escrito y aprobado el 28-nov-2026 | Obligatorio en todo efecto externo desde E1 |
+| `04_P13_y_contratos/PATRONES.md` v3.6 | Los 12 patrones, los tres niveles de marca, la regla de referencias | Aprobado | Obligatorio en toda pantalla |
+| `04_P13_y_contratos/DECISION_APROBACION.md` | Se aprueba por etapa | Decidido | Forma de aprobación de P13 |
+| `05_capas_v3/` | Menús ⋯, capas, presupuesto de clics, casos CA-01 a CA-37 | Astra cerró en «NO LISTA»: 13 hallazgos abiertos y 7 correcciones sin revisar | Referencia de E3, E5 y E7; sus hallazgos se cierran antes de esas órdenes |
+| `06_pantallas_v3/` | Los 10 briefs de Stitch | No pasaron por Astra; no son especificación cerrada | Referencia visual de E3, E5 y E7 |
+| `07_prototipo_react/prototipo_v3.html` | Simulación con datos ficticios | Referencia, no producto | Se lee para estados y gestos; nunca se copia código, CDN ni tokens |
+| `03_acuerdos_base/` | Reglas de negocio y pantallas FINAL | Aprobado como fuente; contiene datos reales | Se consulta; **no se sube** al repositorio público |
+
+**Nombres.** Los documentos usan datos ficticios: Tomás Vidal es Álvaro, Iván Rojas es Alejandro, Taller Norte Comercial es Muito Work, Bitácora es MWT.ONE y el Portal de Compras Públicas es SICOP. En el código y en las pruebas se usan solo los datos de `05_capas_v3/DATOS_EJEMPLO.md`.
+
+**La trampa de los IDs.** En `TAREA_CAPAS` y sus anexos, «E1» a «E13» son eliminaciones de la v0.2 de capas, no entregas. Las entregas son siempre E1 a E7 del plan v2.2. Para no repetir la confusión, este documento llama **W** a las olas de ejecución: W0.1, W1.1, W2.1, etc.
+
+## 2 · Regla de casa: nativo y que hace parte
+
+**El principio, en una frase.** FaberLoom no es una aplicación aparte: es una capacidad del harness. Se abre donde el usuario ya trabaja, con la misma piel, el mismo idioma, la misma autoridad y el mismo rastro que el resto del producto.
+
+**Las dos preguntas de aceptación.**
+
+1. **¿Se siente nativo?** Si se quita el logo y se pone esta pantalla al lado de una pantalla aprobada del harness, ¿parece la misma aplicación? Misma tipografía, misma densidad, mismos radios, mismos chips, mismos botones, mismo foco. Si parece un tablero de otro producto, no es nativo.
+2. **¿Hace parte?** ¿Se llega desde la navegación real en dos gestos o menos? ¿Aparece en `Ctrl+K` y en Configurar cuando corresponde? ¿Usa la misma sesión, el mismo espacio, el mismo permiso y el mismo log? ¿Si se desactiva, el resto de la aplicación sigue sano? Si la respuesta es no, es un injerto.
+
+### 2.1 · Las diez comprobaciones N1–N10
+
+| ID | Qué exige | Cómo se demuestra | Se rechaza si |
+|---|---|---|---|
+| N1 | Una sola aplicación: sin `iframe`, sin segunda raíz de React, sin router propio, sin HTML independiente | Inspección del árbol de componentes y del `AppFrame`; la pantalla se monta dentro del shell | Hay un `iframe`, un `createRoot` nuevo o una ruta fuera del router del cliente |
+| N2 | Una sola piel: cero colores, fuentes, radios y sombras literales; todo pasa por tokens de `ui-theme` | Auditoría de CSS y de estilos en línea: 0 literales; mapa Faro → token en la ficha | Hay `#RRGGBB`, `rgba()`, `px` de radio o `font-family` sueltos |
+| N3 | Una sola tipografía y densidad: la escala del shell manda; números tabulares en montos y fechas | Captura comparada con una pantalla vecina; misma escala y misma altura de fila | Se importan Archivo, Commissioner o Spline Sans Mono solo para esta pantalla |
+| N4 | Un solo juego de componentes: se reutilizan los primitivos del cliente; cada componente nuevo se justifica | Inventario de componentes reutilizados vs nuevos en la ficha | Se clona un botón, un chip, un menú o un modal que ya existe |
+| N5 | Un solo idioma: todo el texto sale de `locales.ts` y de `t`; es-AR con «vos»; sin guion largo en interfaz | Búsqueda de texto hardcodeado; el gate de i18n del cliente pasa | Hay strings en el TSX o se escribe en otro español |
+| N6 | Una sola autoridad: cada acción pasa por el mismo servicio o remoto que el resto; el estado local no es la verdad | Prueba de denegación en UI, API y MCP; el servidor rechaza aunque la UI lo oculte | La pantalla decide por sí sola o esconde una acción sin denegarla |
+| N7 | Un solo rastro: log del expediente, sesión, avisos y evidencia son los mismos del producto | Prueba de operación: intento, resultado y agregado; enlace al log real | Hay un log paralelo, un toast que no deja rastro o una evidencia inventada |
+| N8 | Una sola interacción: 44 px, foco visible, orden de teclado continuo, Esc y Enter, movimiento solo de estado y respeto a `prefers-reduced-motion` | Recorrido de teclado grabado; medición de objetivos; captura con foco | Se atrapa el foco, se usan divs como botones o se anima la entrada |
+| N9 | Pertenencia: se llega desde Mesa, Correo, Espacio, Configurar o `Ctrl+K`; no hay una «app dentro de la app» | Recorrido desde la navegación real; el resultado aparece en `Ctrl+K` si es un destino | Solo se llega por URL directa, por un botón de demo o por un flag oculto |
+| N10 | Se puede quitar: sin imports cruzados ni acoplamientos ocultos; al desactivar la capacidad, el resto sigue funcionando | Prueba de desmontaje y de arranque sin el flag | Apagar la pantalla rompe la navegación, el tema o el arranque |
+
+### 2.2 · Reglas duras de diseño
+
+**Prohibido, sin excepción.**
+
+- Copiar el HTML del prototipo, su CSS, sus variables `--bg`, `--card`, etc. o su carga de React y `htm` por CDN.
+- Cargar Google Fonts o cualquier recurso externo desde una pantalla del producto.
+- Introducir una segunda paleta, un segundo sistema de tokens o un segundo juego de iconos.
+- Usar color como única señal: todo estado lleva texto, icono o forma además del color.
+- Poner un botón relleno por cada acción: la regla de capas de la v3 es **una acción principal por elemento** y el resto en `⋯`, en el detalle, en Configurar o en `Ctrl+K`.
+- Agregar botones que el brief de la pantalla no nombra.
+- Mostrar datos reales, correos reales o nombres de clientes en capturas, fixtures o evidencia.
+- Inventar un estado que el contrato no define, o mostrar «hecho» lo que el sistema no confirmó.
+
+**Obligatorio, en toda pantalla.**
+
+- La regla de color de `PATRONES` v3.6: neutro para una decisión registrada; ámbar para «Hecho según vos» y «Pendiente de reconciliar»; verde **solo** para lo confirmado por el sistema o por su evidencia, o para un control que pasó; «Por verificar» es aviso con círculo a medio llenar; lo bloqueado conserva su lugar con candado, chip lavanda y una línea de motivo visible sin clic.
+- Las referencias (Exp., PF, OC, AWB, NF y códigos TN-) van en monoespaciada, no se truncan y no se parten: son una unidad. Solo el separador « · » o « - » puede quedar al borde.
+- Contraste 4,5:1 en texto y 3:1 en componentes; foco visible; nada se comunica solo por color.
+- 1440 × 900, 1024 × 768 y 390 × 844, más zoom 200 %, sin perder controles ni desbordar horizontalmente.
+- Claro y oscuro desde el mismo token; la elección persiste y se recupera a un tema válido.
+- Consola limpia y red observada en el recorrido de la pantalla.
+
+**La prueba del vecino.** Antes de aprobar una pantalla, se pone al lado de una pantalla ya aprobada del harness, en el mismo tamaño y el mismo tema. Se comparan altura de fila, tamaño de título, radio, borde, chip, botón, foco y densidad. Si la nueva «respira distinto», se corrige antes de pedir revisión.
+
+**La prueba del desmontaje.** Se apaga la capacidad y se recorre Mesa, Correo, Espacio y Configurar. Si algo se rompe, la pantalla no hace parte: está acoplada. Se corrige el acoplamiento, no la prueba.
+
+### 2.3 · Ficha obligatoria de pantalla
+
+Ninguna ola de UI empieza a programar sin esta ficha, aprobada por el diseñador y por el revisor de diseño. La plantilla completa está en el Anexo A. Como mínimo:
+
+- Ola, entrega, pantalla y brief de referencia.
+- Objetivo del usuario y estado inicial.
+- Dónde vive: navegación, ruta, entrada y salida.
+- Tokens usados (solo nombres) y mapa Faro → token cuando el brief hable de Faro.
+- Componentes reutilizados y componentes nuevos, con motivo.
+- Estados: vacío, carga, error, bloqueado, por verificar, pendiente de reconciliar, confirmado.
+- Copy exacto, con claves de `locales.ts`; nada de texto suelto.
+- Teclado, foco, atajos y orden de tabulación.
+- Teléfono y zoom 200 %.
+- Evidencia que se va a producir: capturas, auditoría de tokens, recorrido de teclado, consola y red.
+- N1–N10 marcadas y justificadas.
+
+**Regla de oro del diseño.** El brief de Stitch dice **qué se ve**; el shell dice **cómo se siente**. Cuando chocan, gana el shell. Faro es una paleta, no un segundo sistema de diseño: si falta un rol de color, se agrega una vez en `ui-theme`, con sus valores claro y oscuro, y se usa en todas partes.
+
+### 2.4 · Ciclo de diseño de una pantalla
+
+El ciclo del paquete v3 se adapta a la implementación real, sin convertir Stitch en la verdad:
+
+1. **Brief y ficha.** Se lee el brief V3, se escribe la ficha del Anexo A y se aprueba antes de programar.
+2. **Implementación en rama.** Se construye dentro del shell, con tokens y componentes existentes.
+3. **Capturas al 100 %.** 1440 × 900, 1024 × 768, 390 × 844 y zoom 200 %, en claro y oscuro, con foco visible.
+4. **Autoverificación.** Contra `PATRONES` v3.6, las capas v0.6 y las N1–N10. Se corrige antes de pedir revisión.
+5. **Revisión de diseño independiente.** Un diseñador distinto del implementador; empieza en `NEEDS_WORK`.
+6. **Astra, si la pantalla cambia una regla o un brief.** Máximo tres rondas; todo cambio aplicado vuelve con captura nueva. Si a la tercera no hay acuerdo, se detiene y decide Álvaro.
+7. **Puerta.** Aprobación visual de Álvaro y paso a la checklist canónica.
+
+**Regla de las tres rondas.** La cuarta ronda no existe: o se acepta con límites escritos, o se replantea la pantalla. Repetir una revisión sin cambio de evidencia es un bucle, no un avance.
+
+## 3 · Equipo, agentes y skills
+
+### 3.1 · Roles y agentes
+
+| Rol | Agente | Puede | No puede |
+|---|---|---|---|
+| Orquestador | `faberloom-orchestrator` | Repartir contratos, fijar archivos, bloquear dependencias, integrar | Editar producto, aprobar un cierre, declarar PASS |
+| Arquitecto | `faberloom-architect` | ADR, contratos, API, migración, dependencias | Escribir código de producto, decidir por el CEO |
+| Diseñador UI/UX | `UX Architect` + `UI Designer` | Ficha de pantalla, tokens, componentes, copy, estados, revisión de diseño | Implementar en producto, aprobar su propio diseño |
+| Programador de correo y efectos | `faberloom-mail` | `inbound`, `connections`, `effects-mail`, `view`, `board` y tests asignados | UI fuera de contrato, credenciales reales, despliegue, núcleo |
+| Programador de UI | `faberloom-ui` | `ui-faberloom`, `ui-theme` y tests asignados | Lógica de efectos, núcleo, recursos de terceros |
+| Programador de espacios y aprendizaje | `faberloom-learning` | `learning`, `autonomy`, `spaces`, `routines`, `handlers`, `agents` y tests asignados | Activar memoria o reglas reales, cruzar espacios |
+| Tester | `faberloom-qa` | Tests, fixtures sintéticos, evidencia | Código de producto, bajar umbrales, cuentas reales |
+| Seguridad | `faberloom-security` | Informe read-only con archivo:línea | Editar, probar producción, relajar controles |
+| Revisor independiente | `faberloom-reviewer` | Leer, exigir evidencia, vetar | Editar, aceptar narrativa, autoaprobar |
+| Evidencia | `faberloom-evidence` | Inventario y expediente de evidencia | Código, datos reales, secretos, declarar un nivel sin ejecutarlo |
+| Release | `faberloom-release` | `deploy/**`, scripts, Compose, runbook | `ssh`, `docker`, reinicios, DNS, `.env`, producción |
+| Documentación | `faberloom-docs` | README, notas, trazabilidad | Código, afirmar capacidades no demostradas |
+
+**Independencia.** El autor de un cambio no lo aprueba. El revisor abre en `NEEDS_WORK` y solo cambia a `PASS` con evidencia fresca. Para autoridad, efectos externos y aislamiento, la revisión de seguridad es obligatoria y tampoco puede ser del mismo autor. Una revisión del mismo modelo en otra sesión aporta contexto independiente, pero no equivale a independencia de proveedor ni a prueba en ejecución: se declara así.
+
+### 3.2 · Skills por momento
+
+| Momento | Skills | Resultado esperado |
+|---|---|---|
+| Requisitos y olas 0 | `intent-driven-development`, `planning-and-task-breakdown`, `faberloom-wave` | Criterios observables, dependencias y archivos exactos |
+| Diseño y ficha | `ui-ux-pro-max`, `design-taste-frontend`, `impeccable`, `design-system`, `antislop`, `antislop-ui`, `antislop-human`, `antislop-layoutmobile`, `antislop-copywriting` | Ficha nativa, tokens, estados, copy y recorrido; cero slop |
+| Arquitectura y contratos | `architecture-decision-records`, `api-and-interface-design`, `source-driven-development` | Decisión, API, consumidores y migración |
+| Implementación | `incremental-implementation`, `test-driven-development`, `error-handling`, `security-and-hardening`, `faberloom-effect-gate`, `faberloom-memory-gate` | Cambio mínimo con prueba que falla antes |
+| Pruebas y navegador | `e2e-testing`, `browser-qa`, `browser`, `verification-loop`, `eval-harness`, `faberloom-mail-lab` | Recorrido real, positivo y negativo, reproducible |
+| Apariencia | `faberloom-appearance-gate`, `antislop-ui`, `antislop-human` | A1–A9 y N1–N10 con evidencia, no con captura sola |
+| Revisión y auditoría | `code-review-and-quality`, `security-review`, `delivery-gate`, `faberloom-close-wave`, `agent-self-evaluation` | Hallazgos justificados y veredicto independiente |
+| Release y VPS | `ci-cd-and-automation`, `shipping-and-launch`, `observability-and-instrumentation`, `deprecation-and-migration`, `faberloom-transition` | Build, salud, release y rollback ensayado |
+| Documentación | `documentation-and-adrs`, `git-workflow-and-versioning`, `faberloom-evidence` | Una casa por hecho y trazabilidad |
+
+**Permisos de skills.** La configuración actual de `.opencode` limita las skills por agente. Las skills de diseño de la tabla no están todas habilitadas para el rol de diseño porque ese rol todavía no existe como agente del proyecto. W0.2 incluye la propuesta de alta del rol `faberloom-design` y de sus skills, revisada por el CEO. Ningún agente edita `.opencode` para ampliar sus propios permisos: el cambio se hace fuera del loop y se registra.
+
+### 3.3 · Autoridad humana
+
+Ningún `allow` de OpenCode aprueba un mensaje, una regla, una escritura en un expediente, un despliegue ni una ola. Las puertas humanas siguen en `FaberLoom_tarea_2026-11-16/tasks/authorizations.md` y las firma el CEO. El loop puede producir evidencia y un veredicto técnico; no puede sustituir la aprobación de producto.
+
+## 4 · El loop de olas
+
+### 4.1 · Secuencia
+
+```text
+Álvaro decide
+   ↓
+Orquestador escribe el contrato (Anexo B)
+   ↓
+Arquitecto fija API, datos y dependencias
+   ↓
+Diseñador entrega la ficha (solo olas de UI)
+   ↓
+Tester escribe la prueba que falla por el motivo correcto
+   ↓
+Programador hace el cambio mínimo
+   ↓
+Checks focalizados + regresiones
+   ↓
+Evidencia sobre el commit integrado
+   ↓
+Revisor independiente (NEEDS_WORK por defecto)
+   ↓
+Seguridad (si hay autoridad, efecto o secreto)
+   ↓
+Diseño (si hay UI)
+   ↓
+Puerta humana
+   ↓
+Merge
+```
+
+El release no es parte del loop de cada ola: se hace por entrega, sobre `main` verde, y con el runbook de §13.
+
+### 4.2 · Reglas del loop
+
+1. **Un solo escritor por archivo.** Antes de paralelizar, el orquestador fija el dueño de cada archivo compartido. Una tarea que necesita ampliar su lista devuelve el contrato; no la amplía sola.
+2. **Dos intentos por propiedad.** Si la misma propiedad falla dos veces, se detiene la ola, se diagnostica y se divide. No hay bucle infinito ni «otra pasada» sin causa.
+3. **La prueba va primero.** La prueba falla por el motivo correcto antes del cambio. Si no se puede escribir antes, se declara por qué y se compensa con un control negativo ejecutado.
+4. **Nada se cierra por narrativa.** «Ya funciona», «lo probé a mano» o «debería andar» no son evidencia. Sin comando, código de salida y artefacto, el estado es `no-comprobada`.
+5. **La evidencia es del commit integrado.** Se corre sobre el SHA que se va a mergear. Si cambia el SHA, la evidencia anterior no vale.
+6. **No se bajan umbrales.** No se omiten pruebas, no se editan los esperados sin revisión de QA y no se cambia un fixture para tapar un fallo. La cobertura por archivo del repositorio se mantiene.
+7. **Un menú, un aviso o `Ctrl+K` no son una puerta.** Llevan al mismo control y respetan la misma autoridad del servidor.
+8. **Las decisiones que faltan bloquean.** Si una ola necesita una decisión de producto que no está tomada, queda `BLOCKED` con dueño; no se rellena con una suposición.
+9. **El retroceso se ensaya o se declara.** Toda ola dice cómo se revierte. Si no hay esquema ni efecto, se declara «no aplica» con motivo.
+10. **El diseño no se revisa al final.** La ficha se aprueba antes de programar y la apariencia se verifica en cada corte; no se deja para la captura final.
+
+### 4.3 · Estados
+
+| Estado | Significado | Quién lo pone |
+|---|---|---|
+| `PLANNED` | Contrato escrito, sin empezar | Orquestador |
+| `IN_PROGRESS` | Hay trabajo y dueño | Orquestador |
+| `BLOCKED` | Falta una decisión, una dependencia o un entorno | Orquestador |
+| `READY_ISOLATED` | Pasa en aislado, falta integración o evidencia del commit | Tester |
+| `READY_FOR_CEO` | Evidencia completa y revisión PASS; falta aprobación humana | Revisor |
+| `CLOSED` | Todo lo anterior, más el acta y el retroceso | Revisor + CEO |
+| `NOT_APPLICABLE_APPROVED` | No aplica, con regla, dueño y aceptación | Revisor + CEO |
+
+Solo `CLOSED` cuenta como cierre. `READY_ISOLATED` y `READY_FOR_CEO` son estados abiertos y no habilitan nada.
+
+## 5 · El arnés de verificación
+
+### 5.1 · Qué se extiende y qué no se duplica
+
+El repositorio ya tiene un arnés en `scripts/faberloom-daily/`: `requirements.json`, `check-plan.ts`, `check-closure.ts`, `run-baseline.ts`, `compare-upstream.ts` y `update-gate.ts`, con 76 contratos, 25 casos, 44 partes, 35 reglas, 18 R2, 9 A y 6 PREC declaradas. **No se crea un segundo motor.** Se extiende el existente con una sección v2.2 y se reutilizan `scripts/run-gates.ts`, Vitest y los runners del repo.
+
+### 5.2 · Registro de requisitos v2.2
+
+`scripts/faberloom-daily/requirements.v22.json` registra cada ID con esta forma:
+
+```json
+{
+  "id": "CA-10",
+  "entrega": "E1",
+  "ola": "W1.4b",
+  "fuente": "ANEXO_C_CASOS_v0.6.md · CA-10; ANATOMIA §9.3",
+  "obligacion": "cinco escenarios del contrato de operación, por destinatario",
+  "propietario": "faberloom-mail",
+  "prueba": "packages/faberloom/view/tests/operation-contract.spec.ts",
+  "negativo": "sin intento escrito, el efecto no sale",
+  "estado": "no-comprobada"
+}
+```
+
+Los IDs retirados conservan motivo y autorización; no desaparecen del denominador. Un ID sin ola, sin prueba o sin dueño es un fallo del arnés, no un pendiente.
+
+### 5.3 · Artefactos por ejecución
+
+| Artefacto | Contenido |
+|---|---|
+| `run.json` | `runId`, fecha UTC, HEAD, digest del diff, rama, plataforma, Node y pnpm, perfil y configuración saneada, digest del fixture, ola autorizada, comandos con argv, cwd, código de salida, duración y conteos |
+| `results.json` | Por ID: `demostrada`, `refutada`, `no-comprobada` o `no-aplicable`, con ruta al artefacto |
+| `comparison.json` | Antes y después por digest; capturas de UI; diff de tokens; diferencias clasificadas |
+| `review.md` | Revisor, sesión, hallazgos con severidad, veredicto y límites aceptados |
+| `closure.md` | Checklist C1–C14, firmas y enlace al acta |
+| `captures/` | 1440 × 900, 1024 × 768, 390 × 844 y zoom 200 %, claro y oscuro, foco y teclado |
+
+Los artefactos viven en `.artifacts/faberloom-v22/<runId>/`. El expediente legible vive en `docs/scratch/faberloom-daily-work/evidence/<ola>/<contrato>.md` y enlaza los artefactos por ruta y `sha256`. La evidencia saneada no lleva rutas del operador, secretos ni datos reales.
+
+### 5.4 · Reglas de veredicto
+
+- Un `skip`, un timeout, un comando ausente, un entorno no disponible, cero pruebas seleccionadas o un artefacto incompleto producen `no-comprobada` o `refutada`, nunca `demostrada`.
+- `no-aplicable` necesita regla de aplicabilidad, responsable, justificación y aceptación; no sirve para eliminar una entrega incómoda.
+- Un `PASS` sin observación o un `FAIL` sin limitación escrita es un defecto del expediente.
+- La comparación de UI no se hace con una captura sola: se suman tokens, teclado, foco, consola y red.
+- La evidencia de una ola no se reutiliza en otra: se repite la regresión que corresponda sobre el commit nuevo.
+
+### 5.5 · Controles negativos del arnés
+
+| ID | Mutación deliberada | Resultado exigido |
+|---|---|---|
+| HAR-V22-01 | Quitar un ID requerido del registro | El verificador falla y nombra el ID |
+| HAR-V22-02 | Seleccionar cero pruebas o simular un skip | El cierre queda `no-comprobada`, aunque el comando salga 0 |
+| HAR-V22-03 | Cambiar un byte de un archivo o de un esperado | El comparador identifica ruta y digest |
+| HAR-V22-04 | Meter contenido de un espacio en otro y ocultar la herramienta solo en el listado | Fallan la exportación y la llamada directa |
+| HAR-V22-05 | Suprimir la aprobación humana en un fixture de mutación | La prueba falla y la mutación no entra |
+| HAR-V22-06 | Cortar después de confirmar y reanudar | Detecta duplicación o estado falso; repara sin reenviar |
+| HAR-V22-07 | Presentar evidencia de otro SHA o sin log | Se rechaza por obsoleta o no correlacionada |
+| HAR-V22-08 | Cambiar el esperado junto con la implementación sin autorización | La revisión lo detecta y bloquea el cierre |
+
+Las mutaciones se hacen en fixtures o worktrees de prueba, con diff explícito. No tocan el checkout del usuario ni las políticas reales.
+
+### 5.6 · Comandos
+
+```sh
+corepack pnpm exec tsx scripts/faberloom-daily/check-plan.ts
+corepack pnpm exec tsx scripts/faberloom-daily/check-closure.ts
+corepack pnpm exec vitest run <archivos de la ola>
+corepack pnpm run typecheck
+corepack pnpm run lint
+corepack pnpm run test:docs
+corepack pnpm run doc-sync
+corepack pnpm run test:gui
+git diff --check
+```
+
+Para UI se agrega el e2e del navegador que corresponda. Para correo, el laboratorio aislado de `deploy/faberloom-lab`. No se corre la suite completa por costumbre: CI cubre lo exhaustivo y la ola corre lo que su diff afecta.
+
+## 6 · Mapa de olas
+
+**Convención.** W0.x prepara. W1.x implementa E1. W2.x a W7.x implementan E2 a E7. Cada ola termina en un resultado observable, no en una lista de archivos.
+
+| Ola | Entrega | Resultado observable | Depende de |
+|---|---|---|---|
+| W0.1 | — | Inventario de E1 y línea base congelada | Nada |
+| W0.2 | — | Contrato de diseño nativo y ficha de referencia | Nada |
+| W0.3 | — | Arnés v2.2, registro y controles negativos | W0.1 |
+| W0.4 | — | Publicación y rollback ensayados en aislado | W0.3 |
+| W0.5 | — | Hallazgos de capas v0.6 cerrados para E3/E5/E7 | W0.2 |
+| W1.1 | E1 | Autoridad que falla cerrada en UI, API y MCP | W0.1, W0.3 |
+| W1.2 | E1 | La pausa detiene de verdad y reactivar tiene puerta | W1.1 |
+| W1.3 | E1 | Las tres puertas abiertas quedan contenidas con motivo | W1.1 |
+| W1.4a | E1 | Mínimo para aprobar, huella de piezas y lectura que decide | W1.2, W1.3 |
+| W1.4b | E1 | Contrato por operación con sus cinco escenarios | W1.4a |
+| W1.5 | E1 | Cada espacio queda aislado; nada cruza sin conexión acreditada | W1.4b |
+| W1.6 | E1 | Mesa sin tarjetas duplicadas ni ajenas; archivar; incidente grave | W1.5 |
+| W1.7 | E1 | «¿Dónde quedó?» con las filas de E1 | W1.6 |
+| W1.8 | E1 | E1 cerrada con pruebas, revisión Astra y retroceso | W1.7 |
+| W2.1 | E2 | Catálogo y clasificación de recursos | W1.8 |
+| W2.2 | E2 | Registro de conexiones y rastro protegido | W2.1 |
+| W2.3 | E2 | Recuperación segura que no revive permisos | W2.2 |
+| W3.1 | E3 | Prioridad 1–10 y «desde tu última visita» | W2.3 |
+| W3.2 | E3 | Menús ⋯, Vista y filtro, navegación plegable y volumen | W3.1 |
+| W3.3 | E3 | `Ctrl+K` con autoridad antes de buscar | W3.2 |
+| W3.4 | E3 | Avisos de Mesa, Conversar y B11 si se aprueba | W3.3 |
+| W3.5 | E3 | P13 completa y cierre de E3 | W3.4 |
+| W4.1 | E4 | Resultados por rutina y versión, certeza con aguja | W3.5 |
+| W4.2 | E4 | Suspensión por tasa e incidente y «Pedir corrección» | W4.1 |
+| W4.3 | E4 | Costo medido y cierre de E4 | W4.2 |
+| W5.1 | E5 | Página del espacio con nueve secciones y Configurar | W4.3 |
+| W5.2 | E5 | Dibujo del harness desde la definición real | W5.1 |
+| W5.3 | E5 | Cambios versionados, candidata y sombra sin efectos | W5.2 |
+| W5.4 | E5 | «Convertir en rutina» inactivo, buzón por operación y «¿Dónde quedó?» completo | W5.3 |
+| W6.1 | E6 | Pedir, aprobar, revocar y ver procedencia | W5.4 |
+| W6.2 | E6 | Extracto y herencia aprobados | W6.1 |
+| W6.3 | E6 | Referencia viva y copia, cada una con su puerta | W6.2 |
+| W7.1 | E7 | WhatsApp si la capacidad existe y silencio nocturno | W6.3 |
+| W7.2 | E7 | Aceptación en teléfono de las pantallas expuestas | W7.1 |
+| W7.3 | E7 | Semana Q11, CA-24 y release de aceptación | W7.2 |
+
+**Paralelismo permitido.** W0.1, W0.2 y W0.3 pueden correr a la vez con dueños distintos. W2.x y W3.x no se paralelizan hasta que E1 esté `CLOSED`. Después de E2, E3 y E4 pueden avanzar en paralelo solo si comparten contratos y versiones estables y tienen un responsable por cambio. W6 no se adelanta: cada forma tiene su puerta.
+
+### 6.1 · Mapa de los briefs v3
+
+Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia visual. Cada uno entra en una ola, con su brecha y su gate. Ninguno se implementa antes de W0.5.
+
+| Brief | Brecha que cubre | Ola | Qué aporta | Gate |
+|---|---|---|---|---|
+| V3_01 · Mesa · menú abierto | B1, B2, B3, B6, B7 | W3.2 | Menú de tarjeta, vista y filtro, avisos, navegación plegable | Astra, CA-05, CA-07, CA-22, CA-27 |
+| V3_02 · Caso abierto | B10, C-2 | W3.5 | P13 completo, desglose de cantidades, Decidir fijo | Astra, CA-03, CA-04, CA-11, CA-16 |
+| V3_03 · Correo · menú de fila | B1, D6 | W3.2 y W5.4 | Menú de fila sin controles fijos; escrituras del buzón | Astra, CA-07, CA-32 |
+| V3_04 · Espacio · nueve secciones | B9, D7, D8 | W5.1 | Documentos, Permisos con dueño único, secciones | Astra, CA-17, CA-31 |
+| V3_05 · Configurar · ¿Dónde quedó? | B5 | W5.4 | Tabla de destinos de la versión anterior | Astra, CA-25 |
+| V3_06 · Ctrl+K · buscar y llegar | B4 | W3.3 | Buscar y llegar con autoridad y bloqueo explicado | Astra, CA-13, CA-14 |
+| V3_07 · Menús ⋯ · catálogo | B1, B11 | W3.2 y W3.4 | Catálogo de menús; reasignar agente si B11 | Astra, CA-36 |
+| V3_08 · Vista y filtro | B2 | W3.2 | Vista, filtro y foco sin perder la tarjeta | Astra, CA-27 |
+| V3_09 · Avisos por estado | B3 | W3.4 | Avisos con solo las acciones válidas | Astra, CA-34 |
+| V3_10 · Teléfono | B8 | W7.2 | Mesa, Caso y Menú en 390 × 844 | Astra, CA-19, CA-30, CA-35 |
+
+**Errores del lienzo que el brief corrige y que no se reintroducen.** Modelos inventados (se usan SA-4410, SA-4415 y SA-5020), remitente real (se usa `tomas@tallernorte.example`), cifras medidas en `faberloom.ai` (se usan los datos ficticios de la sección 14 de `DATOS_EJEMPLO.md`), «Aprobar y enviar a Lucía Prado» en el teléfono (la etapa 3 sale a Calzados Serra Alta), «Mover a Botas Andina (sugerido)» (Serra Alta no comparte con Botas Andina) y la paleta propia del lienzo (se usan tokens Faro mapeados a `ui-theme`).
+
+### 6.2 · Mapa de las capas v0.6
+
+| Capa | Qué contiene | Ola | Regla que no se rompe |
+|---|---|---|---|
+| 0 · Lienzo | Mesa, caso, correo, páginas de objeto | W1.6, W3.5, W5.1 | Una acción principal por elemento |
+| 1 · Barra de acción y avisos | La acción principal y los avisos por estado | W1.6, W3.4 | El aviso muestra solo las acciones válidas |
+| 2 · Menú ⋯ | Acciones secundarias propias del elemento | W3.2 | Ningún botón que el brief no nombre |
+| 3 · Detalle | Decidir, origen, certeza, historial | W1.4a, W4.1 | Decidir queda fijo y no se tapa |
+| 4 · Navegación | Mesa, Correo, espacios; plegable | W3.2 | Volver conserva el estado y el foco |
+| 5 · Configurar | Lo administrativo, en un solo lugar | W5.1 y W5.4 | No hay controles de configuración fuera de Configurar |
+| K · `Ctrl+K` | Lleva al control canónico | W3.3 | No ejecuta por su cuenta ni filtra antes de autorizar |
+
+**Presupuesto de clics.** Resolver en 1, revisar en 1, ajustar en 2, corregir una falla en 1; lo administrativo no tiene tope. Las excepciones se registran por pieza, con su motivo, y no se heredan. El método de conteo es el de `TAREA_CAPAS` §2.1.
+
+## 7 · Fase 0 · preparación
+
+### W0.1 · Inventario de E1 y línea base
+
+| Campo | Valor |
+|---|---|
+| Entrega | Preparación de E1 |
+| Objetivo | Saber qué existe hoy en las superficies que E1 toca, sin suponer |
+| Depende de | Nada |
+| Superficies | `packages/faberloom/{agent-plane,agent-runtime,routines,spaces,view,board,access,connections,session-agent,handlers,workflows,tool-faberloom,mcp-server}`, `packages/client/ui-faberloom`, `apps/web` |
+| Agente | `faberloom-evidence`, con `faberloom-architect` |
+| Skills | `faberloom-evidence`, `source-driven-development`, `planning-and-task-breakdown` |
+| Trabajo | Inventariar los 8 commits de `a1c9749` a `830d101` y los 11 de `830d101` a `7c19c31f`; vínculos entre espacios y su traslado al fusionar; `setAgentPermission`; `createRoutineFromWork`; `shareSpace`; búsqueda de sesiones por carpeta; acciones nuevas de flujos, agentes y skills; «Conversar»; y el estado de la pausa, `allowsSubagent`, el mínimo para aprobar y el contrato por operación |
+| Pruebas | Ninguna de producto; el inventario se contrasta con `git log`, `git diff --stat` y lectura dirigida |
+| Casos | Alimenta A04, A14, A15, T01, T02, Q04 y Q06/Q07 |
+| Evidencia | `docs/scratch/faberloom-daily-work/e1/inventory-v22.md` y `baseline-v22.json`: rutas, símbolos, líneas, dueño, estado (`compatible`, `por ajustar`, `por construir`, `bloqueada`, `prototipo sin servidor`) y riesgo |
+| Aprueba si | El 100 % de las superficies citadas por el plan tiene fila; cada fila cita archivo y símbolo; el SHA medido está registrado; no hay afirmaciones sin lectura |
+| No cierra si | Falta una superficie, una fila dice «revisar» sin dueño o se confunde «compatible» con «probado» |
+| Retroceso | No aplica: no toca producto |
+
+**Salida esperada.** Una tabla que Alejandro pueda convertir en estimación y un mapa de lo que ya está cerrado por O3/O4, para no rehacerlo ni darlo por probado.
+
+### W0.2 · Contrato de diseño nativo
+
+| Campo | Valor |
+|---|---|
+| Entrega | Preparación de E1, E3, E5 y E7 |
+| Objetivo | Fijar una sola piel, una sola interacción y una sola forma de pertenecer antes de tocar una pantalla |
+| Depende de | Nada |
+| Superficies | `packages/client/ui-theme`, `packages/client/ui-faberloom`, `packages/client/ui-layout` |
+| Agente | `UX Architect` + `UI Designer`, con `faberloom-ui` como consultado |
+| Skills | `ui-ux-pro-max`, `design-taste-frontend`, `impeccable`, `design-system`, `antislop`, `antislop-ui`, `antislop-human`, `antislop-layoutmobile`, `antislop-copywriting` |
+| Trabajo | Escribir `DISENO_NATIVO.md` con: anatomía del shell, mapa Faro → tokens existentes, escala tipográfica y densidad, inventario de componentes reutilizables, reglas de color y referencias, copy es-AR, teclado y foco, movimiento, responsive y las N1–N10. Producir una ficha de referencia sobre la Mesa y otra sobre el Caso |
+| Pruebas | Auditoría de tokens sobre una pantalla existente: 0 literales; comparación de densidad con la pantalla vecina; recorrido de teclado de la ficha |
+| Casos | N1–N10; A1–A7 |
+| Evidencia | `docs/scratch/faberloom-v2.2/DISENO_NATIVO.md`, fichas de referencia y capturas comparadas |
+| Aprueba si | Cada elemento de los briefs v3 está mapeado a un primitivo o token existente, o justificado como nuevo; no se importan fuentes ni paletas nuevas; el diseñador y el revisor de diseño firman; Álvaro acepta la dirección |
+| No cierra si | Hay un segundo sistema de tokens, una fuente externa, un `iframe` o una pantalla que solo se alcanza por URL |
+| Retroceso | No aplica: documento y fichas |
+
+**Propuesta de rol.** Alta de `faberloom-design` en `.opencode` con permiso de escritura solo en `docs/scratch/faberloom-v2.2/**` y lectura del producto, más las skills de diseño de la tabla. La propuesta la revisa el CEO y se aplica fuera del loop; ningún agente se autoamplía.
+
+### W0.3 · Arnés v2.2 y registro
+
+| Campo | Valor |
+|---|---|
+| Entrega | Preparación de E1 |
+| Objetivo | Que una ola no pueda cerrarse sin prueba, evidencia, revisión y retroceso |
+| Depende de | W0.1 |
+| Superficies | `scripts/faberloom-daily/**`, `scripts/run-gates.ts`, `package.json`, `.github/workflows` |
+| Agente | `faberloom-qa` + `faberloom-evidence` |
+| Skills | `eval-harness`, `verification-loop`, `ci-cd-and-automation` |
+| Trabajo | Agregar `requirements.v22.json`; extender `check-plan.ts` y `check-closure.ts`; definir `run.json`, `results.json`, `comparison.json`, `review.md` y `closure.md`; agregar los controles HAR-V22-01 a 08; sumar el job de CI que corre el arnés |
+| Pruebas | `check-plan.spec.ts` y `check-closure.spec.ts` con casos nuevos; las ocho mutaciones deben fallar como se espera |
+| Casos | HAR-V22-01 a 08 |
+| Evidencia | Salida de las ocho mutaciones, con código de salida y mensaje; corrida del job en CI |
+| Aprueba si | El arnés detecta un ID ausente, cero pruebas, un skip, un byte cambiado y un SHA viejo; no hay un segundo motor de negocio |
+| No cierra si | Una mutación pasa en verde o el arnés solo repite el código |
+| Retroceso | Revertir el commit; no hay migración |
+
+### W0.4 · Publicación y retroceso ensayados
+
+| Campo | Valor |
+|---|---|
+| Entrega | Preparación transversal |
+| Objetivo | Que publicar no sea el primer día que se prueba |
+| Depende de | W0.3 |
+| Superficies | `scripts/push-to-vps.ps1`, `scripts/deploy-vps.sh`, `scripts/update-harness.sh`, `deploy/faberloom-lab`, `docker-compose.yml` |
+| Agente | `faberloom-release` |
+| Skills | `faberloom-transition`, `shipping-and-launch`, `deprecation-and-migration` |
+| Trabajo | Ensayar en el laboratorio aislado: build, arranque, `/healthz`, rollback y restauración; verificar que el `forkSha` del manifiesto coincide con el build; revisar que `.env` y secretos quedan fuera del tar |
+| Pruebas | `/healthz` con el SHA correcto; rollback a `:prev` sano; dos corridas del mismo build con el mismo digest |
+| Casos | I1-09, parte de T11 |
+| Evidencia | `run.json` del ensayo, salida de `/healthz`, `RELEASES.tsv` del laboratorio y captura del rollback |
+| Aprueba si | El rollback deja el servicio sano y el SHA publicado es el que se construyó; no se tocó producción |
+| No cierra si | El health check pasa por caché, el rollback no vuelve o el tar lleva secretos |
+| Retroceso | Es el propio ensayo |
+
+### W0.5 · Cerrar lo abierto de capas v0.6
+
+| Campo | Valor |
+|---|---|
+| Entrega | Preparación de E3, E5 y E7 |
+| Objetivo | Que las órdenes de E3/E5/E7 no hereden 13 hallazgos abiertos y 7 correcciones sin revisar |
+| Depende de | W0.2 |
+| Superficies | `05_capas_v3/` y los briefs de `06_pantallas_v3/` |
+| Agente | `faberloom-architect` + `UX Architect`; revisión de Astra |
+| Skills | `faberloom-evidence`, `planning-and-task-breakdown`, `source-driven-development` |
+| Trabajo | Resolver R3-03, R3-05, R3-06, R3-07, R3-08, R3-14, R3-15, R3-16, R3-17, R3-18, R3-19, R3-20 y R3-21; someter a Astra las correcciones R3-01, R3-02, R3-04, R3-09, R3-10, R3-11 y R3-12/13; alinear B11, D6, D7 y D8 |
+| Pruebas | `control.py` sin fallas; conteo de clics recalculado con el método de la línea base; captura al 100 % de cada pantalla tocada |
+| Casos | CA-01, CA-02, CA-08, CA-20, CA-25 |
+| Evidencia | `CIERRE_RONDAS_capas_v07.md` con veredicto de Astra y la lista de hallazgos cerrados |
+| Aprueba si | Astra da «LISTA» o «LISTA CON CAMBIOS APLICADOS»; cada hallazgo tiene dueño y destino; ningún cambio mueve una entrega |
+| No cierra si | Queda un hallazgo sin dueño o una pantalla sin captura |
+| Retroceso | No aplica: documentos |
+
+## 8 · E1 · Mesa controlable y espacios aislados
+
+**Qué tiene que quedar funcionando al final de E1.** La pausa detiene de verdad, también por API y MCP. Nada externo ni S4 sale sin aprobación por caso. Antes de aprobar se ve la etapa, cada efecto con su destinatario, si se deshace y qué queda escrito. Cada operación deja su intento antes de ejecutarse; lo confirmado no se repite y lo incierto se verifica. Cada espacio queda aislado. Borrar pasa a archivar. Un incidente grave suspende solo y queda en la Mesa. «Convertir en rutina», «Automático» y compartir quedan contenidos.
+
+**Qué no entra.** La pantalla P13 completa (R2-D1 = B), los menús ⋯, `Ctrl+K`, la Vista y filtro, el automático real, la lectura entre espacios y la restauración de respaldos.
+
+### W1.1 · Autoridad que falla cerrada
+
+| Campo | Valor |
+|---|---|
+| Entrega | E1 |
+| Objetivo | Una lista vacía no autoriza; toda ruta no acreditada se deniega en el servidor, no solo en la UI |
+| Depende de | W0.1, W0.3 |
+| Superficies | `packages/faberloom/agent-plane/src/index.ts` (`allowsSubagent`), `packages/faberloom/access/**`, `packages/faberloom/tool-faberloom/**`, `packages/faberloom/mcp-server/**`, `packages/faberloom/view/src/index.ts` (remotos), `packages/preset/**` |
+| Agente | `faberloom-mail` (autoridad) con `faberloom-security` |
+| Skills | `security-and-hardening`, `test-driven-development`, `faberloom-effect-gate` |
+| Cambio | `allowsSubagent` devuelve `false` con lista vacía o destino desconocido; exige espacio y concesión explícita; toda entrada (UI, API, MCP, flujo, rutina) consulta la misma guarda; el rechazo tiene motivo y no filtra contenido |
+| Pruebas | Nueva `agent-plane/tests/subagent-authority.spec.ts`; nueva `access/tests/space-isolation-v22.spec.ts`; nueva `tool-faberloom/tests/deny-v22.spec.ts`; regresión `view/tests/agent-permissions.spec.ts` |
+| Casos | A04, A14, A15; T10 negativo; Q06 y Q07 locales negativos |
+| Evidencia | Matriz actor × operación × canal (UI, API, MCP) con código de salida; captura del motivo de rechazo; prueba de que no se devuelve título, fragmento ni conteo antes de autorizar |
+| Aprueba si | La lista vacía se rechaza; un agente ajeno no lee; la ocultación en la UI no es la única defensa; el control positivo local sigue leyendo su espacio |
+| No cierra si | Alguna vía sigue autorizando por vacío, por texto o por pertenencia no verificada |
+| Retroceso | Revertir el commit; sin migración |
+
+**Nota de diseño.** Si esta ola toca una pantalla de error o de bloqueo, aplica N1–N10 y la regla de candado con motivo visible. No es una ola de rediseño: no se agregan botones ni se mueve navegación.
+
+### W1.2 · Pausa real y reactivación con puerta
+
+| Campo | Valor |
+|---|---|
+| Entrega | E1 |
+| Objetivo | Pausar detiene la admisión, el paso siguiente y la espera; reactivar no se saltea la puerta |
+| Depende de | W1.1 |
+| Superficies | `packages/faberloom/routines/src/index.ts` (`runSteps`, `tick`), `packages/faberloom/view/src/index.ts` (pausar/reactivar), `packages/faberloom/mcp-server/**`, `packages/faberloom/agent-runtime/**` |
+| Agente | `faberloom-mail` + `faberloom-learning` |
+| Skills | `test-driven-development`, `error-handling`, `faberloom-effect-gate` |
+| Cambio | Una barrera consultada antes de admitir, entre pasos y antes de reanudar una ejecución en espera; el estado se persiste; la API y MCP respetan la misma barrera; reactivar exige A14, A15, versión, causa, corrección y autoridad exactas, y queda en «propone» |
+| Pruebas | Nueva `routines/tests/pause-barrier.spec.ts` con cuatro casos: antes de admitir, entre pasos, en espera y tras reinicio; nueva `view/tests/pause-gate.spec.ts`; nueva `mcp-server/tests/pause.spec.ts` |
+| Casos | A05, A06, A13, A14, A15, A25; M11; tramo de CA-06 |
+| Evidencia | Log de la corrida que se pausa y no avanza; prueba de que una ejecución en espera no se reanuda; captura de «en pausa» y de «reactivar» con su puerta |
+| Aprueba si | La pausa se comporta igual en pantalla, API y MCP; reactivar sin los requisitos se rechaza; no se sube a Supervisado para eludir la puerta |
+| No cierra si | La pausa solo cambia la etiqueta, la espera se reanuda sola o la reactivación acepta una frase del chat |
+| Retroceso | Revertir; las rutinas pausadas conservan estado y definición |
+
+### W1.3 · Contención de las tres puertas abiertas
+
+| Campo | Valor |
+|---|---|
+| Entrega | E1 |
+| Objetivo | «Convertir en rutina», «Automático» y compartir dejan de conceder lo que hoy conceden |
+| Depende de | W1.1 |
+| Superficies | `packages/faberloom/view/src/index.ts` (`createRoutineFromWork`, `setAgentPermission`, `shareSpace`), `packages/faberloom/spaces/src/index.ts`, `packages/faberloom/mcp-server/**`, `packages/client/ui-faberloom/**` |
+| Agente | `faberloom-mail` + `faberloom-learning` |
+| Skills | `security-and-hardening`, `faberloom-effect-gate`, `security-review` |
+| Cambio | «Convertir en rutina» devuelve bloqueado con motivo y no crea nada; el nivel «Automático» se declara y se guarda con historial pero no concede ejecución ni promoción; compartir, dejar de compartir y hacer privado se ocultan y el servidor los deniega en modo de usuario único; revocar sigue disponible |
+| Pruebas | Nueva `view/tests/containment.spec.ts`; nueva `view/tests/share-single-user.spec.ts`; nueva `mcp-server/tests/containment.spec.ts`; regresión `view/tests/agent-permissions.spec.ts` |
+| Casos | F25/crear-desde-trabajo; F17/revocar; modo de usuario único; CA-09 |
+| Evidencia | Matriz de las tres puertas por canal; prueba de que no se crea ni activa una rutina; inventario de concesiones antiguas y prueba de revocación; captura del candado y su motivo |
+| Aprueba si | Las tres puertas tienen motivo visible y denegación de servidor; el historial se conserva; revocar funciona; no se pierde ninguna concesión |
+| No cierra si | Una puerta solo se esconde en la UI, crear una rutina la activa o «Automático» ejecuta algo |
+| Retroceso | Revertir; no se borran historiales |
+
+**Diseño.** El bloqueo se ve en el lugar donde se intenta la acción, con candado, chip lavanda y una línea de motivo, sin abrir un menú. En `Ctrl+K` la acción bloqueada también muestra el motivo y no ejecuta. Es la primera aplicación real de la regla de color: el candado no es verde ni rojo, es neutro con motivo.
+
+### W1.4a · Mínimo para aprobar, huella de piezas y lectura que decide
+
+| Campo | Valor |
+|---|---|
+| Entrega | E1 |
+| Objetivo | Antes de aprobar se ve exactamente qué se aprueba, y una lectura que alimenta la decisión bloquea cuando falla |
+| Depende de | W1.2, W1.3 |
+| Superficies | `packages/faberloom/view/**` (aprobación), `packages/faberloom/board/**`, `packages/faberloom/effects-mail/**`, `packages/client/ui-faberloom/**` |
+| Agente | `faberloom-mail` + `faberloom-ui` |
+| Skills | `api-and-interface-design`, `test-driven-development`, `faberloom-effect-gate`, `frontend-ui-engineering` |
+| Cambio | Toda superficie de F01 muestra etapa, versión, efectos enumerados y quitables, destinatarios, si se deshace y «Queda escrito»; quitar un efecto crea la versión N+1 e invalida la N; la huella cubre todas las piezas; cambiar el documento anula la firma; una lectura que alimenta la pieza bloquea Aprobar con motivo y salidas; una lectura de contexto permite aprobar con el error a la vista |
+| Pruebas | Nueva `view/tests/approval-minimum.spec.ts` con S11.1 (tres efectos), S11.3 y S18.2; nueva `view/tests/piece-fingerprint.spec.ts`; nueva `view/tests/decision-read.spec.ts`; regresión de `approvals.spec.ts` |
+| Casos | A01, A02, A03; CA-29; tramo de CA-03, CA-10, CA-11 y CA-16 |
+| Evidencia | Captura de la superficie con el mínimo completo; prueba de versión N+1 al quitar un efecto; prueba de firma anulada; prueba de Aprobar bloqueado por lectura que decide y habilitado por lectura de contexto |
+| Aprueba si | No hay ninguna superficie de F01 que apruebe sin el mínimo; la versión vieja no se puede aprobar; el error de lectura se ve con sistema y hora |
+| No cierra si | Una superficie aprueba con un resumen incompleto, quitar un efecto mantiene la versión o una lectura de contexto bloquea de más |
+| Retroceso | Revertir; las versiones aprobadas conservan su huella |
+
+**Diseño.** Es la ola donde el panel «Decidir» se vuelve el corazón de la pantalla. Una sola acción principal, resumen fijo, detalle en `⋯` o en el panel. No se dibuja la pantalla P13 completa: se construye el mínimo que después P13 va a vestir.
+
+### W1.4b · Contrato por operación
+
+| Campo | Valor |
+|---|---|
+| Entrega | E1 |
+| Objetivo | Ningún efecto sale sin intento escrito; lo confirmado no se repite; lo incierto se verifica |
+| Depende de | W1.4a |
+| Superficies | `packages/faberloom/view/**`, `packages/faberloom/effects-mail/**`, `packages/faberloom/effects-mwt/**`, `packages/faberloom/board/**`, `packages/faberloom/notices/**` |
+| Agente | `faberloom-mail` + `faberloom-learning` |
+| Skills | `test-driven-development`, `error-handling`, `faberloom-effect-gate`, `observability-and-instrumentation` |
+| Cambio | Identidad por etapa, versión y pieza; renglón de intento antes del efecto; si no se puede anotar, no se ejecuta; renglón de resultado con estado, hora y prueba; estados Por ejecutar, En curso, Confirmada, Falló, Por verificar, Pendiente de reconciliar y Cancelada; resultado por destinatario; cancelar solo lo no ejecutado; agregado de la etapa persistido |
+| Pruebas | Nueva `view/tests/operation-contract.spec.ts` con los cinco escenarios de §9.3; nueva `effects-mail/tests/operation-contract.spec.ts`; nueva `effects-mwt/tests/operation-contract.spec.ts`; doble de proveedor para la caída |
+| Casos | CA-10 completo; A07, A09, A10; parte de CA-37 |
+| Evidencia | Los cinco escenarios con su resultado observado: intento no anotado, resultado perdido, caída tras envío posible, 2 de 3 confirmados y carrera con cancelar; prueba de que lo confirmado no se reenvía |
+| Aprueba si | Los cinco escenarios pasan por motor; el agregado no se recalcula al abrir; «Pendiente de reconciliar» se ve en Mesa y caso; cancelar no detiene lo confirmado |
+| No cierra si | Un efecto sale sin intento, un confirmado se repite o el parcial se muestra como total |
+| Retroceso | Revertir; el log conserva intentos y resultados ya escritos |
+
+**Diseño.** Los estados no se inventan en la UI: se leen del contrato. Verde solo para Confirmada; ámbar para Pendiente de reconciliar; «Por verificar» con aviso y círculo a medio llenar; Falló con rojo y «Reintentar» solo si el sistema confirmó que no salió. El detalle por destinatario va en el panel, no en una tabla nueva.
+
+### W1.5 · Aislamiento de espacios
+
+| Campo | Valor |
+|---|---|
+| Entrega | E1 |
+| Objetivo | Un agente solo lee su espacio; nada cruza sin conexión acreditada; el material viejo sin procedencia se corta |
+| Depende de | W1.4b |
+| Superficies | `packages/faberloom/access/**`, `packages/faberloom/connections/**`, `packages/faberloom/session-agent/**`, `packages/faberloom/context/**`, `packages/faberloom/knowledge-index/**`, `packages/faberloom/mcp-server/**` |
+| Agente | `faberloom-mail` + `faberloom-learning` |
+| Skills | `security-and-hardening`, `faberloom-memory-gate`, `security-review` |
+| Cambio | Contexto de ejecución confiable; autorización de lectura común; corte de sesiones, cachés y material heredado sin procedencia; rutas no acreditadas denegadas; ningún cruce activo |
+| Pruebas | Nueva `access/tests/space-isolation-v22.spec.ts`; nueva `connections/tests/context-cut.spec.ts`; nueva `session-agent/tests/space-scope.spec.ts`; regresión `access/tests/external-content.spec.ts` |
+| Casos | A07, A15, T01, T02, T10 negativo, Q04, tramos locales de Q01, Q06 y Q07 |
+| Evidencia | Matriz de espacios A1/A2/B1 con lectura permitida y denegada; prueba de que una sesión vieja no aporta contexto ajeno; control positivo local; captura del error de lectura sin fuga |
+| Aprueba si | Ninguna vía lee otro espacio; una conexión no acreditada no devuelve nada; el control positivo local funciona; no se activó ningún cruce |
+| No cierra si | El aislamiento solo se prueba en la UI, una caché vieja sigue sirviendo o una ruta no acreditada devuelve metadatos |
+| Retroceso | Revertir; se conservan las concesiones y el historial |
+
+**Revisión obligatoria.** Astra revisa esta ola: es un cambio de autoridad y aislamiento. La firma no se delega al mismo autor.
+
+### W1.6 · Mesa controlable, archivar y suspensión por incidente
+
+| Campo | Valor |
+|---|---|
+| Entrega | E1 |
+| Objetivo | La Mesa no muestra tarjetas duplicadas ni ajenas; borrar pasa a archivar; un incidente grave suspende solo |
+| Depende de | W1.5 |
+| Superficies | `packages/faberloom/board/**`, `packages/faberloom/view/**`, `packages/client/ui-faberloom/**`, `packages/faberloom/notices/**` |
+| Agente | `faberloom-learning` + `faberloom-ui` |
+| Skills | `frontend-ui-engineering`, `antislop-ui`, `faberloom-appearance-gate`, `test-driven-development` |
+| Cambio | M01, M04, M11, M15, M20 y los tramos de M05, M06, M10 y M14; una tarjeta por trabajo, con espacio correcto o «por confirmar»; archivar en lugar de borrar, recuperable; incidente grave con suspensión automática e idempotente y aviso «Ver qué pasó», sin botón «Contener» |
+| Pruebas | Nueva `board/tests/mesa-v22.spec.ts`; nueva `view/tests/archive-not-delete.spec.ts`; nueva `view/tests/incident-suspend.spec.ts`; regresión `board/tests/board-effects.spec.ts` |
+| Casos | M01, M04, M11, M15, M20; A12 grave; CA-37 C-1; CA-09 |
+| Evidencia | Captura de la Mesa con una tarjeta por trabajo; prueba de archivar y recuperar; prueba de doble incidente que no duplica la suspensión; captura del aviso grave |
+| Aprueba si | No hay tarjeta duplicada ni ajena; archivar deja el trabajo recuperable; el incidente suspende una sola vez; el aviso se ve sin abrir nada |
+| No cierra si | Queda un camino de borrado definitivo, una tarjeta cruza de espacio o el incidente pide un clic para contener |
+| Retroceso | Revertir; los archivados se conservan |
+
+**Diseño.** La Mesa es la pantalla de referencia de la casa. Se compara con la pantalla aprobada del harness: una acción rellena por tarjeta, `⋯` arriba a la derecha, sin botones extra, sin tarjetas flotantes, sin sombras decorativas. El aviso grave es una banda, no un modal.
+
+### W1.7 · «¿Dónde quedó?» con las filas de E1
+
+| Campo | Valor |
+|---|---|
+| Entrega | E1 |
+| Objetivo | Cada control que E1 mueve o retira tiene destino exacto o motivo de retiro |
+| Depende de | W1.6 |
+| Superficies | `packages/faberloom/view/**`, `packages/client/ui-faberloom/**`, `packages/client/ui-layout/**` |
+| Agente | `faberloom-ui` + `faberloom-docs` |
+| Skills | `frontend-ui-engineering`, `documentation-and-adrs`, `faberloom-appearance-gate` |
+| Cambio | Entrada accesible a «¿Dónde quedó?» desde Configurar; filas de E1 con «Antes», «Ahora», «Qué pasó» y ancla; abrir el ancla lleva al objeto y control correctos; «Pausar» de un flujo apunta a su rutina, no a la genérica |
+| Pruebas | Nueva `view/tests/donde-quedo-e1.spec.ts`; `control.py` sin fallas; recorrido de cada ancla |
+| Casos | CA-25 tramo E1; CA-17; R3-17 |
+| Evidencia | Captura de la tabla; lista de IDs antes y después; prueba de cada ancla abierta en el objeto correcto; filas retiradas con motivo |
+| Aprueba si | Toda fila de E1 tiene ancla o motivo; ninguna ancla abre el objeto equivocado; la entrada se alcanza en Configurar |
+| No cierra si | Una fila queda sin destino, el ancla abre la rutina genérica o la entrada solo existe por URL |
+| Retroceso | Revertir; la tabla es aditiva |
+
+### W1.8 · Cierre de E1
+
+| Campo | Valor |
+|---|---|
+| Entrega | E1 |
+| Objetivo | Cerrar E1 con evidencia, no con una demostración |
+| Depende de | W1.1 a W1.7 |
+| Superficies | Todo el alcance de E1 |
+| Agente | `faberloom-qa` + `faberloom-reviewer` + `faberloom-security` + `faberloom-evidence` |
+| Skills | `verification-loop`, `delivery-gate`, `code-review-and-quality`, `faberloom-close-wave` |
+| Trabajo | Repetir A01–A07, A09–A10, A13–A15, A21 si aplica, A12 grave, A25 y A26; los casos CA-09, CA-10 y los tramos de E1; presupuesto de clics; `control.py` y `check4.py`; ensayo de retroceso; revisión independiente; revisión Astra de todo F1 |
+| Pruebas | La lista completa de E1, con controles positivos y negativos, sobre el commit integrado |
+| Casos | Los de E1 del Anexo B v2.2 |
+| Evidencia | `evidence/W1/CLOSE_E1.md` con run.json, results.json, comparison.json, review.md y closure.md; acta firmada; límites aceptados |
+| Aprueba si | Todo el alcance está acreditado en el commit integrado; las pruebas se reproducen; el retroceso se ensayó; Astra firmó; Álvaro aprobó el recorrido visual |
+| No cierra si | Una capacidad requerida sigue bloqueada sin cambio de alcance aprobado; hay un hallazgo abierto de seguridad; falta una prueba o su negativo |
+| Retroceso | `update-harness.sh --rollback` en el laboratorio; no se reviven permisos |
+
+**Lo que E1 no promete.** La pantalla P13 completa, los menús ⋯, `Ctrl+K`, la vista y filtro, el automático y la lectura entre espacios. Prometerlos acá retrasa la contención y confunde la aceptación.
+
+## 9 · E2 a E7 · olas de las entregas siguientes
+
+Cada ola usa la misma checklist canónica de §10. Las pruebas y los casos se toman del Anexo B v2.2. Las olas de UI usan la ficha de §2.3 y N1–N10.
+
+### 9.1 · E2 · Registro y recuperación segura
+
+**W2.1 · Catálogo y clasificación.** Objetivo: cada recurso tiene clasificación y descubrimiento sin filtrar lo que el solicitante no puede ver. Superficies: `connections`, `access`, `mcp-server`. Agente: `faberloom-mail`. Skills: `security-and-hardening`, `api-and-interface-design`, `test-driven-development`. Pruebas: Q05 antes de mostrar el catálogo; T03/T05 de metadatos; nueva `connections/tests/catalog-v22.spec.ts`. Evidencia: matriz por actor y recurso; prueba de que un recurso no autorizado no aparece ni en conteo. Cierra si el catálogo no revela nombres, conteos ni metadatos fuera de alcance.
+
+**W2.2 · Registro y rastro protegido.** Objetivo: el registro de conexiones es durable, idempotente y solo sube de revisión. Superficies: `connections`, `storage`, `view`. Agente: `faberloom-mail`. Skills: `test-driven-development`, `error-handling`, `observability-and-instrumentation`. Pruebas: T11; persistencia e idempotencia de T12; nueva `connections/tests/registry-v22.spec.ts`. Evidencia: dos escrituras del mismo hecho producen una fila; reinicio conserva el rastro; una revisión vieja no baja. Cierra si no se pierde ni se duplica una conexión.
+
+**W2.3 · Recuperación segura.** Objetivo: restaurar un respaldo o salir del modo de usuario único no repone pausas, retiros, permisos ni conexiones revocadas. Superficies: `backup`, `access`, `connections`, `view`. Agente: `faberloom-learning` + `faberloom-release`. Skills: `deprecation-and-migration`, `security-review`, `verification-loop`. Pruebas: T11 con restauración; Q05; A02/A05/A07/A13/A14/A15 pertinentes; nueva `backup/tests/restore-authority.spec.ts`. Evidencia: comparación antes y después del restore; lista de lo conservado y lo no repuesto; rollback. Cierra si el restore no revive ninguna autoridad y el servicio queda sano.
+
+**Cierre de E2.** F31 completo y F32/exportar; T11, T12 y Q05; comparación de autoridad antes y después; revisión independiente. No se activa ninguna conexión.
+
+### 9.2 · E3 · Mesa que prioriza
+
+**W3.1 · Prioridad y «desde tu última visita».** Objetivo: prioridad 1–10 con motivo, base y cobertura; tres destinos de «desde tu última visita». Superficies: `board`, `view`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `antislop-ui`, `test-driven-development`. Pruebas: M02, M03, M05–M10, M12–M14, M16–M19; CA-28; A11, A17, A18, A20. Evidencia: captura de la Mesa con la prioridad y su motivo; lista de nuevas, resueltas y cambio de prioridad; vuelta a la Mesa sin perder estado. Cierra si la prioridad no es un número decorativo y los tres destinos abren su lista.
+
+**W3.2 · Menús ⋯, Vista y filtro, navegación y volumen.** Objetivo: una acción a la vista y el resto en el menú del elemento; la vista y el filtro no pierden el foco; la cola grande se puede usar. Superficies: `ui-faberloom`, `view`, `board`. Agente: `faberloom-ui`. Skills: `ui-ux-pro-max`, `impeccable`, `antislop-layoutmobile`, `faberloom-appearance-gate`. Pruebas: CA-05, CA-07, CA-15, CA-18, CA-20, CA-22, CA-26, CA-27; CA-33; B1, B2, B6, B7. Evidencia: captura del menú de tarjeta, de fila y del espacio; conteo de clics; recorrido de teclado; captura de la cola con carga de 60. Cierra si ningún menú agrega una acción que el brief no nombra y el foco vuelve a la tarjeta.
+
+**W3.3 · `Ctrl+K` con autoridad.** Objetivo: autorizar antes de buscar o devolver título, fragmento, conteo o recientes; revalidar al abrir y después de revocar. Superficies: `session-query`, `access`, `view`, `ui-faberloom`. Agente: `faberloom-mail` + `faberloom-ui`. Skills: `security-and-hardening`, `frontend-ui-engineering`, `test-driven-development`. Pruebas: CA-13 y CA-14 completos con la prueba de autoridad de R1-10; misma frase en título, archivo y sesión de un espacio propio y otro ajeno; agente restringido y administración separada. Evidencia: matriz de resultados por actor; prueba de que un recurso inaccesible no aparece ni en conteo; captura de la acción bloqueada con motivo. Cierra si `Ctrl+K` nunca ejecuta por su cuenta y no filtra antes de autorizar.
+
+**W3.4 · Avisos de Mesa, Conversar y B11.** Objetivo: los avisos aparecen solo cuando pasa algo y muestran solo las acciones válidas; «Conversar» usa la misma sesión del espacio; reasignar agente cambia solo esa tarea, si B11 se aprueba. Superficies: `notices`, `view`, `session-agent`, `board`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `faberloom-memory-gate`, `test-driven-development`. Pruebas: CA-34 tramo E3; CA-36 según B11; CA-13/14 de conversación; N-03 con sus tres ramas. Evidencia: captura de cada aviso con sus acciones; prueba de que «sí, mandalo» no envía; prueba de un solo cambio de asignado por versión. Cierra si un aviso no compite con las tarjetas y la conversación no abre una puerta trasera.
+
+**W3.5 · P13 completa y cierre de E3.** Objetivo: la pantalla P13 con marco fijo y seis variantes de pieza, si R2-D1 = B. Superficies: `ui-faberloom`, `view`, `board`. Agente: `faberloom-ui` + `faberloom-mail`. Skills: `ui-ux-pro-max`, `impeccable`, `faberloom-appearance-gate`, `verification-loop`. Pruebas: CA-03, CA-04, CA-11, CA-16, CA-33, CA-37 C-2; CA-30 tramo; A11 completa. Evidencia: capturas de las seis variantes; prueba de aprobar en un clic; prueba de que Historial o Dibujo no tapan Decidir; Astra PASS. Cierra si la pantalla no adelanta autoridad y el mínimo de E1 sigue siendo el mismo control.
+
+**Cierre de E3.** Todos los CA de E3, presupuesto de clics, `Ctrl+K` con autoridad, P13 si aplica, Astra y aprobación visual. No se habilita el automático.
+
+### 9.3 · E4 · Autonomía medida
+
+**W4.1 · Resultados por rutina y versión, certeza y costo.** Objetivo: resultados reales por rutina y versión; certeza con aguja; costo medido o «no disponible», nunca inventado. Superficies: `autonomy`, `learning`, `board`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `eval-harness`, `frontend-ui-engineering`, `observability-and-instrumentation`. Pruebas: A08, A16, A19; F1.4, F1.12, F2.3; CA-04 con certeza. Evidencia: captura de la aguja y del costo; prueba de que una versión nueva arranca en 0; prueba de que «sin límite» y «costo no disponible» son estados distintos. Cierra si el número se puede explicar y no se recalcula al abrir.
+
+**W4.2 · Suspensión por tasa e incidente y «Pedir corrección».** Objetivo: una rutina automática que falla vuelve sola a «propone» y avisa; tras un incidente se puede pedir corrección. Superficies: `autonomy`, `routines`, `notices`, `view`. Agente: `faberloom-learning`. Skills: `loop-design-check`, `eval-harness`, `test-driven-development`. Pruebas: A12 completa; F1.8 tasa y muestreo; F16/corregir; CA-34 tramo E4; los cuatro cálculos de la ventana del 10 % (1/5, 2/12, 2/20, 3/20) sin activar ninguno. Evidencia: simulación de cada cálculo; prueba de que el incidente grave suspende desde el primer caso; captura de «Pedir corrección». Cierra si la ventana sigue siendo una decisión abierta y no se activa una promoción.
+
+**W4.3 · Cierre de E4.** Objetivo: dejar E4 lista sin abrir la puerta I1-04. Pruebas: A08, A12, A16, A19 completas; regresiones. Evidencia: `CLOSE_E4.md`; puerta I1-04 sigue bloqueada hasta que se cumplan 10 corridas reales, 70 % sin cambios, A08/A12/A14/A15/A16/A25, autorización interna y aprobación expresa. Cierra si no se promovió nada y la decisión de la ventana del 10 % está registrada.
+
+### 9.4 · E5 · Página del espacio, harness y cambios versionados
+
+**W5.1 · Página del espacio con nueve secciones y Configurar.** Objetivo: las ocho secciones de v2 más Documentos (si D7) y Permisos con dueño único (si D8); Configurar como entrada única. Superficies: `ui-faberloom`, `spaces`, `view`. Agente: `faberloom-ui` + `faberloom-learning`. Skills: `ui-ux-pro-max`, `frontend-ui-engineering`, `antislop-layoutmobile`. Pruebas: CA-17, CA-31 (si D7), CA-19/35 tramo; B9, D8. Evidencia: captura de las nueve secciones; recorrido de Documentos (abrir, renombrar, mover, archivar); prueba de que no hay controles de configuración fuera de Configurar. Cierra si la página no tiene botón relleno y el trabajo se hace en Mesa y Correo.
+
+**W5.2 · Dibujo del harness desde la definición real.** Objetivo: el dibujo de cada rutina sale de su definición, no de una ilustración. Superficies: `harness-projection`, `workflows`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `archify`, `frontend-ui-engineering`, `documentation-and-adrs`. Pruebas: A22–A24; F4.1–F4.3. Evidencia: mismo input, mismo dibujo; cambio de definición, dibujo nuevo; captura y diff. Cierra si el dibujo no inventa pasos ni oculta un efecto.
+
+**W5.3 · Cambios versionados, candidata y sombra sin efectos.** Objetivo: editar una rutina activa crea un borrador; la candidata se prueba sin escribir ni enviar; la sombra no cuenta corridas. Superficies: `routines`, `autonomy`, `view`. Agente: `faberloom-learning`. Skills: `test-driven-development`, `faberloom-effect-gate`, `eval-harness`. Pruebas: A22–A29; F3.1–F3.5; los escenarios de §9.5. Evidencia: prueba de cero escrituras y cero envíos en la sombra; comparación propuesta vs hecho; captura del borrador separado de la versión que corre. Cierra si activar no promueve y editar no cambia en caliente.
+
+**W5.4 · «Convertir en rutina» inactivo, buzón por operación y «¿Dónde quedó?» completo.** Objetivo: crear solo un borrador inactivo; las escrituras del buzón por operación (D6); las 239 filas de «¿Dónde quedó?» con ancla o motivo. Superficies: `view`, `routines`, `effects-mail`, `ui-faberloom`. Agente: `faberloom-mail` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `security-and-hardening`, `verification-loop`. Pruebas: F25 crear/crear desde el trabajo; CA-32; CA-25 completo; CA-14 completo. Evidencia: prueba de que crear no activa; cada rama del buzón con resultado y Deshacer o P04; las 239 filas abiertas. Cierra si no queda un borrado definitivo ni una fila sin destino.
+
+### 9.5 · E6 · Conexiones entre espacios
+
+**W6.1 · Pedir, aprobar, revocar y ver procedencia.** Objetivo: una conexión se pide, se aprueba con alcance exacto y se revoca; la procedencia se ve en la línea afectada. Superficies: `connections`, `access`, `view`, `ui-faberloom`. Agente: `faberloom-mail` + `faberloom-ui`. Skills: `security-and-hardening`, `api-and-interface-design`, `frontend-ui-engineering`. Pruebas: T03, T05, T07, T08, T09, T10, T12; Q02, Q03; CA-12. Evidencia: matriz por forma; prueba de revocación concurrente; captura de la procedencia. Cierra si una versión vieja solo muestra su estado y lleva a la vigente.
+
+**W6.2 · Extracto y herencia.** Objetivo: extracto de campos y herencias aprobadas, sin saltar exclusiones ni el máximo de 90 días. Superficies: `connections`, `spaces`, `context`. Agente: `faberloom-learning`. Skills: `faberloom-memory-gate`, `security-review`, `test-driven-development`. Pruebas: Q02 y Q03 completos; T03, T05, T07, T08, T09, T10 y T12. Evidencia: prueba de abuelo directo sin reexportación por padre; negativos de ciclo; prueba de que una exclusión prevalece. Cierra si no hay herencia activa sin aprobación exacta.
+
+**W6.3 · Referencia viva y copia.** Objetivo: referencia y copia, cada una con su puerta. Superficies: `connections`, `storage`. Agente: `faberloom-mail`. Skills: `test-driven-development`, `deprecation-and-migration`. Pruebas: T07; T08 con copias; Q01, Q06 y Q07 positivos. Evidencia: bytes y versiones exactos; prueba de copia y de referencia; revocación. Cierra si ninguna forma se habilita por analogía con otra.
+
+### 9.6 · E7 · Avisos y semana de aceptación
+
+**W7.1 · WhatsApp y silencio nocturno.** Objetivo: WhatsApp solo si la capacidad existe y se comprueba; silencio de 22:00 a 6:00 salvo incidente grave. Superficies: `notices`, `handlers`. Agente: `faberloom-learning`. Skills: `source-driven-development`, `observability-and-instrumentation`, `faberloom-effect-gate`. Pruebas: A30, A31; F5.1, F5.2, F6. Evidencia: prueba de la capacidad real o declaración de ausencia; captura del silencio y de la excepción grave. Cierra si no se promete un canal que no existe.
+
+**W7.2 · Aceptación en teléfono.** Objetivo: las pantallas expuestas se usan a 390 × 844 con teclado y foco. Superficies: `ui-faberloom`. Agente: `faberloom-ui` + `faberloom-qa`. Skills: `antislop-layoutmobile`, `browser-qa`, `faberloom-appearance-gate`. Pruebas: CA-19, CA-30, CA-35; B8. Evidencia: capturas a 390, recorrido de teclado, zoom 200 %, consola limpia. Cierra si Decidir sigue a un toque y la navegación vuelve al estado recordado.
+
+**W7.3 · Semana Q11, CA-24 y release.** Objetivo: la aceptación real en una semana hábil, con «nada se pierde». Superficies: producto completo. Agente: `faberloom-qa` + `faberloom-reviewer` + `faberloom-release`. Skills: `verification-loop`, `shipping-and-launch`, `delivery-gate`. Pruebas: Q11.1–Q11.10; CA-24; regresiones de todas las entregas. Evidencia: `CLOSE_E7.md`; bitácora de la semana; lista de lo que se buscó y se encontró; release firmada. Cierra si no se perdió nada y el rollback está ensayado.
+
+## 10 · Checklist canónica de aprobación
+
+Se copia en el acta de cada ola. Sin todos los puntos, el estado no es `CLOSED`.
+
+| ID | Punto | Evidencia |
+|---|---|---|
+| C1 | Contrato completo: ola, entrega, objetivo observable, archivos permitidos y prohibidos, dependencias, nivel y handoff | Contrato del Anexo B |
+| C2 | Inventario o estado real sobre la HEAD; SHA registrado | `inventory` o `baseline` de la ola |
+| C3 | Prueba roja antes del cambio, o motivo declarado | Log de la prueba que falla por el motivo correcto |
+| C4 | Cambio mínimo, un dueño por archivo, sin scope creep | Diff revisado |
+| C5 | Control positivo y negativo; el negativo falla por el motivo correcto | Resultados y mutación |
+| C6 | Pruebas de la ola y regresiones; cero skips; conteo real | `results.json` |
+| C7 | Evidencia fresca del commit integrado | `run.json` con HEAD y digest |
+| C8 | Revisión independiente en otra sesión; empieza en `NEEDS_WORK`; `PASS` explícito | `review.md` |
+| C9 | Seguridad: autoridad, efectos y secretos; sin hallazgos abiertos | Informe con archivo:línea |
+| C10 | Diseño, si hay UI: ficha, N1–N10, A1–A9, capturas, teclado, foco y consola | `captures/` y ficha |
+| C11 | Documentación: README, JSDoc o Agent Note; una casa por hecho; sin claims | Diff de docs |
+| C12 | Retroceso ensayado o «no aplica» con motivo | Guion y salida |
+| C13 | Presupuesto de clics y «¿Dónde quedó?», si aplica | Conteo y anclas |
+| C14 | Acta firmada, estado `CLOSED` y evidencia enlazada | `closure.md` y acta |
+
+**Regla de oro.** Un `PASS` no se firma sobre una captura. Se firma sobre la conjunción de prueba, evidencia, revisión y retroceso.
+
+## 11 · Matriz de pruebas por entrega
+
+| Entrega | Pruebas A | Mesa M | Conexiones T/Q | Casos CA |
+|---|---|---|---|---|
+| E1 | A01–A07, A09–A10, A13–A15, A21 si aplica, A12 grave; A25/A26 por capacidad | M01, M04, M11, M15, M20 y tramos de M05, M06, M10, M14 | T01, T02, T10 negativo, Q04 y tramos locales de Q01, Q06, Q07 | CA-09, CA-10; tramos de CA-11, CA-03, CA-16, CA-25, CA-29, CA-37; CA-01, CA-02, CA-08 y CA-23 en cada entrega |
+| E2 | A02, A05, A07, A13–A15, A25 pertinentes | — | T11, T12 persistencia e idempotencia, Q05 | CA-01, CA-02, CA-08, CA-23 |
+| E3 | A11, A17, A18, A20; A25/A26 por capacidad | M02, M03, M05–M10, M12–M14, M16–M19 | — | CA-03, CA-05, CA-06, CA-07, CA-11, CA-13, CA-15, CA-16, CA-18, CA-20, CA-22, CA-26, CA-27, CA-28, CA-33, CA-36, CA-37 C-2 |
+| E4 | A08, A12 completa, A16, A19 | — | — | CA-04 certeza, CA-34 tramo |
+| E5 | A22–A29 | — | — | CA-14, CA-17, CA-25, CA-31, CA-32, CA-34 tramo |
+| E6 | — | — | T03, T05, T07–T10, T12; Q01–Q03, Q06, Q07 | CA-12, CA-34 cierre |
+| E7 | A30, A31 | — | Q11.1–Q11.10 | CA-19, CA-24, CA-30, CA-35 |
+
+**Pruebas de UI, además de las de producto.** N1–N10; A1–A9; contraste; teclado; foco; 1440/1024/390; zoom 200 %; claro/oscuro; consola; red; `prefers-reduced-motion`; referencias sin cortar a 375 px.
+
+**Pruebas de autoridad, además de las funcionales.** La misma operación por UI, API y MCP; el recurso ajeno no aparece ni en conteo; la revocación se revalida al abrir; el texto del agente no concede nada.
+
+## 12 · Comprobantes, auditoría y acta
+
+### 12.1 · Comprobante mínimo de una ola
+
+Un comprobante no es un resumen: es un paquete verificable. Contiene:
+
+1. Ola, entrega, contrato y SHA integrado.
+2. Diff con archivos permitidos; lista de archivos tocados y prohibidos no tocados.
+3. Comandos ejecutados con argv, cwd, código de salida, duración y conteo de pruebas.
+4. Controles positivos y negativos, con el resultado observado.
+5. Evidencia de UI: capturas en los cuatro tamaños, claro y oscuro, foco visible, teclado y consola.
+6. Evidencia de autoridad: matriz por canal y prueba de denegación.
+7. Evidencia de operación: intento, resultado, agregado y reconciliación.
+8. `review.md` con el veredicto independiente y los límites aceptados.
+9. `closure.md` con la checklist C1–C14.
+10. Rollback ensayado o «no aplica» con motivo.
+11. Enlaces y `sha256` de los artefactos.
+12. Acta firmada.
+
+**Nada de esto se guarda con datos reales.** Los fixtures son sintéticos; las capturas usan `DATOS_EJEMPLO`; los correos son `.example`; los nombres son los ficticios del LEEME.
+
+### 12.2 · Las tres auditorías
+
+| Auditoría | Quién | Qué mira | Veredicto |
+|---|---|---|---|
+| Determinista | `faberloom-qa` + CI | Gates, pruebas, tipos, lint, docs, duplicación, cobertura | Pasa o no pasa; sin interpretación |
+| Independiente | `faberloom-reviewer` en otra sesión | Diff, contrato, evidencia, límites, regresiones | `NEEDS_WORK` por defecto; `PASS` solo con todo |
+| De producto | Álvaro | Recorrido visual, cambios de conducta, activaciones y permisos | Aprueba, pide cambios o rechaza |
+
+**Auditoría de seguridad.** Obligatoria en autoridad, efectos externos, aislamiento, restauración, documentos inertes, sombra y conexiones. Informe con archivo:línea, reproducción y efecto. El autor no se audita a sí mismo.
+
+**Auditoría de diseño.** Obligatoria en toda ola de UI. La hace un diseñador distinto del implementador, con la ficha, las N1–N10 y las capturas. La captura sola no demuestra teclado ni foco: se navega y se registra el orden.
+
+### 12.3 · Acta de cierre
+
+```md
+# Acta · W1.x · <nombre>
+
+- Estado: READY_FOR_CEO | CLOSED
+- Entrega: E1
+- SHA integrado: <sha>
+- Contrato: <ruta>
+- Evidencia: <run.json, results.json, comparison.json, review.md>
+- Pruebas: <comando> → exit <código> → <n> pruebas, <n> pasan, 0 omitidas
+- Negativos: <qué se rompió a propósito y qué falló>
+- Revisión: <revisor>, sesión <id>, veredicto <PASS/NEEDS_WORK>
+- Seguridad: <informe o «no aplica» con motivo>
+- Diseño: <ficha, N1–N10, A1–A9 o «no aplica»>
+- Límites aceptados: <L-1…>
+- Retroceso: <comando y resultado, o «no aplica» con motivo>
+- Firma CEO: <nombre, fecha>
+```
+
+## 13 · GitHub, CI y VPS
+
+### 13.1 · Ramas y commits
+
+- Una rama por ola: `faberloom/v22-w1-1-autoridad`.
+- Un PR por ola, con el contrato, el acta y la evidencia enlazada.
+- Commits convencionales: `feat(faberloom): …`, `fix(faberloom): …`, `docs(faberloom): …`, `test(faberloom): …`.
+- Sin `force-push` sobre una rama compartida. Si hace falta reescribir, `--force-with-lease` y abortar si el remoto se movió.
+- El merge no se hace con la ola en `READY_ISOLATED`: solo con `PASS` y la evidencia del SHA que se mergea.
+
+### 13.2 · CI
+
+El PR corre los gates del repositorio y los del arnés v2.2. Un job rojo no se saltea. La cobertura por archivo se mantiene. Las pruebas de red se ejecutan en su carril; si no hay clave, se declaran omitidas y el caso queda `no-comprobada`, no `demostrada`.
+
+### 13.3 · Publicación en el VPS
+
+La publicación es por entrega, no por ola. El orden es:
+
+1. `main` verde y `CLOSED`.
+2. `pwsh -File scripts/push-to-vps.ps1 -Deploy` desde el checkout limpio.
+3. Verificar `/healthz` y que el `forkSha` publicado sea el del commit.
+4. Revisar `RELEASES.tsv`, el manifiesto y los contenedores.
+5. Si falla, `bash scripts/update-harness.sh --rollback` y se conserva la evidencia.
+
+**Credenciales.** El push usa el ayudante de credenciales local. Si no está disponible, se lee la credencial del VPS en memoria y se usa solo para esa operación; **nunca se escribe en el repositorio, en `.git/config`, en la evidencia ni en un mensaje**. Después de usarla se registra la rotación como pendiente del CEO. El repositorio es público: no se suben `.env`, tokens, datos reales ni `03_acuerdos_base/`.
+
+**El VPS actual.** El contenedor `mwt-one-harness-gateway` corre el build de `7c19c31f` y el manifiesto lo declara. La próxima publicación debe volver a verificar el SHA, no confiar en el manifiesto anterior. `deploy-vps.sh` reconstruye desde `vendor/deepseek-harness-src.tgz`; `update-harness.sh` conserva `:prev` y revierte solo si `/healthz` falla.
+
+## 14 · Riesgos, decisiones abiertas y límites
+
+| # | Riesgo o decisión | Estado | Qué se hace |
+|---|---|---|---|
+| R-01 | R2-D1: P13 toda en E1 o contrato y mínimo en E1 | Abierta; recomendación B | Si es B, E1 lleva el mínimo y P13 completa va a E3. Si es A, E1 crece y se replanifica |
+| R-02 | R2-D3: presupuesto de clics como criterio de cierre | Abierta; recomendación sí | Se fija el método de §7 del plan antes de W1.8 |
+| R-03 | D5: descartar en 3 clics | Abierta; recomendación mantener 3 | Se decide antes de cerrar E1 |
+| R-04 | B11: reasignar agente | Abierta; recomendación sí, 2 gestos | Si entra, W3.4 lo implementa; si no, el menú no lo muestra |
+| R-05 | D6, D7, D8 | Abiertas; recomendación sí | Condicionan E5; se deciden antes de su orden |
+| R-06 | Ventana de la regla del 10 % | Abierta; recomendación B | W4.2 prueba los cuatro cálculos sin activar; la promoción sigue bloqueada |
+| R-07 | Capas v0.6 «NO LISTA» | 13 hallazgos abiertos y 7 correcciones sin revisar | W0.5 los cierra antes de E3/E5/E7 |
+| R-08 | Pantallas v3 sin Astra | 10 briefs | Pasan por Astra en W0.5/W3.5; máximo 3 rondas; todo cambio vuelve con captura |
+| R-09 | Producto con dos pruebas intermitentes | Registradas | No se usan como umbral; se declaran límites y se repiten aisladas |
+| R-10 | Defectos de MWT.ONE (RV-1) | Fuera de E1–E7 | Lista aparte para Alejandro; no se mezclan con FaberLoom |
+| R-11 | Datos reales en el paquete | `03_acuerdos_base/` marcado «no subir» | Se consulta en local; nunca se commitea |
+| R-12 | Fechas | No inventadas | Se estiman después del inventario de cada entrega |
+| R-13 | Tokens y credenciales | Riesgo aceptado por el CEO; rotación pendiente | No se escriben en el repo; se usan en memoria y se registra la rotación |
+
+**Límites que este plan declara.**
+
+- No certifica la Consola, un IdP, MinIO desplegado, cuentas de hosts ni producción.
+- No convierte una captura de Stitch en una prueba de producto.
+- No considera que pasar `check4.py` o `control.py` habilite un botón.
+- No promete que un correo salga exactamente una vez: si no hay confirmación, queda «Por verificar».
+- No adelanta la lectura entre espacios, el automático ni la restauración segura.
+
+## 15 · Arranque inmediato
+
+1. Álvaro confirma R2-D1 = B, R2-D3 = sí y D5 = 3. Sin eso, E1 no se emite.
+2. Corren en paralelo W0.1 (inventario), W0.2 (diseño nativo) y W0.3 (arnés), con dueños distintos.
+3. W0.4 ensaya publicación y rollback en el laboratorio.
+4. Empieza E1 por la contención: W1.1, W1.2 y W1.3. Son las que evitan que algo salga sin permiso.
+5. Sigue W1.4a y W1.4b: el mínimo para aprobar y el contrato por operación.
+6. Sigue W1.5: aislamiento de espacios, con revisión Astra.
+7. Cierran W1.6 y W1.7: Mesa, archivar, incidente y «¿Dónde quedó?».
+8. W1.8 cierra E1 con pruebas, revisión y retroceso, y publica en el VPS.
+9. Solo entonces se emiten las órdenes de E2 y E3. W0.5 debe estar cerrado antes de E3.
+
+**Lo que se puede mostrar al CEO al final de cada corte.** Una pantalla que se usa, una prueba que se repite, un comprobante que se lee y un rollback que se ensayó. Nada más.
+
+## Anexo A · Ficha de pantalla nativa
+
+```md
+# Ficha · <pantalla> · <ola>
+
+- Ola y entrega:
+- Brief de referencia (V3 / Stitch):
+- Objetivo del usuario:
+- Estado inicial y datos (solo DATOS_EJEMPLO):
+- Dónde vive: navegación, ruta, entrada, salida:
+- Autoridad: quién puede verla y quién puede actuar:
+
+## Piel
+- Tokens usados (solo nombres):
+- Mapa Faro → token (si el brief habla de Faro):
+- Tipografía y densidad:
+- Componentes reutilizados:
+- Componentes nuevos y motivo (máximo 2; si hay más, se justifica):
+
+## Estados
+- Vacío:
+- Carga:
+- Error:
+- Bloqueado (candado, chip, motivo):
+- Por verificar:
+- Pendiente de reconciliar:
+- Confirmado:
+
+## Interacción
+- Acción principal (una):
+- Menú ⋯ (solo lo que el brief nombra):
+- Teclado, foco y atajos:
+- Teléfono y zoom 200 %:
+- Movimiento y reduced motion:
+
+## Copy
+- Claves de locales.ts:
+- Texto exacto:
+- Sin guion largo, sin claims, es-AR con «vos»:
+
+## Evidencia
+- Capturas 1440/1024/390 y zoom 200 %, claro y oscuro:
+- Auditoría de tokens (0 literales):
+- Recorrido de teclado con foco:
+- Consola y red:
+- N1–N10:
+- A1–A9:
+```
+
+## Anexo B · Contrato de ola
+
+```md
+# Contrato · W<ola> · <nombre>
+
+- Ola y entrega:
+- Objetivo observable:
+- Fuentes: plan §, anexo, ANATOMIA §, PATRONES §, brief:
+- Dependencias CLOSED:
+- Archivos permitidos (exactos):
+- Archivos prohibidos:
+- Decisiones resueltas:
+- Pruebas exigidas y control negativo:
+- Casos A/M/T/Q/CA:
+- Nivel de evidencia:
+- Gate humano:
+- Handoff esperado:
+- Retroceso:
+- Dueño:
+```
+
+## Anexo C · Reglas de rechazo del orquestador
+
+Un contrato se devuelve sin ejecutar si:
+
+- pide tocar `packages/core/**` sin autorización;
+- ejecuta pruebas o builds sin laboratorio aislado;
+- promete un efecto externo sin aprobación registrada;
+- no fija los archivos permitidos o dice «y lo que haga falta»;
+- no trae control negativo;
+- no dice cómo se revierte;
+- confunde una ola de ejecución con una entrega;
+- pide ampliar permisos de `.opencode` desde el propio loop;
+- acepta «ya funcionaba antes» como evidencia;
+- incluye datos reales, secretos o nombres de clientes.
+
+## Anexo D · Glosario mínimo
+
+| Término | Significado en este plan |
+|---|---|
+| Ola (W) | Unidad de ejecución con contrato, prueba, evidencia y acta |
+| Entrega (E) | Unidad de producto del plan v2.2; agrupa olas |
+| Nativo | Se siente y se comporta como el resto del harness |
+| Hace parte | Se llega, se autoriza, se registra y se apaga con el resto del producto |
+| Comprobante | Paquete verificable de una ola: diff, comandos, evidencia, revisión, acta |
+| `CLOSED` | Único estado que cuenta como cierre |
+| Puerta | Condición de pruebas y autoridad que habilita una capacidad; no se saltea con un menú |
+| Pieza | Lo que se decide en una etapa; el correo es medio, no pieza principal cuando solo lleva el documento |
+| Hecho según vos | Lo que el usuario marcó como hecho sin confirmación del sistema; ámbar, nunca verde |
+| Pendiente de reconciliar | El efecto se confirmó, pero falló el registro del resultado; ámbar; se repara sin reenviar |
