@@ -10318,7 +10318,7 @@ function ProposalCard(props: {
                     </Field>
                     {discardReason === 'OTRA' ? <Field label={t('mesa.discardNote')}><input type="text" value={discardNote} onChange={(event) => { setDiscardNote(event.target.value) }} /></Field> : null}
                     <span className={styles.tools}>
-                      <button className={styles.danger} type="button" onClick={discard}>{t('action.archive')}</button>
+                      <button className={styles.danger} type="button" onClick={discard}>{t('action.discard')}</button>
                       <button className={styles.ghost} type="button" onClick={() => { setShowDiscard(false) }}>{t('action.cancel')}</button>
                     </span>
                   </section>

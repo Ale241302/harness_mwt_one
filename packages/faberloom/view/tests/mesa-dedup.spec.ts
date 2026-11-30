@@ -65,6 +65,15 @@ describe('W1.6 Mesa deduplication', () => {
     expect(cards.map(card => card.item.id)).toEqual(['nuevo'])
   })
 
+  it('keeps two cards for the same business key when they belong to different Spaces', () => {
+    const cards = mesaCards([
+      row('uno', { businessKey: 'OC-505288', spaceId: 'sp-1' }),
+      row('dos', { businessKey: 'OC-505288', spaceId: 'sp-2' }),
+    ], new Set(['sp-1', 'sp-2']))
+
+    expect(cards.map(card => card.item.id).sort()).toEqual(['dos', 'uno'])
+  })
+
   it('never lets an archived row take the card from a live duplicate', () => {
     const cards = mesaCards([
       row('vivo', { businessKey: 'OC-505288', createdAt: '2026-11-01T10:00:00.000Z' }),

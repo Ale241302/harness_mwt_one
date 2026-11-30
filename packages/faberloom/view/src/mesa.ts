@@ -34,9 +34,12 @@ function textOf(value: unknown): string | null {
  */
 function workKeyOf(item: FaberLoomBoardItem): string {
   const business = textOf(item.businessKey)
-  if (business !== null) return `business\u0000${business}`
+  const space = textOf(item.spaceId) ?? ''
+  // A business key is unique per company, so the Space is part of the identity:
+  // two Spaces must never collapse into one card.
+  if (business !== null) return `business\u0000${space}\u0000${business}`
   const idempotency = textOf(item.idempotencyKey)
-  if (idempotency !== null) return `idempotency\u0000${idempotency}`
+  if (idempotency !== null) return `idempotency\u0000${space}\u0000${idempotency}`
   return `item\u0000${String(item.id)}`
 }
 

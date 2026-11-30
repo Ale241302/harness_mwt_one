@@ -48,7 +48,7 @@ The transport is a capability, not a config value: a composition mounts an adapt
 
 ### WorkLoom commands
 
-`submit(writer, request)` requires `runId`, `idempotencyKey`, and `businessKey`; a repeated idempotency key returns the existing item. The item carries a persisted `state` (`PENDIENTE_CRITERIO`, `APROBADO`, `DESCARTADO`, `DESCONOCIDO`, ...), a derived `column`, `severity` with its source and confidence, `rowVersion`, `artifactHash`, `events[]`, and a `pendingCandidate`.
+`submit(writer, request)` requires `runId`, `idempotencyKey`, and `businessKey`; a repeated idempotency key returns the existing item. The item carries a persisted `state` (`PENDIENTE_CRITERIO`, `APROBADO`, `DESCARTADO`, `SUSPENDIDO`, `DESCONOCIDO`, ...), a derived `column`, `severity` with its source and confidence, `rowVersion`, `artifactHash`, `events[]`, and a `pendingCandidate`.
 
 `create` and `submit` reject a referenced object of another tenant with `CROSS_TENANT_REFERENCE`. A `spaceId` is resolved through the mounted `faberloomSpaces` service, which owns the Space tenant; `runId`, `executionId`, and `accountRef` are opaque, so the first item that stores one records the tenant that may reuse it (`references` table). A reference the board cannot verify is refused instead of stored.
 
@@ -70,7 +70,11 @@ Commands mutate through one `KvTable.update` transform, so the state change and 
 - `discard(writer, id, { expectedRowVersion, reason, note? })`
 - `resolveCandidate(writer, id, candidateId, candidateHash, 'adopt' | 'keep')`
 - `assignWorkspace(writer, id, workspaceId)`
+- `archiveItem(writer, id, reason?)`, `restoreItem(writer, id)`, `listArchived(actor, filter?)`
+- `suspendForIncident(writer, id, incidentKey, reason)`, `releaseIncident(writer, id)`
 - `events(actor, id)`
+
+`suspendForIncident` moves the item to `SUSPENDIDO`, keeps one history entry per incident key, and never rewrites a key that already suspended the item; `releaseIncident` returns it to the state it had before the first suspension. `archiveItem` hides the item from `list` while the row, its revisions, audit, and key claims survive; `restoreItem` brings it back. `remove` archives: no public command destroys an item.
 
 `approve` requires a severity and refuses a pending candidate, a stale item, or a version/hash that is not current. It writes `approvalEvidence` bound to the approved version and hash; a stored row whose evidence is absent or no longer matches reads as `PENDIENTE_CRITERIO` with `staleReason: APPROVAL_UNVERIFIED`, so a replicated, restored, or hand-edited approval needs a fresh human decision. Rows approved before this field existed carry no evidence and ask for one revalidation after the upgrade. The pilot never sends an external effect from an approval. `saveEdits` and `discard` refuse an item that is `ITERANDO` or closed, and `discard` also refuses `DESCONOCIDO`; the panel hides those controls, and the service is what enforces it for MCP and agent callers. The legacy `review`, `submitRevision`, `reopen`, `requestData`, `fail`, and `complete` remain as aliases for the existing panels; `review` requires the artifact hash to approve, so a caller approves the content it saw, and `fail(writer, id, 'DESCONOCIDO')` records an unconfirmed effect.
 

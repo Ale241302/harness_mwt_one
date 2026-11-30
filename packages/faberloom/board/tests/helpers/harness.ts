@@ -194,6 +194,8 @@ export function rawBoardItem(overrides: Partial<BoardItemRecord> = {}): BoardIte
     archivedReason: null,
     incidentKey: null,
     suspendedAt: null,
+    suspensions: [],
+    suspendedFrom: null,
     rowVersion: 1,
     severity: 'MEDIUM',
     severitySource: 'HUMAN',

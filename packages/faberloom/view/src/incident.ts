@@ -15,6 +15,8 @@ export interface IncidentBoardItem {
   readonly state: string
   /** Incident that suspended the item, or null while no incident did. */
   readonly incidentKey: string | null
+  /** Identity that owns the work; the notice goes to this owner, not the actor. */
+  readonly ownerId: string
 }
 
 /** The board capability the incident path needs. */
@@ -79,7 +81,7 @@ export async function suspendForIncident(
   const before = await board.get(reader, itemId)
   await board.suspendForIncident(actor, itemId, key, reason)
   const notice = await notices.raiseIncident({
-    ownerId: reader.id,
+    ownerId: before.ownerId,
     incidentKey: key,
     itemId,
     title: 'Un incidente grave suspendió un trabajo',

@@ -260,17 +260,6 @@ function isConversationOnlyItem(item: FaberLoomBoardItem): boolean {  if (item.r
 }
 
 /**
- * The reason text an archiving discard leaves on the item: the signed category
- * the panel sent, and the operator's note when they wrote one.
- * @param input - the discard input the panel sent.
- * @returns the reason the archive records.
- */
-function archiveReasonOf(input: FaberLoomBoardDiscardInput): string {
-  const note = input.note?.trim() ?? ''
-  return note.length === 0 ? input.reason : `${input.reason}: ${note}`
-}
-
-/**
  * Evidence prefixes that name the channel an item arrived through. The list is
  * closed on purpose: an unrecognised prefix is a document reference, and the
  * row reports no origin instead of guessing one.
@@ -9533,6 +9522,23 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
+   * Release one suspended item after a person contained its incident. The item
+   * returns to the state it had before the suspension and keeps its history.
+   * @param itemId - board item id.
+   * @returns the refreshed operations and aggregates.
+   */
+  @Remote('boardReleaseIncident')
+  async boardReleaseIncident(itemId: string): Promise<{
+    readonly operations: readonly OperationRecord[]
+    readonly aggregates: readonly OperationAggregate[]
+  }> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot release an incident')
+    await this.ctx.faberloomBoard.get(this.actor(), itemId as FaberLoomBoardItemId)
+    await this.ctx.faberloomBoard.releaseIncident(this.actor(), itemId as FaberLoomBoardItemId)
+    return await this.boardOperations(itemId)
+  }
+
+  /**
    * Record the verification of one uncertain operation, or retry the write of a
    * confirmed result. It never calls the provider.
    * @param itemId - board item id.
@@ -9773,23 +9779,21 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
-   * Archive an item with the reason the operator signed. The work stays
-   * recoverable: this command never deletes the item, and a mistaken archive is
-   * undone with `boardRestoreItem`. The row version the panel read is no longer a
-   * precondition because archiving writes no work — two operators archiving the
-   * same item converge on the same hidden row.
+   * Close one item with the reason the operator signed. The item keeps its
+   * history and the `DESCARTADO` state; this command is the decision, not a
+   * deletion. Use `boardArchiveItem` to hide a live item without closing it.
    * @param id - board item id.
-   * @param input - the signed reason and optional note.
+   * @param input - the signed reason, optional note, and the row version read.
    * @returns the refreshed detail, undefined once the item left the Mesa.
    */
   @Remote('boardDiscard')
   async boardDiscard(id: string, input: FaberLoomBoardDiscardInput): Promise<FaberLoomBoardDetail | undefined> {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot discard board items')
-    const actor = this.actor()
-    // The board resolves the item with the caller's authority first: a foreign
-    // item is refused with the board's own denial.
-    const item = await this.ctx.faberloomBoard.get(actor, id as FaberLoomBoardItemId)
-    await this.ctx.faberloomBoard.archiveItem(actor, item.id, archiveReasonOf(input))
+    await this.ctx.faberloomBoard.discard(this.actor(), id as FaberLoomBoardItemId, {
+      expectedRowVersion: input.expectedRowVersion,
+      reason: input.reason,
+      ...input.note === undefined ? {} : { note: input.note },
+    })
     return await this.boardDetail(id)
   }
 
@@ -11089,13 +11093,15 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
-   * Permanently remove one board item from the work table.
+   * Archive one board item, keeping the work recoverable. The remote keeps its
+   * historical name for the callers that asked to remove an item; the board no
+   * longer destroys rows, revisions, audit, or key claims (W1.6).
    * @param id - board item id.
    * @returns the refreshed overview.
    */
   @Remote('deleteBoardItem')
   async deleteBoardItem(id: string): Promise<FaberLoomOverview> {
-    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot delete board items')
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot archive board items')
     await this.ctx.faberloomBoard.remove(this.actor(), id as FaberLoomBoardItemId)
     return await this.overview()
   }

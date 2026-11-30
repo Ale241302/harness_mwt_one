@@ -17,6 +17,7 @@ import type { IncidentBoardItem } from '../src/incident.ts'
 
 const OWNER = 'alvaro@muitowork.com'
 const ITEM = 'item-1' as FaberLoomBoardItemId
+const SECOND_ITEM = 'item-2' as FaberLoomBoardItemId
 const FIRST_KEY = 'incident:2026-11-30:authority'
 const SECOND_KEY = 'incident:2026-11-30:balance'
 const REASON = 'la verificación de autoridad falló dos veces'
@@ -25,6 +26,7 @@ const STAMP = '2026-11-30T10:00:00.000Z'
 /** One item the board double keeps, so the spec can prove suspension keeps it. */
 interface FakeItem {
   readonly id: string
+  readonly ownerId: string
   state: string
   suspendedAt: string | null
   incidentKey: string | null
@@ -46,13 +48,16 @@ async function harness() {
 function boardDouble() {
   const items = new Map<string, FakeItem>([[
     ITEM,
-    { id: ITEM, state: 'PENDIENTE_CRITERIO', suspendedAt: null, incidentKey: null },
+    { id: ITEM, ownerId: OWNER, state: 'PENDIENTE_CRITERIO', suspendedAt: null, incidentKey: null },
+  ], [
+    SECOND_ITEM,
+    { id: SECOND_ITEM, ownerId: OWNER, state: 'PENDIENTE_CRITERIO', suspendedAt: null, incidentKey: null },
   ]])
   const suspensions: { readonly key: string; readonly at: string }[] = []
   const get = vi.fn(async (_actor: BoardActor, id: FaberLoomBoardItemId): Promise<IncidentBoardItem> => {
     const item = items.get(id)
     if (item === undefined) throw new Error('board item missing')
-    return { state: item.state, incidentKey: item.incidentKey }
+    return { state: item.state, incidentKey: item.incidentKey, ownerId: item.ownerId }
   })
   const suspendForIncident = vi.fn(async (
     _writer: BoardWriter,
@@ -68,7 +73,7 @@ function boardDouble() {
     }
     const next = items.get(id)
     if (next === undefined) throw new Error('board item missing')
-    return { state: next.state, incidentKey: next.incidentKey }
+    return { state: next.state, incidentKey: next.incidentKey, ownerId: next.ownerId }
   })
   return { get, suspendForIncident, items, suspensions }
 }
@@ -100,6 +105,29 @@ describe('suspendForIncident', () => {
     expect(second.notice.id).not.toBe(first.notice.id)
     expect(board.suspensions).toHaveLength(2)
     expect(await notices.list(OWNER)).toHaveLength(2)
+  })
+
+  it('raises one notice per item for the same incident key', async () => {
+    const { notices } = await harness()
+    const board = boardDouble()
+
+    const first = await suspendForIncident(board, notices, OWNER, ITEM, FIRST_KEY, REASON)
+    const second = await suspendForIncident(board, notices, OWNER, SECOND_ITEM, FIRST_KEY, REASON)
+
+    expect(second.notice.id).not.toBe(first.notice.id)
+    expect(first.notice.itemId).toBe(ITEM)
+    expect(second.notice.itemId).toBe(SECOND_ITEM)
+    expect(await notices.list(OWNER)).toHaveLength(2)
+  })
+
+  it('attributes the notice to the item owner, not to the actor who suspended it', async () => {
+    const { notices } = await harness()
+    const board = boardDouble()
+
+    await suspendForIncident(board, notices, 'admin@muitowork.com', ITEM, FIRST_KEY, REASON)
+
+    expect(await notices.list(OWNER)).toHaveLength(1)
+    expect(await notices.list('admin@muitowork.com')).toEqual([])
   })
 
   it('offers only view-details on the incident notice', async () => {

@@ -171,14 +171,18 @@ export class FaberLoomNotices extends Service {
    * @throws when the incident key or the owner is empty.
    */
   async raiseIncident(input: IncidentNoticeInput): Promise<FaberLoomNotice> {
-    if (input.incidentKey.trim() === '') throw new Error('faberloom: an incident notice needs an incident key')
+    const key = input.incidentKey.trim()
+    if (key === '') throw new Error('faberloom: an incident notice needs an incident key')
+    if (key.length > 200) throw new Error('faberloom: the incident key is capped at 200 characters')
+    // The item belongs to the key: one incident that suspends two items must
+    // leave two notices, each pointing at its own item.
     return this.publish({
       ownerId: input.ownerId,
       kind: 'incident',
       title: input.title,
       body: input.body,
       source: input.itemId,
-      dedupeKey: input.incidentKey,
+      dedupeKey: `${input.itemId}\u0000${key}`,
     })
   }
 
@@ -243,6 +247,10 @@ export class FaberLoomNotices extends Service {
 /** Public view of a stored record. */
 function toNotice(id: string, record: NoticeRecord): FaberLoomNotice {
   const incident = record.kind === 'incident'
+  // The dedupe key carries the item and the incident key, so two items with the
+  // same incident key receive their own notice.
+  const parts = (record.dedupeKey ?? '').split('\u0000')
+  const incidentKey = incident ? (parts.length > 1 ? parts[1] ?? null : record.dedupeKey ?? null) : null
   return {
     id,
     ownerId: record.ownerId,
@@ -250,7 +258,7 @@ function toNotice(id: string, record: NoticeRecord): FaberLoomNotice {
     title: record.title,
     body: record.body,
     source: record.source,
-    incidentKey: incident ? record.dedupeKey : null,
+    incidentKey,
     itemId: incident ? record.source : null,
     actions: incident ? [VIEW_DETAILS] : [],
     createdAt: record.createdAt,

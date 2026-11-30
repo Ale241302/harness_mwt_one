@@ -502,6 +502,12 @@ const LEGACY_STATE: Record<BoardStatus, BoardState> = {
   needs_review: 'PENDIENTE_CRITERIO',
 }
 
+/** Cap on the incident key a caller may send; the key lives in a durable row. */
+const MAX_INCIDENT_KEY = 200
+
+/** Cap on the incident reason a caller may send; the text reaches the notice. */
+const MAX_INCIDENT_REASON = 2_000
+
 /**
  * The persisted state, falling back to the legacy status for old records. An
  * attempt whose lock deadline passed already ended, so the item reads as
@@ -2051,6 +2057,8 @@ export class FaberLoomBoard extends Service {
       archivedReason: null,
       incidentKey: null,
       suspendedAt: null,
+      suspensions: [],
+      suspendedFrom: null,
       rowVersion: 1,
       severity: severity.severity,
       severitySource: severity.source,
@@ -6456,22 +6464,62 @@ export class FaberLoomBoard extends Service {
     if (key.length === 0) {
       throw new Error('faberloom: INCIDENT_KEY_REQUIRED — a suspension is idempotent by its incident key')
     }
-    if (reason.trim().length === 0) {
+    if (key.length > MAX_INCIDENT_KEY) {
+      throw new Error(`faberloom: INCIDENT_KEY_TOO_LONG — the incident key is capped at ${String(MAX_INCIDENT_KEY)} characters`)
+    }
+    const detail = reason.trim()
+    if (detail.length === 0) {
       throw new Error('faberloom: REASON_REQUIRED — a suspension records what happened')
+    }
+    if (detail.length > MAX_INCIDENT_REASON) {
+      throw new Error(`faberloom: REASON_TOO_LONG — the reason is capped at ${String(MAX_INCIDENT_REASON)} characters`)
     }
     const current = await this.requireItem(id)
     this.authorizeWrite(current, writer)
     if (current.incidentKey === key && stateOf(current) === 'SUSPENDIDO') return toItem(id, current)
-    return await this.mutate(writer, id, 'suspend_incident', record =>
-      record.incidentKey === key && stateOf(record) === 'SUSPENDIDO'
-        ? record
-        : {
-          ...record,
-          state: 'SUSPENDIDO',
-          status: legacyStatusOf('SUSPENDIDO'),
-          incidentKey: key,
-          suspendedAt: new Date().toISOString(),
-        }, { reason })
+    // The key is idempotent for the life of the item: a K1 -> K2 -> K1 sequence
+    // returns the first K1 suspension instead of writing a third event.
+    if (current.suspensions.some(entry => entry.key === key)) return toItem(id, current)
+    return await this.mutate(writer, id, 'suspend_incident', (record) => {
+      if (record.suspensions.some(entry => entry.key === key)) return record
+      const at = new Date().toISOString()
+      const before = stateOf(record)
+      return {
+        ...record,
+        state: 'SUSPENDIDO',
+        status: legacyStatusOf('SUSPENDIDO'),
+        incidentKey: key,
+        suspendedAt: at,
+        suspensions: [...record.suspensions, { key, at }],
+        suspendedFrom: record.suspendedFrom ?? (before === 'SUSPENDIDO' ? 'PENDIENTE_CRITERIO' : before),
+      }
+    }, { reason: detail })
+  }
+
+  /**
+   * Release one suspended item after a person contained the incident. The item
+   * returns to the state it had before its first suspension; the incident
+   * history stays. Only a person's write reaches this path: the state cannot be
+   * cleared by a command that writes another state.
+   * @param writer - the acting identity.
+   * @param id - item id.
+   * @returns the item after the command, unchanged when it was not suspended.
+   */
+  async releaseIncident(writer: BoardWriter, id: FaberLoomBoardItemId): Promise<FaberLoomBoardItem> {
+    const current = await this.requireItem(id)
+    this.authorizeWrite(current, writer)
+    if (current.incidentKey === null && current.suspendedAt === null) return toItem(id, current)
+    return await this.mutate(writer, id, 'release_incident', (record) => {
+      const restored = record.suspendedFrom === null ? 'PENDIENTE_CRITERIO' : record.suspendedFrom as BoardState
+      return {
+        ...record,
+        state: restored,
+        status: legacyStatusOf(restored),
+        incidentKey: null,
+        suspendedAt: null,
+        suspendedFrom: null,
+      }
+    })
   }
 
   /**

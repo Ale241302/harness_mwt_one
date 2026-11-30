@@ -1,7 +1,7 @@
 /**
  * W1.6 · archiving hides a card and keeps the work recoverable. Discarding
- * archives through the same command instead of closing the item, and neither
- * path accepts a read-only identity or an item the caller does not own.
+ * keeps its own decision state and never deletes; neither path accepts a
+ * read-only identity or an item the caller does not own.
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
@@ -107,9 +107,9 @@ function harness(options: { readOnly?: boolean; items?: FakeItem[]; spaces?: rea
       row.archivedReason = null
       return row
     }),
-    discard: vi.fn(async () => {
-      throw new Error('faberloom: discard must not run — discarding archives')
-    }),
+    discard: vi.fn(async (_actor: unknown, id: string) => ({ id, state: 'DESCARTADO' })),
+    getEditDraft: vi.fn(async () => null),
+    transferredDrafts: vi.fn(async () => []),
     remove: vi.fn(async () => {
       throw new Error('faberloom: remove must not run — archiving keeps the work')
     }),
@@ -172,24 +172,26 @@ describe('W1.6 archiving keeps the work recoverable', () => {
     expect((await view.boardArchivedItems()).map(row => row.id)).toEqual([])
   })
 
-  it('archives a discard instead of closing or deleting the item', async () => {
+  it('keeps discard as a decision and archive as the recoverable action', async () => {
     const { view, board } = harness({ items: [item('item-1')] })
+    const detail = vi.spyOn(view as unknown as { boardDetail: (id: string) => Promise<unknown> }, 'boardDetail')
+      .mockResolvedValue(undefined)
 
-    const detail = await view.boardDiscard('item-1', {
+    const result = await view.boardDiscard('item-1', {
       expectedRowVersion: 4,
       reason: 'ERROR_ORIGEN',
       note: 'el correo traía otra OC',
     })
 
-    expect(detail).toBeUndefined()
-    expect(board.archiveItem).toHaveBeenCalledWith(
+    expect(result).toBeUndefined()
+    expect(detail).toHaveBeenCalledWith('item-1')
+    expect(board.discard).toHaveBeenCalledWith(
       expect.objectContaining({ id: OWNER }),
       'item-1',
-      'ERROR_ORIGEN: el correo traía otra OC',
+      expect.objectContaining({ expectedRowVersion: 4, reason: 'ERROR_ORIGEN', note: 'el correo traía otra OC' }),
     )
-    expect(board.discard).not.toHaveBeenCalled()
+    expect(board.archiveItem).not.toHaveBeenCalled()
     expect(board.remove).not.toHaveBeenCalled()
-    expect((await view.boardArchivedItems()).map(row => row.id)).toEqual(['item-1'])
   })
 
   it('refuses every archive path for a read-only identity', async () => {
@@ -201,6 +203,7 @@ describe('W1.6 archiving keeps the work recoverable', () => {
       .rejects.toThrow('read-only')
     expect(board.archiveItem).not.toHaveBeenCalled()
     expect(board.restoreItem).not.toHaveBeenCalled()
+    expect(board.discard).not.toHaveBeenCalled()
   })
 
   it('denies archiving and restoring an item owned by another identity', async () => {
