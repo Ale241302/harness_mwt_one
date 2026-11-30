@@ -80,6 +80,35 @@ describe('faberloom context tools', () => {
       .rejects.toThrow(/especific/u)
     await expect(tools.get('faberloom_context_update')!.execute({ entryId: 'c2' } as never, exec as never))
       .rejects.toThrow(/otro espacio/u)
+    await expect(tools.get('faberloom_context_update')!.execute({ entryId: 'c3' } as never, exec as never))
+      .rejects.toThrow(/personal/u)
+  })
+
+  it('lets a read grant read curated context but not edit it', async () => {
+    const context = fakeContext()
+    context.list.mockResolvedValue([
+      entry({ id: 'c1', spaceId: 'sp-1' }),
+      entry({ id: 'c2', spaceId: 'sp-2' }),
+    ])
+    const tools = harness(CONFIG, {
+      faberloomContext: context,
+      faberloomSessionAgent: {
+        spaceIdFor: async () => 'sp-1',
+        readableSpaceIds: async () => new Set(['sp-1', 'sp-2']),
+        writableSpaceIds: async () => new Set(['sp-1']),
+      },
+    })
+    const exec = { agent: { session: { id: 's' } } }
+    const listed = await tools.get('faberloom_context_list')!.execute({} as never, exec as never)
+    expect(listed).toMatchObject({ entries: [{ spaceId: 'sp-1' }, { spaceId: 'sp-2' }] })
+    expect(await tools.get('faberloom_context_export')!.execute({ spaceId: 'sp-2' } as never, exec as never))
+      .toMatchObject({ filename: 'f.json' })
+    await expect(tools.get('faberloom_context_create')!.execute({ title: 't', body: 'b', spaceId: 'sp-2' } as never, exec as never))
+      .rejects.toThrow(/escribir/u)
+    await expect(tools.get('faberloom_context_update')!.execute({ entryId: 'c2' } as never, exec as never))
+      .rejects.toThrow(/escribir/u)
+    await expect(tools.get('faberloom_context_remove')!.execute({ entryId: 'c2' } as never, exec as never))
+      .rejects.toThrow(/escribir/u)
   })
 
   it('lists, creates, edits, versions, restores, approves, rejects, and removes context', async () => {

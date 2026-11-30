@@ -83,6 +83,8 @@ export interface ContextCallerScope {
   readonly own: string | undefined
   /** Every Space the session may read; `undefined` on the owner surface. */
   readonly readable: ReadonlySet<string> | undefined
+  /** Every Space the session may write; a read grant is excluded. */
+  readonly writable: ReadonlySet<string> | undefined
 }
 
 /** One context tool declaration. */
@@ -95,34 +97,41 @@ interface ContextTool {
   ) => Promise<Record<string, unknown>>
 }
 
-/** The Space ids a caller may touch: its readable set, or its own Space. */
-function allowedSpaces(scope: ContextCallerScope | undefined): ReadonlySet<string> | undefined {
-  if (scope?.readable !== undefined) return scope.readable
+/** The Space ids a caller may touch, for reading or for writing. */
+function allowedSpaces(scope: ContextCallerScope | undefined, mode: 'read' | 'write'): ReadonlySet<string> | undefined {
+  const set = mode === 'read' ? scope?.readable : scope?.writable
+  if (set !== undefined) return set
   return scope?.own === undefined ? undefined : new Set([scope.own])
 }
 
-/** Refuse one entry outside the caller's readable Spaces. */
+/** Refuse one entry outside the caller's readable or writable Spaces. */
 async function requireEntry(
-  service: FaberLoomContext, actor: SpaceActor, entryId: string, scope: ContextCallerScope | undefined,
+  service: FaberLoomContext, actor: SpaceActor, entryId: string, scope: ContextCallerScope | undefined, mode: 'read' | 'write' = 'read',
 ): Promise<void> {
-  const allowed = allowedSpaces(scope)
+  const allowed = allowedSpaces(scope, mode)
   if (allowed === undefined) return
   const entry = (await service.list({ id: actor.id })).find(candidate => candidate.id === entryId)
   if (entry === undefined) return
   const spaceId = entry.spaceId ?? ''
+  if (mode === 'write' && spaceId.length === 0
+    && (scope?.own !== undefined || scope?.readable !== undefined || scope?.writable !== undefined)) {
+    throw new Error('faberloom: el agente no puede escribir contexto personal; hacelo desde la sesión del dueño')
+  }
   if (spaceId.length > 0 && !allowed.has(spaceId)) {
-    throw new Error('faberloom: el agente no puede operar sobre contexto de otro espacio')
+    throw new Error(mode === 'write'
+      ? 'faberloom: el agente no puede escribir contexto de otro espacio'
+      : 'faberloom: el agente no puede operar sobre contexto de otro espacio')
   }
 }
 
-/** Resolve the target Space, forcing a bound caller into its readable set. */
+/** Resolve the target Space, forcing a bound caller into its writable set. */
 function scopedSpace(scope: ContextCallerScope | undefined, requested: unknown): string | null {
   const target = typeof requested === 'string' && requested.length > 0 ? requested : null
-  if (scope?.own === undefined && scope?.readable === undefined) return target
+  if (scope?.own === undefined && scope?.readable === undefined && scope?.writable === undefined) return target
   if (target !== null) {
-    const allowed = allowedSpaces(scope)
+    const allowed = allowedSpaces(scope, 'write')
     if (allowed !== undefined && !allowed.has(target)) {
-      throw new Error('faberloom: el agente no puede operar sobre contexto de otro espacio')
+      throw new Error('faberloom: el agente no puede escribir contexto de otro espacio')
     }
     return target
   }
@@ -137,7 +146,7 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
     parameters: {},
     run: async (service, actor, _args, scope) => {
       const entries = await service.list({ id: actor.id })
-      const allowed = allowedSpaces(scope)
+      const allowed = allowedSpaces(scope, 'read')
       const visible = allowed === undefined
         ? entries
         : entries.filter((entry) => {
@@ -175,7 +184,7 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
         ...args.body === undefined ? {} : { body: asText(args.body) },
       }
       const entryId = String(args.entryId)
-      await requireEntry(service, actor, entryId, scope)
+      await requireEntry(service, actor, entryId, scope, 'write')
       return summarize(await service.update({ id: actor.id }, entryId, edit))
     },
   },
@@ -207,7 +216,7 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
     },
     run: async (service, actor, args, scope) => {
       const entryId = String(args.entryId)
-      await requireEntry(service, actor, entryId, scope)
+      await requireEntry(service, actor, entryId, scope, 'write')
       return summarize(await service.restore({ id: actor.id }, entryId, Number(args.version)))
     },
   },
@@ -217,7 +226,7 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
     parameters: { entryId: { type: 'string', required: true, description: 'Pending entry id.' } },
     run: async (service, actor, args, scope) => {
       const entryId = String(args.entryId)
-      await requireEntry(service, actor, entryId, scope)
+      await requireEntry(service, actor, entryId, scope, 'write')
       return summarize(await service.approve({ id: actor.id }, entryId))
     },
   },
@@ -227,7 +236,7 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
     parameters: { entryId: { type: 'string', required: true, description: 'Pending entry id.' } },
     run: async (service, actor, args, scope) => {
       const entryId = String(args.entryId)
-      await requireEntry(service, actor, entryId, scope)
+      await requireEntry(service, actor, entryId, scope, 'write')
       return summarize(await service.reject({ id: actor.id }, entryId))
     },
   },
@@ -237,21 +246,21 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
     parameters: { entryId: { type: 'string', required: true, description: 'Entry id.' } },
     run: async (service, actor, args, scope) => {
       const entryId = String(args.entryId)
-      await requireEntry(service, actor, entryId, scope)
+      await requireEntry(service, actor, entryId, scope, 'write')
       await service.remove({ id: actor.id }, entryId)
       return { entryId, title: '', version: 0, visibility: 'removed' }
     },
   },
   {
     name: 'faberloom_context_export',
-    description: 'Export the workspace/space context record as JSON or Markdown, with every version. Restrict it to one Space, or omit the Space for the personal scope plus every Space.',
+    description: 'Export the workspace/space context record as JSON or Markdown, with every version. A Space session must name a readable Space; the owner session may omit it for the personal scope plus every Space.',
     parameters: {
       spaceId: { type: 'string', description: 'Space to export; omit for the personal scope plus every Space.' },
       format: { type: 'string', enum: ['json', 'markdown'], description: 'Output format; defaults to json.' },
     },
     run: async (service, actor, args, scope) => {
       const requested = typeof args.spaceId === 'string' && args.spaceId.length > 0 ? args.spaceId : undefined
-      const allowed = allowedSpaces(scope)
+      const allowed = allowedSpaces(scope, 'read')
       if (requested !== undefined && allowed !== undefined && !allowed.has(requested)) {
         throw new Error('faberloom: el agente no puede exportar contexto de otro espacio')
       }

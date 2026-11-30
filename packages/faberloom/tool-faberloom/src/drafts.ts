@@ -647,16 +647,23 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
    * Refuse a draft that belongs to a Space outside the calling session's scope.
    * A draft with no Space belongs to the owner-wide surface.
    */
-  async function requireDraftSpace(exec: unknown, spaceId: string | null): Promise<void> {
+  async function requireDraftSpace(exec: unknown, spaceId: string | null, mode: 'read' | 'write' = 'read'): Promise<void> {
     if (spaceId === null) return
     const agent = (exec as { agent?: unknown } | undefined)?.agent
     const service = ctx.get('faberloomSessionAgent') as
-      | { readableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined> }
+      | {
+        readableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined>
+        writableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined>
+      }
       | undefined
     if (agent === undefined || service?.readableSpaceIds === undefined) return
-    const ids = await service.readableSpaceIds(agent)
+    const ids = mode === 'read'
+      ? await service.readableSpaceIds(agent)
+      : await service.writableSpaceIds?.(agent)
     if (ids !== undefined && !ids.has(spaceId)) {
-      throw new Error('faberloom: el agente no puede leer datos de otro espacio')
+      throw new Error(mode === 'write'
+        ? 'faberloom: el agente no puede escribir datos de otro espacio'
+        : 'faberloom: el agente no puede leer datos de otro espacio')
     }
   }
 
@@ -835,7 +842,7 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
       const service = connections(ctx)
       const draft = await service.getDraft(identity.id, args.draftId)
       if (draft === null) throw notFound(args.draftId)
-      await requireDraftSpace(exec, draft.spaceId)
+      await requireDraftSpace(exec, draft.spaceId, 'write')
       const account = args.account === undefined ? draft.account : args.account.length === 0 ? null : args.account
       let text = args.text ?? draft.text
       if (account !== draft.account) {
@@ -927,7 +934,7 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
       const service = connections(ctx)
       const draft = await service.getDraft(identity.id, args.draftId)
       if (draft === null) throw notFound(args.draftId)
-      await requireDraftSpace(exec, draft.spaceId)
+      await requireDraftSpace(exec, draft.spaceId, 'write')
       const restored = await service.restoreDraftRevision(identity.id, args.draftId, args.revision, args.expectedRevision, args.instruction)
       return { draft: draftOutput(restored.draft), revision: revisionOutput(restored.revision) }
     },

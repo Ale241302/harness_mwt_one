@@ -748,6 +748,27 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
+   * The Space ids the calling session may write: its own subtree. A read grant
+   * is absent here, so reading another Space never authorizes editing it.
+   */
+  async function writableSpaceIds(exec: unknown): Promise<ReadonlySet<string> | undefined> {
+    const agent = (exec as { agent?: unknown } | undefined)?.agent
+    const service = ctx.get('faberloomSessionAgent') as
+      | { writableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined> }
+      | undefined
+    if (agent === undefined || service?.writableSpaceIds === undefined) return undefined
+    return await service.writableSpaceIds(agent)
+  }
+
+  /** Refuse writing one Space outside the calling session's own subtree. */
+  async function requireSpaceWrite(exec: unknown, spaceId: string): Promise<void> {
+    const ids = await writableSpaceIds(exec)
+    if (ids !== undefined && !ids.has(spaceId)) {
+      throw new Error('faberloom: el agente no puede escribir datos de otro espacio')
+    }
+  }
+
+  /**
    * Refuse writing or archiving data in a Space other than the caller's. The
    * owner session keeps the full surface.
    */
@@ -871,6 +892,9 @@ export function apply(ctx: Context, config: Config): void {
     },
     execute: async (args, exec) => {
       const binding = await callingBinding(exec)
+      if (args.parentId !== undefined && args.parentId.trim().length > 0) {
+        await requireSpaceWrite(exec, args.parentId)
+      }
       if (binding !== undefined && args.parentId !== undefined && args.parentId !== binding.spaceId) {
         throw new Error('faberloom: el agente no puede crear un sub-espacio bajo otro espacio')
       }
@@ -1099,7 +1123,7 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Updated space ${value.id} to version ${String(value.version)}.` }],
     },
     execute: async (args, exec) => {
-      await requireSpaceRead(exec, args.id)
+      await requireSpaceWrite(exec, args.id)
       await requireSpaceUpdate(exec, args.id)
       if (args.parentId !== undefined && args.parentId.trim().length > 0) {
         const binding = await callingBinding(exec)
@@ -1270,7 +1294,7 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Archived space ${value.id}.` }],
     },
     execute: async (args, exec) => {
-      await requireSpaceRead(exec, args.id)
+      await requireSpaceWrite(exec, args.id)
       await requireSpaceData(exec, args.id)
       const space = await spaces(ctx).archive(actor(config), args.id as FaberLoomSpaceId)
       return { id: space.id, archived: space.archived }
@@ -1326,7 +1350,7 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Attached file ${value.fileId} (${String(value.size)} bytes).` }],
     },
     execute: async (args, exec) => {
-      await requireSpaceRead(exec, args.id)
+      await requireSpaceWrite(exec, args.id)
       await requireSpaceData(exec, args.id)
       const file = await spaces(ctx).attachFile(actor(config), args.id as FaberLoomSpaceId, {
         name: args.name,
@@ -1743,7 +1767,7 @@ export function apply(ctx: Context, config: Config): void {
         render: (_args, value) => [{ type: 'text', text: `Remembered on ${value.id}: ${value.text}` }],
       },
       execute: async (args, exec) => {
-        await requireSpaceRead(exec, args.id)
+        await requireSpaceWrite(exec, args.id)
         await requireSpaceData(exec, args.id)
         const entry = await spaces(ctx).remember(actor(config), args.text, [args.id as FaberLoomSpaceId])
         return { id: entry.id, text: entry.text }
@@ -1809,7 +1833,7 @@ export function apply(ctx: Context, config: Config): void {
       execute: async (args, exec) => {
         const entry = (await spaces(ctx).listMemory(actor(config))).find(candidate => candidate.id === args.memoryId)
         if (entry !== undefined) {
-          for (const spaceId of entry.spaceIds) await requireSpaceRead(exec, String(spaceId))
+          for (const spaceId of entry.spaceIds) await requireSpaceWrite(exec, String(spaceId))
         }
         const removed = await spaces(ctx).forgetMemory(actor(config), args.memoryId)
         return { removed }
@@ -1885,7 +1909,7 @@ export function apply(ctx: Context, config: Config): void {
         render: (_args, value) => [{ type: 'text', text: `Teaching ${value.id} (${value.status}, v${String(value.version)}).` }],
       },
       execute: async (args, exec) => {
-        if (args.spaceId !== undefined) await requireSpaceRead(exec, args.spaceId)
+        if (args.spaceId !== undefined) await requireSpaceWrite(exec, args.spaceId)
         // The route cannot activate, and an old client that still sends the
         // switch fails loud instead of believing it approved the lesson.
         if ((args as { active?: unknown }).active === true) {
@@ -1928,7 +1952,7 @@ export function apply(ctx: Context, config: Config): void {
         if (teaching.ownerId !== actor(config).id) {
           throw new Error('faberloom: only the owner can revoke this teaching')
         }
-        if (teaching.spaceId !== null) await requireSpaceRead(exec, teaching.spaceId)
+        if (teaching.spaceId !== null) await requireSpaceWrite(exec, teaching.spaceId)
         const revoked = await memory(ctx).revokeTeaching(actor(config).id, args.id as FaberLoomTeachingId)
         return { id: revoked.id, status: revoked.status }
       },
@@ -2013,17 +2037,21 @@ export function apply(ctx: Context, config: Config): void {
           | {
             spaceIdFor?(agent: unknown): Promise<string | undefined>
             readableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined>
+            writableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined>
           }
           | undefined
         if (agent === undefined || service?.readableSpaceIds === undefined) {
           // A deployment without the session composition keeps the W1.1 binding
           // derived from the session's working directory.
           const binding = await callingBinding(exec)
-          return binding?.spaceId === undefined ? undefined : { own: binding.spaceId, readable: undefined }
+          return binding?.spaceId === undefined
+            ? undefined
+            : { own: binding.spaceId, readable: undefined, writable: undefined }
         }
         return {
           own: await service.spaceIdFor?.(agent),
           readable: await service.readableSpaceIds(agent),
+          writable: await service.writableSpaceIds?.(agent),
         }
       },
     )

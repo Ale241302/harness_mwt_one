@@ -48,6 +48,7 @@ function fakeSpaces() {
       { id: 'm-a', text: 'memoria A', spaceIds: ['sp-a'] },
       { id: 'm-b', text: 'memoria B', spaceIds: ['sp-b'] },
     ]),
+    remember: vi.fn(async () => ({ id: 'm-new', text: 'x' })),
     forgetMemory: vi.fn(async () => true),
     archive: vi.fn(async (_actor: unknown, id: string) => ({ id, archived: true })),
     update: vi.fn(async (_actor: unknown, id: string) => ({ id, title: id })),
@@ -81,8 +82,11 @@ function fakeMemory() {
   }
 }
 
-/** The session agent of a Space session that may read only Space A. */
-const session = { readableSpaceIds: async () => new Set(['sp-a']) }
+/** The session agent of a Space session that may read and write only Space A. */
+const session = {
+  readableSpaceIds: async () => new Set(['sp-a']),
+  writableSpaceIds: async () => new Set(['sp-a']),
+}
 const exec = { agent: { session: { header: { cwd: '/home/A' } } } }
 
 describe('W1.5 Space read isolation in product tools', () => {
@@ -147,6 +151,40 @@ describe('W1.5 Space read isolation in product tools', () => {
     expect(spaces.archive).not.toHaveBeenCalled()
     expect(spaces.update).not.toHaveBeenCalled()
     expect(spaces.attachFile).not.toHaveBeenCalled()
+  })
+
+  it('does not let a read grant authorize writing another Space', async () => {
+    const spaces = fakeSpaces()
+    const memory = fakeMemory()
+    const granted = {
+      readableSpaceIds: async () => new Set(['sp-a', 'sp-b']),
+      writableSpaceIds: async () => new Set(['sp-a']),
+    }
+    const tools = harness({ faberloomSpaces: spaces, faberloomMemory: memory, faberloomSessionAgent: granted })
+
+    // Reading the granted Space stays available.
+    expect(await tools.get('faberloom_spaces_get')!.execute({ id: 'sp-b' } as never, exec as never))
+      .toMatchObject({ id: 'sp-b' })
+    expect(await tools.get('faberloom_spaces_reference')!.execute({ id: 'sp-b' } as never, exec as never))
+      .toMatchObject({ id: 'sp-b' })
+
+    // Writing it does not.
+    await expect(tools.get('faberloom_spaces_archive')!.execute({ id: 'sp-b' } as never, exec as never))
+      .rejects.toThrow(/escribir/u)
+    await expect(tools.get('faberloom_spaces_update')!.execute({ id: 'sp-b', title: 'x' } as never, exec as never))
+      .rejects.toThrow(/escribir/u)
+    await expect(tools.get('faberloom_spaces_remember')!.execute({ id: 'sp-b', text: 'x' } as never, exec as never))
+      .rejects.toThrow(/escribir/u)
+    await expect(tools.get('faberloom_spaces_forget')!.execute({ memoryId: 'm-b' } as never, exec as never))
+      .rejects.toThrow(/escribir/u)
+    await expect(tools.get('faberloom_memory_teach')!.execute({
+      scope: 'space', text: 'x', source: 'user', spaceId: 'sp-b',
+    } as never, exec as never)).rejects.toThrow(/escribir/u)
+    await expect(tools.get('faberloom_memory_revoke')!.execute({ id: 't-b' } as never, exec as never))
+      .rejects.toThrow(/escribir/u)
+    expect(spaces.archive).not.toHaveBeenCalled()
+    expect(spaces.update).not.toHaveBeenCalled()
+    expect(spaces.remember).not.toHaveBeenCalled()
   })
 
   it('denies another Space teaching and filters the unscoped list', async () => {

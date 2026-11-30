@@ -183,7 +183,7 @@ export const spaceScopeProjection = {
   init: (): SpaceScopeProvenance => ({ spaceId: null, agentId: null }),
   apply: (state: SpaceScopeProvenance, event): SpaceScopeProvenance => {
     if (event.type !== 'faberloom/session-scope' || state.spaceId !== null) return state
-    if (event.data.spaceId.length === 0) return state
+    if (typeof event.data.spaceId !== 'string' || event.data.spaceId.length === 0) return state
     return { spaceId: event.data.spaceId, agentId: event.data.agentId }
   },
 } satisfies ProjectionDefinition<'faberloomSessionScope', SpaceScopeProvenance>
@@ -398,6 +398,8 @@ export class FaberLoomSessionAgent extends Service {
   private readonly quarantined = new Map<Agent, string>()
   /** Sessions whose scope read failed; their tools fail closed instead of open. */
   private readonly scopeFailed = new Set<Agent>()
+  /** Sessions that settled outside every Space; their owner surface is intentional. */
+  private readonly unbound = new Set<Agent>()
   /** The last rendered scope of each live Space session. */
   private readonly scopes = new Map<Agent, SpaceScope>()
   /** Serializes scope refreshes per agent, so a burst of steps reads once. */
@@ -451,11 +453,19 @@ export class FaberLoomSessionAgent extends Service {
       () => ctx.on('tools/pre-execute', async (exec, next) => {
         if (exec.agent === undefined) return next()
         const blocked = this.quarantined.get(exec.agent)
-        if (blocked === undefined) return next()
-        return {
-          kind: 'deny',
-          reason: `faberloom: esta sesión no puede ejecutar tools porque su procedencia no coincide con su carpeta (${blocked}).`,
+        if (blocked !== undefined) {
+          return {
+            kind: 'deny',
+            reason: `faberloom: esta sesión no puede ejecutar tools porque su procedencia no coincide con su carpeta (${blocked}).`,
+          }
         }
+        if (this.scopeFailed.has(exec.agent)) {
+          return {
+            kind: 'deny',
+            reason: 'faberloom: el ámbito del Space no se pudo leer; las tools quedan cerradas hasta que se resuelva.',
+          }
+        }
+        return next()
       }),
       'faberloom.quarantineGuard',
     )
@@ -498,7 +508,13 @@ export class FaberLoomSessionAgent extends Service {
       this.pending.add(agent)
       try {
         const resolved = await this.resolveSpace(agent)
-        if (resolved === undefined) return
+        if (resolved === undefined) {
+          // A settled "outside every Space" is an intentional owner surface; a
+          // resolution that never completed stays closed through `folderIsWorkspace`.
+          if (!this.quarantined.has(agent)) this.unbound.add(agent)
+          return
+        }
+        this.unbound.delete(agent)
         const composition = await this.compose(agent, resolved.space)
         this.routes.set(agent, composition?.route)
         this.resolved.set(agent, resolved)
@@ -625,6 +641,7 @@ export class FaberLoomSessionAgent extends Service {
       this.resolved.delete(agent)
       this.quarantined.delete(agent)
       this.scopeFailed.delete(agent)
+      this.unbound.delete(agent)
       this.scopes.delete(agent)
       this.compositionScopes.delete(agent)
       this.agentBySession.delete(agent.session.id)
@@ -777,7 +794,14 @@ export class FaberLoomSessionAgent extends Service {
     // agent has no Space and stays available; another Space's agent is ignored,
     // so its model and credential never serve this turn.
     if (mentioned.spaceId !== undefined) {
-      const readable = await this.readableSpaceIds(agent)
+      let readable: ReadonlySet<string> | undefined
+      try {
+        readable = await this.readableSpaceIds(agent)
+      } catch {
+        // A transient storage failure must not fail the turn; the mention is
+        // ignored, exactly as an unreachable Space is.
+        return undefined
+      }
       if (readable === undefined || !readable.has(mentioned.spaceId)) return undefined
     }
     const resolved = plane.resolve(mentioned, this.toolSources())
@@ -826,6 +850,7 @@ export class FaberLoomSessionAgent extends Service {
   async readableSpaceIds(agent: Agent): Promise<ReadonlySet<string> | undefined> {
     if (this.quarantined.has(agent)) return new Set()
     if (this.scopeFailed.has(agent)) return new Set()
+    if (this.unbound.has(agent)) return undefined
     const resolved = this.resolved.get(agent)
     if (resolved === undefined) {
       // A folder that is a registered workspace must resolve to a Space. While
@@ -833,6 +858,34 @@ export class FaberLoomSessionAgent extends Service {
       // data stays closed instead of falling back to the owner's full surface.
       return this.folderIsWorkspace(agent.session.header.cwd) ? new Set() : undefined
     }
+    const ids = await this.subtreeIds(String(resolved.space.id))
+    // A read grant opens the granted subtree for reading only.
+    for (const granted of this.grantedSpaceIds(agent.session)) {
+      for (const id of await this.subtreeIds(granted)) ids.add(id)
+    }
+    return ids
+  }
+
+  /**
+   * The Space ids the calling session may write: its own Space and its
+   * descendants. A read grant never appears here, so reading another Space does
+   * not authorize editing its context, memory, metadata, or drafts.
+   * @param agent - the session's agent.
+   * @returns the writable ids, or `undefined` outside a Space session.
+   */
+  async writableSpaceIds(agent: Agent): Promise<ReadonlySet<string> | undefined> {
+    if (this.quarantined.has(agent)) return new Set()
+    if (this.scopeFailed.has(agent)) return new Set()
+    if (this.unbound.has(agent)) return undefined
+    const resolved = this.resolved.get(agent)
+    if (resolved === undefined) {
+      return this.folderIsWorkspace(agent.session.header.cwd) ? new Set() : undefined
+    }
+    return await this.subtreeIds(String(resolved.space.id))
+  }
+
+  /** One Space and every descendant, from the Space records. */
+  private async subtreeIds(rootId: string): Promise<Set<string>> {
     const spaces = this.ctx.get('faberloomSpaces')
     if (spaces === undefined) return new Set()
     // The set comes from the Space records, not from the rendered scope: the
@@ -853,8 +906,7 @@ export class FaberLoomSessionAgent extends Service {
       ids.add(id)
       for (const child of childrenOf.get(id) ?? []) add(child)
     }
-    add(String(resolved.space.id))
-    for (const granted of this.grantedSpaceIds(agent.session)) add(granted)
+    add(rootId)
     return ids
   }
 
@@ -862,7 +914,7 @@ export class FaberLoomSessionAgent extends Service {
   private folderIsWorkspace(cwd: string | undefined): boolean {
     if (cwd === undefined) return false
     const registry = this.ctx.get('workspaceRegistry') as WorkspaceRegistryView | undefined
-    return registry?.list().some(entry => entry.path === cwd) ?? false
+    return registry?.list().some(entry => sameFolder(entry.path, cwd)) ?? false
   }
 
   /**
@@ -1067,13 +1119,13 @@ export class FaberLoomSessionAgent extends Service {
       const workspace = space.workspaceId === undefined
         ? undefined
         : registry.list().find(entry => entry.id === space.workspaceId)
-      if (workspace === undefined || workspace.path !== cwd) {
+      if (workspace === undefined || !sameFolder(workspace.path, cwd)) {
         this.quarantine(agent, `la carpeta de la sesión no es la del Space registrado ${recorded}`)
         return undefined
       }
       return { space, cwd }
     }
-    const workspace = registry.list().find(entry => entry.path === cwd)
+    const workspace = registry.list().find(entry => sameFolder(entry.path, cwd))
     if (workspace === undefined) return undefined
     const space = (await spaces.list(this.actor())).find(candidate => candidate.workspaceId === workspace.id)
     if (space === undefined) return undefined
@@ -1590,6 +1642,22 @@ function containsSpace(nodes: readonly SpaceScopeNode[], spaceId: string): boole
     if (containsSpace(node.children, spaceId)) return true
   }
   return false
+}
+
+/**
+ * Whether two folders name the same directory, under the host's filesystem
+ * convention: a trailing separator, a `.` segment, or a case difference on
+ * Windows must not read as a different Space.
+ * @param left - one folder.
+ * @param right - the other folder.
+ * @returns `true` when both resolve to the same path.
+ */
+function sameFolder(left: string, right: string): boolean {
+  const normalize = (value: string): string => {
+    const unified = resolve(value).replace(/[\\/]+/g, sep)
+    return process.platform === 'win32' ? unified.toLowerCase() : unified
+  }
+  return normalize(left) === normalize(right)
 }
 
 export default FaberLoomSessionAgent

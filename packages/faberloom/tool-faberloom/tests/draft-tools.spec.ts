@@ -330,7 +330,10 @@ describe('faberloom draft agent tools', () => {
     const connections = new FakeConnections()
     const draft = await connections.seed(OWNER, { spaceId: 'space-b' })
     const tools = toolsFor(connections, {}, CONFIG, {
-      faberloomSessionAgent: { readableSpaceIds: async () => new Set(['space-a']) },
+      faberloomSessionAgent: {
+        readableSpaceIds: async () => new Set(['space-a']),
+        writableSpaceIds: async () => new Set(['space-a']),
+      },
     })
     const exec = { agent: { session: { id: 'session-1' } } }
     await expect(execute(tools.get('faberloom_email_draft_read')!, { draftId: draft.id }, exec))
@@ -340,6 +343,24 @@ describe('faberloom draft agent tools', () => {
     await expect(execute(tools.get('faberloom_email_draft_update')!, {
       draftId: draft.id, expectedRevision: draft.revision, instruction: 'edit',
     }, exec)).rejects.toThrow(/otro espacio/u)
+    expect(connections.updateCalls).toHaveLength(0)
+  })
+
+  it('lets a read grant read a draft but not write it', async () => {
+    const connections = new FakeConnections()
+    const draft = await connections.seed(OWNER, { spaceId: 'space-b' })
+    const tools = toolsFor(connections, {}, CONFIG, {
+      faberloomSessionAgent: {
+        readableSpaceIds: async () => new Set(['space-a', 'space-b']),
+        writableSpaceIds: async () => new Set(['space-a']),
+      },
+    })
+    const exec = { agent: { session: { id: 'session-1' } } }
+    expect(await execute(tools.get('faberloom_email_draft_read')!, { draftId: draft.id }, exec))
+      .toMatchObject({ id: draft.id })
+    await expect(execute(tools.get('faberloom_email_draft_update')!, {
+      draftId: draft.id, expectedRevision: draft.revision, instruction: 'edit',
+    }, exec)).rejects.toThrow(/escribir/u)
     expect(connections.updateCalls).toHaveLength(0)
   })
 

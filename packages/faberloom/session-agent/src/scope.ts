@@ -16,7 +16,7 @@
  */
 
 import { readFile, readdir, stat } from 'node:fs/promises'
-import { join, sep } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import type { FaberLoomAgent } from '@deepseek-ai/dsh-faberloom-agents'
 import type {
   EffectiveContext,
@@ -446,8 +446,13 @@ function currentSpace(
   byId: ReadonlyMap<string, string>,
   cwd: string,
 ): FaberLoomSpace | undefined {
+  const normalize = (value: string): string => {
+    const unified = resolve(value).replace(/[\\/]+/g, sep)
+    return process.platform === 'win32' ? unified.toLowerCase() : unified
+  }
+  const target = normalize(cwd)
   const workspaceIds = new Set(
-    [...byId.entries()].filter(([, path]) => path === cwd).map(([id]) => id),
+    [...byId.entries()].filter(([, path]) => normalize(path) === target).map(([id]) => id),
   )
   return spaces.find(space => space.workspaceId !== undefined && workspaceIds.has(space.workspaceId))
 }

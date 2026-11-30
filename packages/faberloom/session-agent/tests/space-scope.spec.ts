@@ -93,9 +93,11 @@ async function harness(options: {
   readonly catalog?: readonly Record<string, unknown>[]
   readonly getAgent?: (id: string) => Promise<Record<string, unknown>>
   readonly effectiveMemory?: () => Promise<readonly never[]>
+  readonly workspaces?: readonly { readonly id: string; readonly path: string }[]
 }): Promise<Captured> {
   const installed = scopeDouble()
   const appends: { type: string; data: Record<string, unknown> }[] = []
+  const grants: string[] = []
   let state = options.recorded ?? { spaceId: null, agentId: null }
   const agent = {
     session: {
@@ -105,6 +107,9 @@ async function harness(options: {
         appends.push({ type, data })
         if (type === 'faberloom/session-scope') {
           state = { spaceId: data.spaceId as string, agentId: data.agentId as string | null }
+        }
+        if (type === 'faberloom/space-read-grant' && typeof data.spaceId === 'string' && !grants.includes(data.spaceId)) {
+          grants.push(data.spaceId)
         }
         return { type, data }
       },
@@ -120,7 +125,7 @@ async function harness(options: {
   const ctx = new Context()
   const provide = (name: string, value: unknown): void => { (ctx.provide as (n: string, v: unknown) => void)(name, value) }
   const spaces = options.spaces ?? SPACES
-  provide('workspaceRegistry', { list: () => WORKSPACES })
+  provide('workspaceRegistry', { list: () => options.workspaces ?? WORKSPACES })
   provide('faberloomSpaces', {
     list: async () => spaces,
     get: async (_actor: unknown, id: string) => {
@@ -144,7 +149,7 @@ async function harness(options: {
     register: () => () => {},
     stateOf: (_session: unknown, key: string) => key === 'faberloomSessionScope'
       ? state
-      : key === 'faberloomSpaceReads' ? { spaces: [] } : undefined,
+      : key === 'faberloomSpaceReads' ? { spaces: grants } : undefined,
   })
   provide('agents', { list: () => [agent] })
   provide('tools', { schemas: () => [] })
@@ -191,6 +196,23 @@ describe('W1.5 durable session provenance', () => {
     })
     expect(await captured.ctx.faberloomSessionAgent.readableSpaceIds(captured.agent)).toEqual(new Set())
     expect(await captured.ctx.faberloomSessionAgent.scopeFor(captured.agent)).toBeUndefined()
+    const exec = {
+      token: Symbol('tool'), callId: 'call-fail', name: 'read', arguments: { file_path: '/home/CO/nota.txt' },
+      agent: captured.agent, signal: new AbortController().signal,
+    }
+    const decision = await (captured.ctx as unknown as {
+      waterfall(context: unknown, name: string, exec: unknown, next: () => Promise<unknown>): Promise<unknown>
+    }).waterfall(captured.ctx, 'tools/pre-execute', exec, async () => ({ kind: 'allow' }))
+    expect(decision).toMatchObject({ kind: 'deny' })
+  })
+
+  it('keeps the owner surface for a registered folder with no Space', async () => {
+    const captured = await harness({
+      cwd: '/home/SIN-SPACE',
+      workspaces: [{ id: 'ws-libre', path: '/home/SIN-SPACE' }],
+    })
+    expect(await captured.ctx.faberloomSessionAgent.readableSpaceIds(captured.agent)).toBeUndefined()
+    expect(await captured.ctx.faberloomSessionAgent.writableSpaceIds(captured.agent)).toBeUndefined()
   })
 
   it('closes Space data while the session is a Space folder but not resolved yet', async () => {
@@ -283,7 +305,16 @@ describe('W1.5 durable session provenance', () => {
   it('does not record provenance for a folder outside every Space', async () => {
     const captured = await harness({ cwd: '/tmp/sin-space' })
     expect(await captured.ctx.faberloomSessionAgent.scopeFor(captured.agent)).toBeUndefined()
+    expect(await captured.ctx.faberloomSessionAgent.readableSpaceIds(captured.agent)).toBeUndefined()
     expect(captured.appends.some(entry => entry.type === 'faberloom/session-scope')).toBe(false)
+  })
+
+  it('keeps a read grant out of the writable set', async () => {
+    const captured = await harness({ cwd: '/home/CR' })
+    const service = captured.ctx.faberloomSessionAgent
+    await service.grantRead(captured.agent, 'sp-colombia')
+    expect(await service.readableSpaceIds(captured.agent)).toEqual(new Set(['sp-costa', 'sp-sondel', 'sp-colombia']))
+    expect(await service.writableSpaceIds(captured.agent)).toEqual(new Set(['sp-costa', 'sp-sondel']))
   })
 })
 
