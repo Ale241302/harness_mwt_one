@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: proposed · decisiones de arranque resueltas (B, sí, 3); falta la firma del acta de W0.1
+status: proposed · decisiones de producto resueltas (E1–E7); falta la firma del acta de W0.1
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -21,7 +21,7 @@ scope: deepseek-harness · docs/scratch y packages/faberloom
 
 **Estado real del punto de partida.** El repositorio está en `7c19c31f`, la HEAD que cita el plan v2.2. Ya existen los paquetes `packages/faberloom/*`, la configuración `.opencode` con 11 agentes, 7 comandos y 10 skills, y el arnés `scripts/faberloom-daily`. Las olas O3 y O4 de la etapa E1 anterior cerraron autoridad y lectura; **no cierran E1 de la v2.2**: la pausa, las tres puertas abiertas, el mínimo para aprobar, el contrato por operación y el aislamiento de espacios siguen abiertos. Este plan no rehace lo cerrado: lo usa como base y lo verifica de nuevo sobre el commit integrado.
 
-**Decisiones de arranque.** Resueltas: R2-D1 = B, R2-D3 = sí y D5 = 3. El fundamento y lo que cambia están en §14.1. La orden de E1 se emite sobre estas decisiones; la firma de Álvaro se registra en el acta de W0.1. Si cambia una, se reabre antes de la orden.
+**Decisiones de arranque.** Resueltas: R2-D1 = B, R2-D3 = sí y D5 = 3. El fundamento y lo que cambia están en §14.1. Las decisiones de E3, E5 y E4 también están resueltas en §14.2: no quedan decisiones de producto abiertas. La orden de E1 se emite sobre estas decisiones; la firma de Álvaro se registra en el acta de W0.1. Si cambia una, se reabre antes de la orden.
 
 ## 1 · Jerarquía de fuentes y estado de cada una
 
@@ -360,7 +360,7 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 | V3_04 · Espacio · nueve secciones | B9, D7, D8 | W5.1 | Documentos, Permisos con dueño único, secciones | Astra, CA-17, CA-31 |
 | V3_05 · Configurar · ¿Dónde quedó? | B5 | W5.4 | Tabla de destinos de la versión anterior | Astra, CA-25 |
 | V3_06 · Ctrl+K · buscar y llegar | B4 | W3.3 | Buscar y llegar con autoridad y bloqueo explicado | Astra, CA-13, CA-14 |
-| V3_07 · Menús ⋯ · catálogo | B1, B11 | W3.2 y W3.4 | Catálogo de menús; reasignar agente si B11 | Astra, CA-36 |
+| V3_07 · Menús ⋯ · catálogo | B1, B11 | W3.2 y W3.4 | Catálogo de menús; reasignar agente (B11 resuelto: 2 gestos) | Astra, CA-36 |
 | V3_08 · Vista y filtro | B2 | W3.2 | Vista, filtro y foco sin perder la tarjeta | Astra, CA-27 |
 | V3_09 · Avisos por estado | B3 | W3.4 | Avisos con solo las acciones válidas | Astra, CA-34 |
 | V3_10 · Teléfono | B8 | W7.2 | Mesa, Caso y Menú en 390 × 844 | Astra, CA-19, CA-30, CA-35 |
@@ -732,7 +732,7 @@ Cada ola usa la misma checklist canónica de §10. Las pruebas y los casos se to
 
 **W3.3 · `Ctrl+K` con autoridad.** Objetivo: autorizar antes de buscar o devolver título, fragmento, conteo o recientes; revalidar al abrir y después de revocar. Superficies: `session-query`, `access`, `view`, `ui-faberloom`. Agente: `faberloom-mail` + `faberloom-ui`. Skills: `security-and-hardening`, `frontend-ui-engineering`, `test-driven-development`. Pruebas: CA-13 y CA-14 completos con la prueba de autoridad de R1-10; misma frase en título, archivo y sesión de un espacio propio y otro ajeno; agente restringido y administración separada. Evidencia: matriz de resultados por actor; prueba de que un recurso inaccesible no aparece ni en conteo; captura de la acción bloqueada con motivo. Cierra si `Ctrl+K` nunca ejecuta por su cuenta y no filtra antes de autorizar.
 
-**W3.4 · Avisos de Mesa, Conversar y B11.** Objetivo: los avisos aparecen solo cuando pasa algo y muestran solo las acciones válidas; «Conversar» usa la misma sesión del espacio; reasignar agente cambia solo esa tarea, si B11 se aprueba. Superficies: `notices`, `view`, `session-agent`, `board`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `faberloom-memory-gate`, `test-driven-development`. Pruebas: CA-34 tramo E3; CA-36 según B11; CA-13/14 de conversación; N-03 con sus tres ramas. Evidencia: captura de cada aviso con sus acciones; prueba de que «sí, mandalo» no envía; prueba de un solo cambio de asignado por versión. Cierra si un aviso no compite con las tarjetas y la conversación no abre una puerta trasera.
+**W3.4 · Avisos de Mesa, Conversar y B11.** Objetivo: los avisos aparecen solo cuando pasa algo y muestran solo las acciones válidas; «Conversar» usa la misma sesión del espacio; reasignar agente cambia solo esa tarea, con B11 resuelto: 2 gestos y lista plana en el mismo menú. Superficies: `notices`, `view`, `session-agent`, `board`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `faberloom-memory-gate`, `test-driven-development`. Pruebas: CA-34 tramo E3; CA-36 con 2 gestos; CA-13/14 de conversación; N-03 con sus tres ramas. Evidencia: captura de cada aviso con sus acciones; prueba de que «sí, mandalo» no envía; prueba de un solo cambio de asignado por versión. Cierra si un aviso no compite con las tarjetas y la conversación no abre una puerta trasera.
 
 **W3.5 · P13 completa y cierre de E3.** Objetivo: la pantalla P13 con marco fijo y seis variantes de pieza, si R2-D1 = B. Superficies: `ui-faberloom`, `view`, `board`. Agente: `faberloom-ui` + `faberloom-mail`. Skills: `ui-ux-pro-max`, `impeccable`, `faberloom-appearance-gate`, `verification-loop`. Pruebas: CA-03, CA-04, CA-11, CA-16, CA-33, CA-37 C-2; CA-30 tramo; A11 completa. Evidencia: capturas de las seis variantes; prueba de aprobar en un clic; prueba de que Historial o Dibujo no tapan Decidir; Astra PASS. Cierra si la pantalla no adelanta autoridad y el mínimo de E1 sigue siendo el mismo control.
 
@@ -742,19 +742,19 @@ Cada ola usa la misma checklist canónica de §10. Las pruebas y los casos se to
 
 **W4.1 · Resultados por rutina y versión, certeza y costo.** Objetivo: resultados reales por rutina y versión; certeza con aguja; costo medido o «no disponible», nunca inventado. Superficies: `autonomy`, `learning`, `board`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `eval-harness`, `frontend-ui-engineering`, `observability-and-instrumentation`. Pruebas: A08, A16, A19; F1.4, F1.12, F2.3; CA-04 con certeza. Evidencia: captura de la aguja y del costo; prueba de que una versión nueva arranca en 0; prueba de que «sin límite» y «costo no disponible» son estados distintos. Cierra si el número se puede explicar y no se recalcula al abrir.
 
-**W4.2 · Suspensión por tasa e incidente y «Pedir corrección».** Objetivo: una rutina automática que falla vuelve sola a «propone» y avisa; tras un incidente se puede pedir corrección. Superficies: `autonomy`, `routines`, `notices`, `view`. Agente: `faberloom-learning`. Skills: `loop-design-check`, `eval-harness`, `test-driven-development`. Pruebas: A12 completa; F1.8 tasa y muestreo; F16/corregir; CA-34 tramo E4; los cuatro cálculos de la ventana del 10 % (1/5, 2/12, 2/20, 3/20) sin activar ninguno. Evidencia: simulación de cada cálculo; prueba de que el incidente grave suspende desde el primer caso; captura de «Pedir corrección». Cierra si la ventana sigue siendo una decisión abierta y no se activa una promoción.
+**W4.2 · Suspensión por tasa e incidente y «Pedir corrección».** Objetivo: una rutina automática que falla vuelve sola a «propone» y avisa; tras un incidente se puede pedir corrección. Superficies: `autonomy`, `routines`, `notices`, `view`. Agente: `faberloom-learning`. Skills: `loop-design-check`, `eval-harness`, `test-driven-development`. Pruebas: A12 completa; F1.8 tasa y muestreo; F16/corregir; CA-34 tramo E4; con B activa, los cuatro cálculos de la ventana del 10 % (1/5, 2/12, 2/20, 3/20) como regresión. Evidencia: simulación de cada cálculo; prueba de que el incidente grave suspende desde el primer caso; captura de «Pedir corrección». Cierra si B está implementada, los cuatro cálculos pasan como regresión y la promoción sigue bloqueada por I1-04.
 
 **W4.3 · Cierre de E4.** Objetivo: dejar E4 lista sin abrir la puerta I1-04. Pruebas: A08, A12, A16, A19 completas; regresiones. Evidencia: `CLOSE_E4.md`; puerta I1-04 sigue bloqueada hasta que se cumplan 10 corridas reales, 70 % sin cambios, A08/A12/A14/A15/A16/A25, autorización interna y aprobación expresa. Cierra si no se promovió nada y la decisión de la ventana del 10 % está registrada.
 
 ### 9.4 · E5 · Página del espacio, harness y cambios versionados
 
-**W5.1 · Página del espacio con nueve secciones y Configurar.** Objetivo: las ocho secciones de v2 más Documentos (si D7) y Permisos con dueño único (si D8); Configurar como entrada única. Superficies: `ui-faberloom`, `spaces`, `view`. Agente: `faberloom-ui` + `faberloom-learning`. Skills: `ui-ux-pro-max`, `frontend-ui-engineering`, `antislop-layoutmobile`. Pruebas: CA-17, CA-31 (si D7), CA-19/35 tramo; B9, D8. Evidencia: captura de las nueve secciones; recorrido de Documentos (abrir, renombrar, mover, archivar); prueba de que no hay controles de configuración fuera de Configurar. Cierra si la página no tiene botón relleno y el trabajo se hace en Mesa y Correo.
+**W5.1 · Página del espacio con nueve secciones y Configurar.** Objetivo: las ocho secciones de v2 más Documentos (D7 resuelto: sí) y Permisos con dueño único (D8 resuelto: sí); Configurar como entrada única. Superficies: `ui-faberloom`, `spaces`, `view`. Agente: `faberloom-ui` + `faberloom-learning`. Skills: `ui-ux-pro-max`, `frontend-ui-engineering`, `antislop-layoutmobile`. Pruebas: CA-17, CA-31, CA-19/35 tramo; B9, D8. Evidencia: captura de las nueve secciones; recorrido de Documentos (abrir, renombrar, mover, archivar); prueba de que no hay controles de configuración fuera de Configurar. Cierra si la página no tiene botón relleno y el trabajo se hace en Mesa y Correo.
 
 **W5.2 · Dibujo del harness desde la definición real.** Objetivo: el dibujo de cada rutina sale de su definición, no de una ilustración. Superficies: `harness-projection`, `workflows`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `archify`, `frontend-ui-engineering`, `documentation-and-adrs`. Pruebas: A22–A24; F4.1–F4.3. Evidencia: mismo input, mismo dibujo; cambio de definición, dibujo nuevo; captura y diff. Cierra si el dibujo no inventa pasos ni oculta un efecto.
 
 **W5.3 · Cambios versionados, candidata y sombra sin efectos.** Objetivo: editar una rutina activa crea un borrador; la candidata se prueba sin escribir ni enviar; la sombra no cuenta corridas. Superficies: `routines`, `autonomy`, `view`. Agente: `faberloom-learning`. Skills: `test-driven-development`, `faberloom-effect-gate`, `eval-harness`. Pruebas: A22–A29; F3.1–F3.5; los escenarios de §9.5. Evidencia: prueba de cero escrituras y cero envíos en la sombra; comparación propuesta vs hecho; captura del borrador separado de la versión que corre. Cierra si activar no promueve y editar no cambia en caliente.
 
-**W5.4 · «Convertir en rutina» inactivo, buzón por operación y «¿Dónde quedó?» completo.** Objetivo: crear solo un borrador inactivo; las escrituras del buzón por operación (D6); las 239 filas de «¿Dónde quedó?» con ancla o motivo. Superficies: `view`, `routines`, `effects-mail`, `ui-faberloom`. Agente: `faberloom-mail` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `security-and-hardening`, `verification-loop`. Pruebas: F25 crear/crear desde el trabajo; CA-32; CA-25 completo; CA-14 completo. Evidencia: prueba de que crear no activa; cada rama del buzón con resultado y Deshacer o P04; las 239 filas abiertas. Cierra si no queda un borrado definitivo ni una fila sin destino.
+**W5.4 · «Convertir en rutina» inactivo, buzón por operación y «¿Dónde quedó?» completo.** Objetivo: crear solo un borrador inactivo; las escrituras del buzón por operación (D6 resuelto: sí, incluye mover a carpeta); las 239 filas de «¿Dónde quedó?» con ancla o motivo. Superficies: `view`, `routines`, `effects-mail`, `ui-faberloom`. Agente: `faberloom-mail` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `security-and-hardening`, `verification-loop`. Pruebas: F25 crear/crear desde el trabajo; CA-32; CA-25 completo; CA-14 completo. Evidencia: prueba de que crear no activa; cada rama del buzón con resultado y Deshacer o P04; las 239 filas abiertas. Cierra si no queda un borrado definitivo ni una fila sin destino.
 
 ### 9.5 · E6 · Conexiones entre espacios
 
@@ -904,16 +904,28 @@ Estas tres decisiones ya no bloquean la orden de E1. Se registran con su resoluc
 | R2-D3 | ¿El presupuesto de clics es criterio de cierre? | **Sí**, con el método de §7 y excepciones por ID | Es objetivo, barato y protege la regla de una acción principal; evita aceptar una pantalla que funciona pero agota | W1.8 y el cierre de E3 miden los recorridos; C13 exige el conteo y la excepción registrada; no aplica a olas sin UI |
 | D5 | Descartar en 3 clics | **Mantener 3**: menú → motivo → confirmar | Descartar no se deshace y alimenta el log; el tercer gesto compra intención y motivo. No es el camino diario: aprobar y revisar siguen en 1 | Se conserva la excepción de 3 clics; no cambia el tope de 1 para resolver; el control muestra «no se deshace» antes de confirmar |
 
-**Qué no se decide acá.** B11, D6, D7, D8 y la ventana de la regla del 10 % siguen abiertas y se resuelven antes de las órdenes de E3, E5 y E4, respectivamente. No bloquean E1.
+### 14.2 · Decisiones de las órdenes siguientes resueltas
+
+Estas decisiones ya no se esperan al emitir las órdenes de E3, E5 y E4. Se registran con su resolución, fundamento y qué cambia.
+
+| # | Decisión | Resolución | Fundamento | Qué cambia |
+|---|---|---|---|---|
+| B11 | Reasignar el agente de una tarea | **Sí, 2 gestos**: abrir `⋯` y elegir el agente en la lista plana del mismo menú. Sin submenú adicional | Es una acción diaria y acotada; 2 gestos la mantienen dentro del tope de ajuste. La lista plana evita el tercer gesto. Solo agentes del mismo espacio; no cambia definición, permisos ni la corrida en curso | W3.4; CA-36, TAREA_CAPAS y el brief V3_07 se alinean a 2 en W0.5 (R3-07); un solo cambio de asignado por versión; denegación en todos los canales; revisión Astra |
+| D6 | Escrituras del buzón por operación | **Sí a las tres**: leído, papelera y restaurar sin Decidir, con Deshacer. **Sí a mover a carpeta**, con su propio ID y prueba | Son reversibles y no llegan a terceros; ANATOMIA §9.4 ya las admite. Mover a carpeta cambia el estado del buzón pero sigue siendo reversible y con rastro; sin prueba propia no entra | W5.4; CA-32; F29/correo-mover entra en la matriz; cada rama registra cuenta, carpeta, mensaje y resultado; resultado incierto → Verificar; reenviar prepara un borrador que se aprueba |
+| D7 | Documentos como novena sección | **Sí**: Documentos es la novena sección del espacio | Los archivos necesitan un lugar; hoy la página tiene 19 secciones y ninguna es Documentos. El trabajo diario sigue en Mesa y Correo; Documentos es el archivo del espacio, inerte hasta activarlo | W5.1; CA-31; B9; sin borrar: archivar recuperable; filas con `⋯` y «Ver todos»; sin botón relleno |
+| D8 | Permisos con dueño único en Configurar | **Sí**: Permisos en Configurar › Espacios › Permisos | Hoy hay 119 controles «on» repartidos en Conexiones y varias secciones; un solo dueño reduce ambigüedad y hace cumplir el modo de usuario único | W5.1; CA-17 y CA-25; la página del espacio muestra resumen y enlace; compartir, dejar de compartir y hacer privado se ocultan y el servidor los deniega; revocar sigue disponible |
+| I1-11 | Ventana de la regla del 10 % | **B: la tasa se evalúa solo desde 20 corridas** | Con pocas corridas la tasa es ruidosa: 2 fallas en 12 (16,7 %) pueden ser una racha y no una tendencia. Esperar a 20 evita devolver a «propone» por una muestra chica. El incidente grave suspende desde el primer caso en A y B | W4.2; se prueban 1/5, 2/12, 2/20 y 3/20 como regresión, con B activa; la promoción sigue bloqueada por I1-04 (10 corridas reales, 70 % sin cambios, A08/A12/A14/A15/A16/A25, autorización y aprobación expresa) |
+
+**No quedan decisiones de producto abiertas para E1–E7.** Quedan riesgos y deudas con dueño (R-07 a R-13) y los parámetros de implementación que fija cada orden; ninguno es una decisión de producto pendiente.
 
 | # | Riesgo o decisión | Estado | Qué se hace |
 |---|---|---|---|
 | R-01 | R2-D1: P13 toda en E1 o contrato y mínimo en E1 | Resuelta · §14.1 | B: E1 lleva el mínimo; P13 completa va a E3 |
 | R-02 | R2-D3: presupuesto de clics como criterio de cierre | Resuelta · §14.1 | Sí, con el método de §7 y excepciones por ID |
 | R-03 | D5: descartar en 3 clics | Resuelta · §14.1 | 3 clics: menú → motivo → confirmar; sin Deshacer |
-| R-04 | B11: reasignar agente | Abierta; recomendación sí, 2 gestos | Si entra, W3.4 lo implementa; si no, el menú no lo muestra |
-| R-05 | D6, D7, D8 | Abiertas; recomendación sí | Condicionan E5; se deciden antes de su orden |
-| R-06 | Ventana de la regla del 10 % | Abierta; recomendación B | W4.2 prueba los cuatro cálculos sin activar; la promoción sigue bloqueada |
+| R-04 | B11: reasignar agente | Resuelta · §14.2 | Sí, 2 gestos con lista plana; solo agentes del espacio; sin regla futura |
+| R-05 | D6, D7, D8 | Resueltas · §14.2 | D6 sí (tres + mover), D7 sí, D8 sí; W5.1 y W5.4 |
+| R-06 | Ventana de la regla del 10 % | Resuelta · §14.2 | B: desde 20 corridas; incidente grave desde el primero; promoción sigue en I1-04 |
 | R-07 | Capas v0.6 «NO LISTA» | 13 hallazgos abiertos y 7 correcciones sin revisar | W0.5 los cierra antes de E3/E5/E7 |
 | R-08 | Pantallas v3 sin Astra | 10 briefs | Pasan por Astra en W0.5/W3.5; máximo 3 rondas; todo cambio vuelve con captura |
 | R-09 | Producto con dos pruebas intermitentes | Registradas | No se usan como umbral; se declaran límites y se repiten aisladas |
@@ -942,7 +954,7 @@ Estas tres decisiones ya no bloquean la orden de E1. Se registran con su resoluc
 8. Sigue W1.5: aislamiento de espacios, con revisión Astra.
 9. Cierran W1.6 y W1.7: Mesa, archivar, incidente y «¿Dónde quedó?».
 10. W1.8 cierra E1 con pruebas, revisión y retroceso, y publica en el VPS.
-11. Solo entonces se emiten las órdenes de E2 y E3. W0.5 debe estar cerrado antes de E3.
+11. Se emiten las órdenes de E2 y E3; W0.5 debe estar cerrado antes de E3. Las decisiones de E3, E5 y E4 están resueltas en §14.2 y no son una espera.
 
 **Lo que se puede mostrar al CEO al final de cada corte.** Una pantalla que se usa, una prueba que se repite, un comprobante que se lee y un rollback que se ensayó. Nada más.
 
