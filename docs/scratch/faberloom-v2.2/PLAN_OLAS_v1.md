@@ -314,6 +314,7 @@ Para UI se agrega el e2e del navegador que corresponda. Para correo, el laborato
 | W0.4 | — | Publicación y rollback ensayados en aislado | W0.3 |
 | W0.5 | — | Hallazgos de capas v0.6 cerrados para E3/E5/E7 | W0.2 |
 | W0.6 | — | Pre-push regenera Typert; un `lib/` viejo no produce un fallo falso | W0.1 |
+| W0.7 | — | md-wrap y formato de notas verdes; puertas documentales ajenas con dueño | W0.1 |
 | W1.1 | E1 | Autoridad que falla cerrada en UI, API y MCP | W0.1, W0.3 |
 | W1.2 | E1 | La pausa detiene de verdad y reactivar tiene puerta | W1.1 |
 | W1.3 | E1 | Las tres puertas abiertas quedan contenidas con motivo | W1.1 |
@@ -498,6 +499,35 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 
 **Regla para las olas siguientes.** Ninguna ola puede declarar `PASS` de typecheck sobre un `lib/` que no regeneró sus contratos. El pre-push es la garantía local; CI es la garantía del commit limpio. Un `TS2339` sobre un `@Remote` recién agregado se diagnostica como artefacto viejo antes de tocar el código.
 
+### W0.7 · Saneamiento de la línea base documental
+
+| Campo | Valor |
+|---|---|
+| Entrega | Preparación transversal; protege E1 a E7 |
+| Objetivo | Cerrar la deuda documental que este trabajo posee y separar la deuda ajena, para que `doc-sync` no sea una puerta que nadie puede poner verde |
+| Depende de | W0.1 |
+| Superficies | `.agents/notes/implemented/architecture/2026-11-28-pinned-fetch-lookup.md`, `2026-11-29-conversar-opens-new-session.md`, `2026-11-29-space-attention-todos.md`, `2026-11-29-space-permission-and-catalog-actions.md` y `.agents/notes/implemented/process/2026-11-28-tablero-honest-data-and-shared-mail-reader.md`; ninguna nota archivada |
+| Agente | `faberloom-docs` + `faberloom-reviewer` |
+| Skills | `documentation-and-adrs`, `verification-loop`, `faberloom-evidence` |
+| Trabajo | Llevar las 5 notas activas al formato canónico (`# Agent Note:`, `Status: implemented`, `## Problem`, `## Decision`, `## Consequences`, `## Alternatives considered`) y a un párrafo por línea física. Registrar como alternativas el statu quo y la opción técnica que la propia nota descarta; no inventar ninguna. Medir y separar las puertas documentales ajenas con su dueño |
+| Pruebas | `verify-md-wrap` (28 párrafos partidos en 5 archivos → 0), `verify-agent-note-format` (5 notas inválidas → 574 conformes), `verify-agent-note-classification` y `verify-archived-agent-notes`; `git diff --word-diff` sobre las 5 notas para comprobar que solo se retiran los encabezados viejos y las líneas `Fecha:` |
+| Casos | C11 y HAR-V22-07: la evidencia no se apoya en una puerta oculta ni en un skip |
+| Evidencia | `docs/scratch/faberloom-daily-work/evidence/W0.7/doc-baseline.md` con el antes y el después de cada puerta, la lista de segmentos retirados y la lista de puertas ajenas con dueño |
+| Aprueba si | `verify-md-wrap` y `verify-agent-note-format` pasan sobre todo el árbol; ninguna nota archivada se tocó; el `word-diff` no muestra palabras de contenido retiradas; las puertas ajenas tienen dueño y excepción escrita; el revisor independiente da `PASS` |
+| No cierra si | Se toca un archivo de `archived/`, se pierde una frase, se inventa una alternativa, se usa `--write` para re-grabar un par sin traer el otro idioma o se oculta una puerta con un skip |
+| Retroceso | Revertir el commit; no hay cambio de producto ni migración |
+
+**Qué queda verde y qué no.** Las dos puertas que este trabajo posee quedan verdes. El `doc-sync` completo sigue rojo por deuda ajena, y no se usa como gate de E1:
+
+| Puerta | Qué falla | Dueño | Tratamiento |
+|---|---|---|---|
+| build de documentación | El build de VitePress y sus fragmentos | Mantenimiento del sitio de documentación | Fuera de E1; se arregla cuando el sitio vuelva a su carril |
+| `doc-typecheck` | Bloques de `packages/faberloom/assignment/README.md` y `packages/mcp/mcp-codemode/README.md` que no compilan como TypeScript | Dueños de esos README | Fuera de E1; se marcan como `text` o se corrige el ejemplo |
+| doc graphs y cordis catalog | 30 violaciones de cobertura de type-link en el catálogo Cordis | Dueño del catálogo Typert/Cordis | Fuera de E1; se regenera o se corrige el enlace |
+| translation pairing | Tres pares de README de paquetes fuera de sincronía | Dueños de esos paquetes | Fuera de E1; se trae el otro idioma y se re-graba con `--write` |
+
+**Gate documental de E1.** Se exige `verify-md-wrap` y `verify-agent-note-format` verdes sobre todo el árbol, `verify-md-links` sobre los archivos tocados y `control.py`/`check4.py` cuando correspondan. No se exige el `doc-sync` completo hasta que las cuatro puertas ajenas tengan su commit de cierre. Un rojo ajeno se registra con dueño y no bloquea una ola que no lo tocó; un rojo propio sí la bloquea.
+
 ## 8 · E1 · Mesa controlable y espacios aislados
 
 **Qué tiene que quedar funcionando al final de E1.** La pausa detiene de verdad, también por API y MCP. Nada externo ni S4 sale sin aprobación por caso. Antes de aprobar se ve la etapa, cada efecto con su destinatario, si se deshace y qué queda escrito. Cada operación deja su intento antes de ejecutarse; lo confirmado no se repite y lo incierto se verifica. Cada espacio queda aislado. Borrar pasa a archivar. Un incidente grave suspende solo y queda en la Mesa. «Convertir en rutina», «Automático» y compartir quedan contenidos.
@@ -670,7 +700,7 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 | Superficies | Todo el alcance de E1 |
 | Agente | `faberloom-qa` + `faberloom-reviewer` + `faberloom-security` + `faberloom-evidence` |
 | Skills | `verification-loop`, `delivery-gate`, `code-review-and-quality`, `faberloom-close-wave` |
-| Trabajo | Repetir A01–A07, A09–A10, A13–A15, A21 si aplica, A12 grave, A25 y A26; los casos CA-09, CA-10 y los tramos de E1; presupuesto de clics; `control.py` y `check4.py`; ensayo de retroceso; revisión independiente; revisión Astra de todo F1. Antes de exigir `doc-sync`, la deuda documental preexistente se corrige en un commit aparte, sin cambiar contenido |
+| Trabajo | Repetir A01–A07, A09–A10, A13–A15, A21 si aplica, A12 grave, A25 y A26; los casos CA-09, CA-10 y los tramos de E1; presupuesto de clics; `control.py` y `check4.py`; ensayo de retroceso; revisión independiente; revisión Astra de todo F1. W0.7 deja verdes md-wrap y formato de notas; el `doc-sync` completo conserva las puertas ajenas con dueño y excepción escrita, y no se usa como gate de E1 |
 | Pruebas | La lista completa de E1, con controles positivos y negativos, sobre el commit integrado |
 | Casos | Los de E1 del Anexo B v2.2 |
 | Evidencia | `evidence/W1/CLOSE_E1.md` con run.json, results.json, comparison.json, review.md y closure.md; acta firmada; límites aceptados |
@@ -758,7 +788,7 @@ Se copia en el acta de cada ola. Sin todos los puntos, el estado no es `CLOSED`.
 | C8 | Revisión independiente en otra sesión; empieza en `NEEDS_WORK`; `PASS` explícito | `review.md` |
 | C9 | Seguridad: autoridad, efectos y secretos; sin hallazgos abiertos | Informe con archivo:línea |
 | C10 | Diseño, si hay UI: ficha, N1–N10, A1–A9, capturas, teclado, foco y consola | `captures/` y ficha |
-| C11 | Documentación: README, JSDoc o Agent Note; una casa por hecho; sin claims | Diff de docs |
+| C11 | Documentación: README, JSDoc o Agent Note; una casa por hecho; sin claims; `verify-md-wrap` y `verify-agent-note-format` verdes en lo tocado | Diff de docs y salida de las dos puertas |
 | C12 | Retroceso ensayado o «no aplica» con motivo | Guion y salida |
 | C13 | Presupuesto de clics y «¿Dónde quedó?», si aplica | Conteo y anclas |
 | C14 | Acta firmada, estado `CLOSED` y evidencia enlazada | `closure.md` y acta |
@@ -893,13 +923,14 @@ La publicación es por entrega, no por ola. El orden es:
 1. Álvaro confirma R2-D1 = B, R2-D3 = sí y D5 = 3. Sin eso, E1 no se emite.
 2. Corren en paralelo W0.1 (inventario), W0.2 (diseño nativo) y W0.3 (arnés), con dueños distintos.
 3. W0.6 restaura el pre-push que regenera Typert y se prueba con un `@Remote` nuevo y un `lib/` viejo.
-4. W0.4 ensaya publicación y rollback en el laboratorio.
-5. Empieza E1 por la contención: W1.1, W1.2 y W1.3. Son las que evitan que algo salga sin permiso.
-6. Sigue W1.4a y W1.4b: el mínimo para aprobar y el contrato por operación.
-7. Sigue W1.5: aislamiento de espacios, con revisión Astra.
-8. Cierran W1.6 y W1.7: Mesa, archivar, incidente y «¿Dónde quedó?».
-9. W1.8 cierra E1 con pruebas, revisión y retroceso, y publica en el VPS.
-10. Solo entonces se emiten las órdenes de E2 y E3. W0.5 debe estar cerrado antes de E3.
+4. W0.7 deja verdes `verify-md-wrap` y `verify-agent-note-format`; las puertas documentales ajenas quedan con dueño y excepción escrita.
+5. W0.4 ensaya publicación y rollback en el laboratorio.
+6. Empieza E1 por la contención: W1.1, W1.2 y W1.3. Son las que evitan que algo salga sin permiso.
+7. Sigue W1.4a y W1.4b: el mínimo para aprobar y el contrato por operación.
+8. Sigue W1.5: aislamiento de espacios, con revisión Astra.
+9. Cierran W1.6 y W1.7: Mesa, archivar, incidente y «¿Dónde quedó?».
+10. W1.8 cierra E1 con pruebas, revisión y retroceso, y publica en el VPS.
+11. Solo entonces se emiten las órdenes de E2 y E3. W0.5 debe estar cerrado antes de E3.
 
 **Lo que se puede mostrar al CEO al final de cada corte.** Una pantalla que se usa, una prueba que se repite, un comprobante que se lee y un rollback que se ensayó. Nada más.
 
