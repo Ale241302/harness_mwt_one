@@ -60,7 +60,7 @@ Foco de la ola: `agent-plane` (autoridad), `deny-v22`, `spaces-ask`, `agents.spe
 
 ## 5 · Límites aceptados
 
-- **Identidad por `cwd`.** La sesión afirma su agente por su directorio de trabajo. Cerrarlo requiere persistir `spaceId`/`agentId` en la metadata de la sesión y validarlo al crearla; es W1.5 (`contexto de ejecución confiable`), dueño `faberloom-learning`. En este despliegue de un solo dueño no escala entre inquilinos; sí permite que una sesión creada con el `cwd` de otro Space afirme esa identidad.
+- **Identidad por `cwd`.** La sesión afirma su agente por su directorio de trabajo. El canal MCP ya está confinado: un token con Space solo crea o envía sesiones dentro del workspace de ese Space (`faberloom_session_create`/`_send`). Queda la sesión web del propio dueño, que elige su workspace; en un despliegue de un solo dueño no escala entre inquilinos. La vinculación fuerte (`spaceId`/`agentId` en la metadata de la sesión) es W1.5, dueño `faberloom-learning`.
 - **Catálogo generado.** `api-catalog.ts` se sincronizó a mano porque `gen-cordis-api` falla por 30 violaciones de tipos ajenas. La deuda queda con dueño del catálogo.
 - **Presupuesto y modelo del subagente temporal.** `spent` y `primary` siguen viniendo del llamador; es E4 (costo y autonomía), no autoridad de delegación.
 - **`faberloom_agents_list` entre Spaces.** Lista nombres de agentes de todos los Spaces; el aislamiento de lectura es W1.5.

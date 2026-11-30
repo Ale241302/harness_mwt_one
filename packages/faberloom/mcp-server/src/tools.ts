@@ -297,6 +297,41 @@ function workspaces(context: Context): WorkspaceFacade {
   return service as WorkspaceFacade
 }
 
+/** Compare one path with a workspace root after separator normalization. */
+function isInside(path: string, root: string): boolean {
+  const canonical = (value: string): string => {
+    const trimmed = value.length > 1 && (value.endsWith('/') || value.endsWith('\\')) ? value.slice(0, -1) : value
+    const slashed = trimmed.replaceAll('\\', '/')
+    return process.platform === 'win32' ? slashed.toLowerCase() : slashed
+  }
+  const wanted = canonical(path)
+  const base = canonical(root)
+  return wanted === base || wanted.startsWith(`${base}/`)
+}
+
+/**
+ * Resolve the one workspace a Space-scoped token may open or message. A token
+ * without a Space scope keeps the owner's full surface; a token with one never
+ * reaches another Space's working directory.
+ */
+async function scopedWorkspace(
+  context: Context,
+  ownerId: string,
+  companyId: string | undefined,
+  spaceId: string,
+): Promise<WorkspaceRow> {
+  const spaces = context.faberloomSpaces
+  if (spaces === undefined) throw new Error('the spaces service is not mounted in this process')
+  const actor = { id: ownerId, role: 'client_b2b', companyId, readOnly: false }
+  const space = (await spaces.list(actor)).find(entry => String(entry.id) === spaceId)
+  if (space === undefined) throw new Error('the token is scoped to a Space this identity cannot read')
+  const workspaceId = space.workspaceId
+  if (workspaceId === undefined) throw new Error('the Space has no mirrored workspace; the session must be created from the owner surface')
+  const workspace = workspaces(context).list().find(entry => entry.id === workspaceId)
+  if (workspace === undefined) throw new Error('the Space workspace is not registered in this process')
+  return workspace
+}
+
 /** Resolve the core session controller. */
 function sessions(context: Context): SessionFacade {
   const service = (context as unknown as { get(name: string): unknown }).get('sessionController')
@@ -3124,10 +3159,20 @@ const CATALOGUE: readonly CatalogueEntry[] = [
         },
       },
     },
-    run: async (context, _ownerId, args) => {
-      const workspaceId = optional(args, 'workspaceId')
+    run: async (context, ownerId, args, companyId, spaceId) => {
+      let workspaceId = optional(args, 'workspaceId')
       const cwd = optional(args, 'cwd')
       const agentPreset = optional(args, 'agentPreset')
+      if (spaceId !== undefined) {
+        const workspace = await scopedWorkspace(context, ownerId, companyId, spaceId)
+        if (workspaceId !== undefined && workspaceId !== workspace.id) {
+          throw new Error('the token is scoped to another Space')
+        }
+        if (cwd !== undefined && !isInside(cwd, workspace.path)) {
+          throw new Error('the token is scoped to another Space')
+        }
+        workspaceId = workspace.id
+      }
       if (workspaceId !== undefined && workspaces(context).list().every(entry => entry.id !== workspaceId)) {
         throw new Error(`workspace ${workspaceId} not found`)
       }
@@ -3154,15 +3199,24 @@ const CATALOGUE: readonly CatalogueEntry[] = [
         },
       },
     },
-    run: async (context, _ownerId, args) => {
+    run: async (context, ownerId, args, companyId, spaceId) => {
+      const sessionId = required(args, 'sessionId')
+      if (spaceId !== undefined) {
+        const workspace = await scopedWorkspace(context, ownerId, companyId, spaceId)
+        const listed = await sessions(context).list({}, new AbortController().signal)
+        const target = listed.items.find(item => item.sessionId === sessionId)
+        if (target === undefined || target.cwd === undefined || !isInside(target.cwd, workspace.path)) {
+          throw new Error('the token is scoped to another Space')
+        }
+      }
       const mode = optional(args, 'mode') === 'steer' ? 'steer' : 'queue'
       const accepted = await sessions(context).prompt({
         requestId: randomUUID(),
-        sessionId: required(args, 'sessionId'),
+        sessionId,
         mode,
         content: [{ type: 'text', text: required(args, 'text') }],
       }, new AbortController().signal)
-      return { accepted: accepted.accepted, sessionId: required(args, 'sessionId'), mode }
+      return { accepted: accepted.accepted, sessionId, mode }
     },
   },
   // ── Routines (full CRUD) ───────────────────────────────────────────
