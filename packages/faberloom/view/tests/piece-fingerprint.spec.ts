@@ -24,11 +24,15 @@ describe('W1.4a piece fingerprint', () => {
     const current = item()
     const approve = vi.fn()
     const view = harness({ get: async () => current, saveEdits: vi.fn(), approve })
+    const reviewed = approveInput(current)
 
-    await expect(view.boardApprove('item-1', approveInput(current, 'fingerprint-vieja')))
+    await expect(view.boardApprove('item-1', { ...reviewed, expectedFingerprint: 'fingerprint-vieja' }))
       .rejects.toThrow('APPROVAL_FINGERPRINT_STALE')
-    await expect(view.boardApprove('item-1', { ...approveInput(current), expectedFingerprint: undefined }))
-      .rejects.toThrow('APPROVAL_FINGERPRINT_REQUIRED')
+    await expect(view.boardApprove('item-1', {
+      expectedRowVersion: reviewed.expectedRowVersion,
+      expectedArtifactVersion: reviewed.expectedArtifactVersion,
+      expectedArtifactHash: reviewed.expectedArtifactHash,
+    })).rejects.toThrow('APPROVAL_FINGERPRINT_REQUIRED')
     expect(approve).not.toHaveBeenCalled()
   })
 
