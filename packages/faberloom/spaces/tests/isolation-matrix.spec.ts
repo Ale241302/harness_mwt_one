@@ -69,6 +69,9 @@ describe('W1.5 space read isolation', () => {
     expect(text).not.toContain('secreto-a1')
     expect(text).not.toContain('memoria privada')
     expect((await spaces.list(B1)).map(space => space.id)).toEqual([b1.id])
+    // A colleague in the same company is another owner: still foreign.
+    await expect(spaces.get(A2, a1.id)).rejects.toThrow()
+    expect((await spaces.list(A2)).map(space => space.id)).not.toContain(a1.id)
   })
 
   it('keeps memory inside the readable subtree', async () => {

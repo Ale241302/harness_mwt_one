@@ -2,48 +2,50 @@
 
 - Ola: W1.5 — E1
 - Contrato: `contracts/W1.5.md`
-- Commit: pendiente de publicar.
-- Estado: en revisión.
+- Estado: en segunda revisión.
 
 ## 1 — Qué cambió
 
-1. **Procedencia durable de la sesión.** Al resolver su Space por primera vez, la sesión apunta `faberloom/session-scope` con `spaceId` y `agentId`. La proyección `faberloomSessionScope` lo pliega al reabrir y `resolveSpace` la lee **antes** que `cwd`. El primer evento gana: un duplicado o una repetición no mueve la sesión a otro Space.
-2. **Cuarentena por procedencia contradictoria.** Si el Space registrado ya no existe, no es legible, o su workspace ya no es el `cwd` de la sesión, la sesión no recibe ámbito, se registra el conflicto y toda tool de producto que lea rutas se deniega. No hay repliegue al Space que hoy ocupa la carpeta.
-3. **Consistencia Space-agente.** Un Space cuyo `agentId` apunta a un agente que pertenece a otro Space no compone esa persona, tools ni credencial: la sesión conserva la composición de despliegue y el conflicto queda en el log.
+1. **Procedencia durable de la sesión.** Al resolver su Space por primera vez, la sesión apunta `faberloom/session-scope` con `spaceId` y `agentId`. La proyección `faberloomSessionScope` lo pliega al reabrir y `resolveSpace` la lee **antes** que `cwd`. El primer evento gana: una repetición no mueve la sesión a otro Space. El evento está en el vocabulario persistente generado (`known-event-types.ts`, catálogo y esquema), con su acta en `docs/persistence-changes/2026-11-30-session-scope-event.md`.
+2. **Cuarentena por procedencia contradictoria.** Si el Space registrado ya no existe, no es legible, o su workspace ya no es el `cwd`, la sesión no recibe ámbito, se borra la caché y un listener de servicio `tools/pre-execute` **deniega toda tool** de esa sesión, con cualquier rol. No hay repliegue al Space que hoy ocupa la carpeta.
+3. **Consistencia Space-agente.** Un Space cuyo `agentId` apunta a un agente que pertenece a otro Space no compone esa persona, tools ni credencial; la sesión conserva la composición de despliegue y el conflicto se registra.
 4. **Menciones confinadas al ámbito.** `@Agente` solo enruta si el agente pertenece a un Space legible por la sesión (propio, descendientes o concedido). Un agente de otro Space se ignora; un agente global sin `spaceId` sigue disponible.
-5. **Corte de contexto del borrador.** Un `updateDraft` que omite `spaceId` conserva el guardado; antes lo borraba y el borrador caía a la política del propietario. La política de autoenvío se lee por el Space del borrador.
+5. **Lectura de Spaces acotada por sesión.** `readableSpaceIds(agent)` expone el conjunto legible; las tools `spaces_get`, `effective_context`, `list_files`, `read_file`, `reference`, `memory_list` y `remember` exigen que el id esté en el conjunto; `spaces_list`, `find` y `memory_list` sin id filtran por él. Una sesión fuera de todo Space conserva la superficie del propietario; una lectura de ámbito fallida devuelve conjunto vacío y cierra el dato.
+6. **Borrador con Space.** Un borrador creado por el agente se estampa con `spaceIdFor(agent)`; un `updateDraft` que omite `spaceId` lo conserva (antes lo borraba y caía a la política del propietario).
 
-## 2 — Cómo se prueba
-
-- `session-agent/tests/space-scope.spec.ts` (nuevo, 9 pruebas): registra la procedencia una vez; la lee antes que `cwd`; el Space registrado gana sobre otro que reclame la misma carpeta; cuarentena por Space borrado y por carpeta cambiada, con tool denegada; no registra procedencia fuera de todo Space; rechaza un agente de otro Space; enruta la mención del descendiente legible e ignora la de otro Space; filtro puro acepta propio/descendiente/concedido y rechaza al hermano.
-- `session-agent/tests/session-agent.spec.ts` (75 pruebas): la composición, el ámbito, los grants y el guard de credenciales siguen verdes con la proyección nueva.
-- `spaces/tests/isolation-matrix.spec.ts` (nuevo, 5 pruebas): matriz A1/A2/B1; listar, leer por id, memoria, contexto efectivo y búsqueda solo devuelven lo legible; una lectura ajena no arrastra título, contexto ni memoria.
-- `access/tests/space-isolation-v22.spec.ts` (extendida, 8 pruebas): una concesión no cruza a otro Space del mismo dueño, a otro tenant, a otro agente ni a otra acción.
-- `connections/tests/context-cut.spec.ts` (nuevo, 4 pruebas): el borrador conserva su Space al actualizarse; un cambio explícito sí lo mueve; la política de A no autoriza un borrador de B; un borrador sin Space usa solo la política del propietario.
-
-## 3 — Corrida
+## 2 — Corridas
 
 ```text
 corepack pnpm exec vitest run \
   packages/faberloom/session-agent/tests \
-  packages/faberloom/access/tests \
+  packages/faberloom/tool-faberloom/tests \
   packages/faberloom/spaces/tests \
-  packages/faberloom/connections/tests
+  packages/faberloom/access/tests \
+  packages/faberloom/connections/tests \
+  packages/session/session-persistence/tests
 
-Test Files  27 passed (27)
-Tests       334 passed (334)
+Test Files  53 passed (53)
+Tests       586 passed (586)
 ```
 
-Regresión de vecinos (session-agent, access, spaces, connections, context, mcp-server, view, board):
+- `session-agent/tests`: 8 archivos, 139 pruebas (13 en `space-scope.spec.ts`).
+- `access/tests/space-isolation-v22.spec.ts`: 7 pruebas.
+- `spaces/tests/isolation-matrix.spec.ts`: 5 pruebas.
+- `connections/tests/context-cut.spec.ts`: 4 pruebas.
+- `tool-faberloom/tests/spaces-read-isolation.spec.ts`: 5 pruebas.
+- `tsc -b` de session-agent, tool-faberloom, spaces, access y connections en 0.
+- `verify-persistence-catalog` y `verify-persistence-changes`: 63 raíces contra 6 registros; el evento nuevo está declarado y el catálogo al día.
 
-```text
-Test Files  1 failed | 106 passed (107)
-Tests       1 failed | 1193 passed | 3 skipped (1197)
-```
+Regresión de vecinos (session-agent, access, spaces, connections, context, mcp-server, view, board) medida antes de esta ronda: 1193 verdes y una falla de red en `mcp-server/tests/oauth.spec.ts` (`ECONNRESET`) que pasó al repetirla sola. No se repite aquí para no narrar una cifra no reproducible; la corrida de arriba es la del cambio.
 
-La única falla fue `mcp-server/tests/oauth.spec.ts` con `read ECONNRESET` en una prueba que consulta una revisión publicada; al repetirla sola pasó (19/19). Es una falla de red, no del cambio.
+## 3 — Cómo se prueba
 
-`tsc -b` de session-agent, access, spaces y connections en 0.
+- `space-scope.spec.ts`: registra la procedencia una vez; la lee antes que `cwd`; el Space registrado gana sobre otro que reclame la carpeta; cuarentena por Space borrado y por carpeta cambiada; **la tool se deniega por el pipeline `tools/pre-execute`** y una sana pasa; no registra procedencia fuera de todo Space; rechaza un agente de otro Space; mención del descendiente legible enrutada y la de otro Space ignorada; filtro puro propio/descendiente/concedido; **el validador de persistencia acepta el log escrito** y sigue rechazando un tipo desconocido; el fold conserva el primer evento.
+- `spaces-read-isolation.spec.ts`: las cuatro tools por id rechazan otro Space; lista, búsqueda y memoria sin id filtran; la sesión fuera de Space conserva la superficie del propietario; un ámbito vacío cierra la lectura.
+- `isolation-matrix.spec.ts`: matriz A1/A2/B1 sobre el servicio real (listar, leer por id, memoria, contexto, búsqueda).
+- `space-isolation-v22.spec.ts`: la concesión no cruza a otro Space del mismo dueño, a otro tenant, a otro agente ni a otra acción.
+- `context-cut.spec.ts`: el borrador conserva su Space al actualizarse; un cambio explícito lo mueve; la política de A no autoriza un borrador de B; un borrador sin Space usa solo la política del propietario.
+- `draft-tools.spec.ts`: la tool estampa el Space de la sesión y no lo inventa fuera de un Space.
 
 ## 4 — Matriz A1/A2/B1
 
@@ -55,17 +57,22 @@ La única falla fue `mcp-server/tests/oauth.spec.ts` con `read ECONNRESET` en un
 | `effectiveContext` de B1 | — | — | moneda USD; sin `margen` de A1 |
 | `find` | solo A1 | solo A2 | solo B1 |
 | Concesión de A1 | autoriza A1 | no | no |
+| Herramienta por id desde una sesión de A | A1 | denegado | denegado |
 
 ## 5 — Límites
 
-- Un solo propietario: el dueño administra todos sus Spaces; el aislamiento es por sesión y por agente, no por persona. La metadata multiusuario sigue siendo la decisión de W1.1.
-- La procedencia es por sesión; una concesión no se hereda a una sesión hija.
+- Un solo propietario: la sesión es la frontera de confianza. La metadata multiusuario por persona sigue fuera de alcance; un segundo usuario exige sesiones propias y tokens con Space.
+- La procedencia es por sesión y no se hereda a una sesión hija; una concesión de lectura vale para la sesión.
 - Las sesiones anteriores resuelven por `cwd` una vez y registran la procedencia; no hay migración de eventos.
-- La cuarentena deniega las tools de producto (rol restringido); no desmonta la sesión ni borra su historial.
-- El índice de conocimiento cachea el corpus global del Knowledge Hub, no material de un Space.
-- Cobertura medida: `session-agent/src/index.ts` 97,6 % de líneas; lo no cubierto son ramas de credenciales y de `describeSpace` anteriores a esta ola. `connections/src/index.ts` mide 72,8 % con su suite completa por caminos SMTP que no se ejercitan sin servidor. El gate `test:coverage` del repo sigue rojo por esas ramas, igual que en W1.4b; la deuda queda con dueño (`faberloom-qa`).
+- La cuarentena deniega tools; no desmonta la sesión ni borra su historial.
+- Una mención a un agente **global** (sin `spaceId`) de otro propietario no se distingue por dueño; en el despliegue de un solo dueño es inalcanzable.
+- El índice de conocimiento cachea el corpus global del Knowledge Hub, no material de un Space; se invalida al reiniciar.
+- `DurableOperationStore` y la deuda de cobertura de W1.4b no cambian aquí.
+- Cobertura medida: `session-agent/src/index.ts` 97,6 % de líneas; lo no cubierto son ramas de credenciales y `describeSpace` anteriores a esta ola. `connections/src/index.ts` mide 72,8 % con su suite completa por caminos SMTP sin servidor. `test:coverage` sigue rojo por esas ramas; deuda con dueño (`faberloom-qa`).
 - `board`, `view` y la Mesa quedan en W1.6.
 
 ## 6 — Revisión
 
-- Pendiente: revisión de código y de seguridad independientes. La firma del acta es del CEO; el autor no firma su propio cierre.
+- Primera ronda: `NEEDS_WORK` de código y de seguridad. Bloqueos: el evento no estaba en el vocabulario persistente (el log no reabría); la cuarentena no tenía guardia desplegada; las tools que leen Spaces por id no consultaban el ámbito de sesión; el borrador del agente no llevaba Space.
+- Corregido en esta ronda: catálogo y acta de persistencia con prueba de reapertura real; guardia de servicio independiente del rol y del `install`, probada por `tools/pre-execute`; `readableSpaceIds` y `spaceIdFor` aplicados a las tools y al borrador; errores de `spaces.get` registrados; `spaceId` vacío tratado como ausencia; agente global con prueba; README y Agent Note.
+- Segunda ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.

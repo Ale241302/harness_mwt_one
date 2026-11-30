@@ -308,6 +308,24 @@ describe('faberloom draft agent tools', () => {
     expect(tools.get('faberloom_email_draft_restore')).toBeDefined()
   })
 
+  it('stamps the draft with the Space the session resolved to', async () => {
+    const connections = new FakeConnections()
+    const spaceIdFor = vi.fn(async () => 'sp-a')
+    const tools = toolsFor(connections, {}, CONFIG, { faberloomSessionAgent: { spaceIdFor } })
+    const draft = tools.get('faberloom_email_draft')!
+    await execute(draft, { to: 'a@b.c', subject: 'Proforma', text: 'Cuerpo' }, { agent: { session: { id: 'session-1' } } })
+    expect(spaceIdFor).toHaveBeenCalledOnce()
+    expect(connections.saveCalls.at(-1)?.spaceId).toBe('sp-a')
+  })
+
+  it('leaves the draft without a Space when the session is outside every Space', async () => {
+    const connections = new FakeConnections()
+    const tools = toolsFor(connections, {}, CONFIG, { faberloomSessionAgent: { spaceIdFor: async () => undefined } })
+    const draft = tools.get('faberloom_email_draft')!
+    await execute(draft, { to: 'a@b.c', subject: 'Proforma', text: 'Cuerpo' })
+    expect(connections.saveCalls.at(-1)?.spaceId).toBeUndefined()
+  })
+
   it('reads only the actor draft and returns attachment metadata without bytes', async () => {
     const connections = new FakeConnections()
     const draft = await connections.seed(OWNER, {

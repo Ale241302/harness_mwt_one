@@ -176,7 +176,7 @@ const spaceScopeStateSchema = zod.object({
  * so a later replay or a forged duplicate cannot move a session to another
  * Space. It is read before `cwd` on every reopen.
  */
-const spaceScopeProjection = {
+export const spaceScopeProjection = {
   key: 'faberloomSessionScope',
   stateVersion: 1,
   stateSchema: spaceScopeStateSchema,
@@ -395,6 +395,8 @@ export class FaberLoomSessionAgent extends Service {
   private readonly resolved = new Map<Agent, { readonly space: FaberLoomSpace; readonly cwd: string }>()
   /** Sessions whose recorded provenance contradicts their folder, with the reason. */
   private readonly quarantined = new Map<Agent, string>()
+  /** Sessions whose scope read failed; their tools fail closed instead of open. */
+  private readonly scopeFailed = new Set<Agent>()
   /** The last rendered scope of each live Space session. */
   private readonly scopes = new Map<Agent, SpaceScope>()
   /** Serializes scope refreshes per agent, so a burst of steps reads once. */
@@ -439,6 +441,23 @@ export class FaberLoomSessionAgent extends Service {
       scope.sessionProjections.register(spaceReadGrantsProjection)
       scope.sessionProjections.register(spaceScopeProjection)
     })
+    // A session whose provenance contradicts its folder keeps its tools but
+    // every call is refused, whatever the role: the cached scope was dropped,
+    // so no surface can decide on its behalf. The guard lives at the service,
+    // not inside the per-agent install, because install returns before it when
+    // the Space cannot be resolved.
+    ctx.effect(
+      () => ctx.on('tools/pre-execute', async (exec, next) => {
+        if (exec.agent === undefined) return next()
+        const blocked = this.quarantined.get(exec.agent)
+        if (blocked === undefined) return next()
+        return {
+          kind: 'deny',
+          reason: `faberloom: esta sesión no puede ejecutar tools porque su procedencia no coincide con su carpeta (${blocked}).`,
+        }
+      }),
+      'faberloom.quarantineGuard',
+    )
     if (this.restricted) {
       ctx.effect(
         () => ctx.on('llm/stream', (options, next) => this.guardStream(options, next)),
@@ -600,6 +619,7 @@ export class FaberLoomSessionAgent extends Service {
       this.routes.delete(agent)
       this.resolved.delete(agent)
       this.quarantined.delete(agent)
+      this.scopeFailed.delete(agent)
       this.scopes.delete(agent)
       this.compositionScopes.delete(agent)
       this.agentBySession.delete(agent.session.id)
@@ -779,6 +799,40 @@ export class FaberLoomSessionAgent extends Service {
   }
 
   /**
+   * The Space the session is bound to, when it resolved one. A quarantined or
+   * unbound session returns `undefined`; callers must not infer a Space from
+   * `cwd` on their own.
+   * @param agent - the session's agent.
+   * @returns the bound Space id, or `undefined`.
+   */
+  async spaceIdFor(agent: Agent): Promise<string | undefined> {
+    const scope = await this.scopeFor(agent)
+    return scope?.space.id
+  }
+
+  /**
+   * The Space ids the calling session may read: its own Space, every descendant,
+   * and the granted subtrees. `undefined` means the session is not bound to a
+   * Space (owner or staff surface); an empty set means its scope could not be
+   * resolved or its provenance contradicts its folder, so Space data is denied.
+   * @param agent - the session's agent.
+   * @returns the readable ids, or `undefined` outside a Space session.
+   */
+  async readableSpaceIds(agent: Agent): Promise<ReadonlySet<string> | undefined> {
+    if (this.quarantined.has(agent)) return new Set()
+    const scope = await this.scopeFor(agent)
+    if (scope === undefined) return this.scopeFailed.has(agent) ? new Set() : undefined
+    const ids = new Set<string>()
+    const walk = (node: SpaceScopeNode): void => {
+      ids.add(node.id)
+      for (const child of node.children) walk(child)
+    }
+    walk(scope.space)
+    for (const granted of scope.granted) walk(granted)
+    return ids
+  }
+
+  /**
    * Read one Space subtree for a tool result. The caller authorizes the read
    * first: a Space in the session's own subtree needs no grant, and one outside
    * it is recorded through {@link grantRead}.
@@ -935,7 +989,11 @@ export class FaberLoomSessionAgent extends Service {
       if (this.resolved.get(agent) === undefined) return
       const scope = await readSpaceScope(this.scopeInput(resolved, agent.session))
       if (scope !== undefined) this.scopes.set(agent, scope)
+      this.scopeFailed.delete(agent)
     }).catch((error: unknown) => {
+      // A scope that could not be read denies Space data instead of falling
+      // back to the owner's full surface.
+      this.scopeFailed.add(agent)
       this.ctx.logger.warn(`faberloom: no se pudo leer el ámbito del Space de la sesión: ${String(error)}`)
     })
     this.scopeTails.set(agent, run)
@@ -965,8 +1023,8 @@ export class FaberLoomSessionAgent extends Service {
       let space: FaberLoomSpace
       try {
         space = await spaces.get(this.actor(), recorded as FaberLoomSpaceId)
-      } catch {
-        this.quarantine(agent, `el Space registrado ${recorded} ya no es legible`)
+      } catch (error: unknown) {
+        this.quarantine(agent, `el Space registrado ${recorded} no se pudo leer: ${error instanceof Error ? error.message : String(error)}`)
         return undefined
       }
       const workspace = space.workspaceId === undefined
@@ -995,7 +1053,8 @@ export class FaberLoomSessionAgent extends Service {
   private recordedScope(session: Session): string | undefined {
     const projections = this.ctx.get('sessionProjections')
     const state = projections?.stateOf(session, 'faberloomSessionScope')
-    return state?.spaceId ?? undefined
+    const spaceId = state?.spaceId
+    return spaceId === null || spaceId === '' ? undefined : spaceId
   }
 
   /**

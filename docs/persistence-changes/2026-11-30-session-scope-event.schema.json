@@ -1,0 +1,92 @@
+{
+  "formatVersion": 1,
+  "roots": [
+    {
+      "key": "event:faberloom/session-scope",
+      "kind": "event",
+      "event": "faberloom/session-scope",
+      "surface": false,
+      "digest": "db7b403f6337811f980d07a902d5890b0d320d3cb0ef57c65c30b57ec99fa202",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "data",
+                "type": 1,
+                "optional": false
+              },
+              {
+                "name": "ignorable",
+                "type": 5,
+                "optional": true
+              },
+              {
+                "name": "seq",
+                "type": 6,
+                "optional": false
+              },
+              {
+                "name": "time",
+                "type": 6,
+                "optional": false
+              },
+              {
+                "name": "type",
+                "type": 7,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "agentId",
+                "type": 2,
+                "optional": false
+              },
+              {
+                "name": "spaceId",
+                "type": 4,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "union",
+            "types": [
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "primitive",
+            "type": "null"
+          },
+          {
+            "kind": "primitive",
+            "type": "string"
+          },
+          {
+            "kind": "literal",
+            "value": true
+          },
+          {
+            "kind": "primitive",
+            "type": "number"
+          },
+          {
+            "kind": "literal",
+            "value": "faberloom/session-scope"
+          }
+        ]
+      }
+    }
+  ],
+  "types": []
+}

@@ -13,8 +13,9 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
-import FaberLoomSessionAgent, { mentionsReachableAgent } from '../src/index.ts'
+import FaberLoomSessionAgent, { mentionsReachableAgent, spaceScopeProjection } from '../src/index.ts'
 import type { SpaceScope, SpaceScopeNode } from '../src/scope.ts'
+import { validateStoredEvents } from '../../../session/session-persistence/src/storage-contract.ts'
 import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
 
 const OWNER = 'owner@test'
@@ -192,6 +193,42 @@ describe('W1.5 durable session provenance', () => {
     expect(service.denyForeignRead(captured.agent, 'read', { file_path: '/home/SICOP/nota.txt' })).toContain('procedencia')
   })
 
+  it('denies every tool through the pre-execute pipeline when quarantined', async () => {
+    const captured = await harness({
+      cwd: '/home/SICOP',
+      recorded: { spaceId: 'sp-costa', agentId: null },
+    })
+    const exec = {
+      token: Symbol('tool'),
+      callId: 'call-1',
+      name: 'read',
+      arguments: { file_path: '/home/SICOP/nota.txt' },
+      agent: captured.agent,
+      signal: new AbortController().signal,
+    }
+    const decision = await (captured.ctx as unknown as {
+      waterfall(context: unknown, name: string, exec: unknown, next: () => Promise<unknown>): Promise<unknown>
+    }).waterfall(captured.ctx, 'tools/pre-execute', exec, async () => ({ kind: 'allow' }))
+    expect(decision).toMatchObject({ kind: 'deny' })
+    expect(String((decision as { reason: string }).reason)).toContain('procedencia')
+  })
+
+  it('allows tools through the pipeline when the provenance matches', async () => {
+    const captured = await harness({ cwd: '/home/SICOP' })
+    const exec = {
+      token: Symbol('tool'),
+      callId: 'call-2',
+      name: 'read',
+      arguments: { file_path: '/home/SICOP/nota.txt' },
+      agent: captured.agent,
+      signal: new AbortController().signal,
+    }
+    const decision = await (captured.ctx as unknown as {
+      waterfall(context: unknown, name: string, exec: unknown, next: () => Promise<unknown>): Promise<unknown>
+    }).waterfall(captured.ctx, 'tools/pre-execute', exec, async () => ({ kind: 'allow' }))
+    expect(decision).toEqual({ kind: 'allow' })
+  })
+
   it('quarantines a session whose recorded Space is no longer readable', async () => {
     const captured = await harness({
       cwd: '/home/SICOP',
@@ -289,6 +326,31 @@ describe('W1.5 mention isolation', () => {
     const agent = await create('mention-foreign')
     await drive(agent, '@Colombia hola')
     expect(lastRequest(adapter)).toEqual({ provider: 'deployment', model: 'default-model', credentialRef: undefined })
+  })
+
+  it('writes a scope event the persistence validator accepts on reopen', async () => {
+    const { create } = await host()
+    const agent = await create('persist-scope')
+    await drive(agent, 'hola')
+    const events = [...agent.session.snapshotEvents()]
+    expect(events.some(event => event.type === 'faberloom/session-scope')).toBe(true)
+    expect(() => validateStoredEvents(agent.session.header, events)).not.toThrow()
+    // The validator is really running: an unknown type still refuses the log.
+    expect(() => validateStoredEvents(agent.session.header, [
+      { type: 'faberloom/unknown-probe', seq: 0, time: 1, data: {} } as never,
+    ])).toThrow(/unknown to this harness/u)
+  })
+
+  it('folds the first recorded scope and ignores a later one', async () => {
+    const init = spaceScopeProjection.init()
+    const first = spaceScopeProjection.apply(init, {
+      type: 'faberloom/session-scope', data: { spaceId: 'sp-a', agentId: 'agent-a' },
+    } as never)
+    const second = spaceScopeProjection.apply(first, {
+      type: 'faberloom/session-scope', data: { spaceId: 'sp-b', agentId: 'agent-b' },
+    } as never)
+    expect(first).toEqual({ spaceId: 'sp-a', agentId: 'agent-a' })
+    expect(second).toEqual({ spaceId: 'sp-a', agentId: 'agent-a' })
   })
 })
 

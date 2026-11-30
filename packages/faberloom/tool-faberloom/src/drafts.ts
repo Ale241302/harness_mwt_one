@@ -666,11 +666,19 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
         text: `Draft "${value.subject}" (${value.id}) is ready for owner review at revision ${value.revision}; initial history revision ${String(value.historyRevision)}. No mail was sent.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
       const identity = draftActor(config)
       if (identity.readOnly) throw readOnly()
       const owner = identity.id
       const service = connections(ctx)
+      // The draft belongs to the Space the session resolved to. A session
+      // outside every Space keeps the owner-wide policy; a quarantined one
+      // resolves no Space and its tools are denied before reaching this point.
+      const spaceAgent = (ctx.get('faberloomSessionAgent') as
+        | { spaceIdFor?(agent: unknown): Promise<string | undefined> }
+        | undefined)
+      const caller = (exec as { agent?: unknown } | undefined)?.agent
+      const spaceId = caller === undefined ? undefined : await spaceAgent?.spaceIdFor?.(caller)
       const origin = args.originId === undefined ? null : parseMcpOrigin(args.originId)
       if (args.originId !== undefined && origin === null) throw mcpOriginInvalid()
       if (origin !== null && args.attachFromUid !== undefined) {
@@ -725,6 +733,7 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
       const attached = await sourceAttachments(ctx, config, owner, args)
       const draft = await service.saveDraft(owner, {
         to: addresses(args.to),
+        ...spaceId === undefined ? {} : { spaceId },
         ...args.cc === undefined ? {} : { cc: addresses(args.cc) },
         ...args.bcc === undefined ? {} : { bcc: addresses(args.bcc) },
         subject: args.subject,

@@ -4852,6 +4852,92 @@
       }
     },
     {
+      "key": "event:faberloom/session-scope",
+      "kind": "event",
+      "event": "faberloom/session-scope",
+      "surface": false,
+      "digest": "db7b403f6337811f980d07a902d5890b0d320d3cb0ef57c65c30b57ec99fa202",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "data",
+                "type": 1,
+                "optional": false
+              },
+              {
+                "name": "ignorable",
+                "type": 5,
+                "optional": true
+              },
+              {
+                "name": "seq",
+                "type": 6,
+                "optional": false
+              },
+              {
+                "name": "time",
+                "type": 6,
+                "optional": false
+              },
+              {
+                "name": "type",
+                "type": 7,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "agentId",
+                "type": 2,
+                "optional": false
+              },
+              {
+                "name": "spaceId",
+                "type": 4,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "union",
+            "types": [
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "primitive",
+            "type": "null"
+          },
+          {
+            "kind": "primitive",
+            "type": "string"
+          },
+          {
+            "kind": "literal",
+            "value": true
+          },
+          {
+            "kind": "primitive",
+            "type": "number"
+          },
+          {
+            "kind": "literal",
+            "value": "faberloom/session-scope"
+          }
+        ]
+      }
+    },
+    {
       "key": "event:faberloom/space-read-grant",
       "kind": "event",
       "event": "faberloom/space-read-grant",
@@ -14863,7 +14949,7 @@
         "event:faberloom/usage-mode.data"
       ],
       "sources": [
-        "packages/faberloom/session-agent/src/index.ts:115"
+        "packages/faberloom/session-agent/src/index.ts:125"
       ]
     },
     {
@@ -35397,9 +35483,9 @@
         ]
       },
       "names": [
-        "SessionEventEnvelope[41].sourceEventSeqs",
-        "SessionEventEnvelope[54].sourceEventSeqs",
-        "SessionEventEnvelope[57].sourceEventSeqs",
+        "SessionEventEnvelope[42].sourceEventSeqs",
+        "SessionEventEnvelope[55].sourceEventSeqs",
+        "SessionEventEnvelope[58].sourceEventSeqs",
         "event:assistant/attempt.data.stream[0][0].dt",
         "event:assistant/attempt.data.stream[0][1].dt",
         "event:assistant/attempt.data.stream[0][2].dt",
@@ -39377,6 +39463,20 @@
       "sources": []
     },
     {
+      "digest": "76e67c6573b9c2ff018cce914808a46d6aead2c00ef96d91db678b702fae9fe3",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "literal",
+            "value": "faberloom/session-scope"
+          }
+        ]
+      },
+      "names": [],
+      "sources": []
+    },
+    {
       "digest": "77b8491f946edfc8cc77ebae3ba49183759da31ba2dfa83d4c9e9e618c4b91d2",
       "schema": {
         "root": 0,
@@ -40397,6 +40497,33 @@
       "sources": [
         "packages/core/session/src/types.ts:211"
       ]
+    },
+    {
+      "digest": "799231ac91869a6695666505343003905638e1b4d11349bff953d4dbfe3191ba",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "union",
+            "types": [
+              1,
+              2
+            ]
+          },
+          {
+            "kind": "primitive",
+            "type": "null"
+          },
+          {
+            "kind": "primitive",
+            "type": "string"
+          }
+        ]
+      },
+      "names": [
+        "event:faberloom/session-scope.data.agentId"
+      ],
+      "sources": []
     },
     {
       "digest": "79ddc907312f97cf9553d4841e8b3fc937097bd8d97900a790efad3c05255e99",
@@ -44817,9 +44944,9 @@
         ]
       },
       "names": [
-        "SessionEventEnvelope[41]",
-        "SessionEventEnvelope[54]",
-        "SessionEventEnvelope[57]"
+        "SessionEventEnvelope[42]",
+        "SessionEventEnvelope[55]",
+        "SessionEventEnvelope[58]"
       ],
       "sources": []
     },
@@ -56023,6 +56150,51 @@
       "sources": []
     },
     {
+      "digest": "d5341ebbd069ccf5764b07dbd48c6fe8729dce34cdd08842c3bc0cfafc346b50",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "agentId",
+                "type": 1,
+                "optional": false
+              },
+              {
+                "name": "spaceId",
+                "type": 3,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "union",
+            "types": [
+              2,
+              3
+            ]
+          },
+          {
+            "kind": "primitive",
+            "type": "null"
+          },
+          {
+            "kind": "primitive",
+            "type": "string"
+          }
+        ]
+      },
+      "names": [
+        "event:faberloom/session-scope.data"
+      ],
+      "sources": [
+        "packages/faberloom/session-agent/src/index.ts:118"
+      ]
+    },
+    {
       "digest": "d595ec73b32b016a6055333c67a5d646032b22e672da1d4a09c5b1ae398a093a",
       "schema": {
         "root": 0,
@@ -56776,6 +56948,92 @@
         ]
       },
       "names": [],
+      "sources": []
+    },
+    {
+      "digest": "db7b403f6337811f980d07a902d5890b0d320d3cb0ef57c65c30b57ec99fa202",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "data",
+                "type": 1,
+                "optional": false
+              },
+              {
+                "name": "ignorable",
+                "type": 5,
+                "optional": true
+              },
+              {
+                "name": "seq",
+                "type": 6,
+                "optional": false
+              },
+              {
+                "name": "time",
+                "type": 6,
+                "optional": false
+              },
+              {
+                "name": "type",
+                "type": 7,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "agentId",
+                "type": 2,
+                "optional": false
+              },
+              {
+                "name": "spaceId",
+                "type": 4,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "union",
+            "types": [
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "primitive",
+            "type": "null"
+          },
+          {
+            "kind": "primitive",
+            "type": "string"
+          },
+          {
+            "kind": "literal",
+            "value": true
+          },
+          {
+            "kind": "primitive",
+            "type": "number"
+          },
+          {
+            "kind": "literal",
+            "value": "faberloom/session-scope"
+          }
+        ]
+      },
+      "names": [
+        "event:faberloom/session-scope"
+      ],
       "sources": []
     },
     {
@@ -58735,7 +58993,7 @@
         "SessionEventEnvelope[39]",
         "SessionEventEnvelope[3]",
         "SessionEventEnvelope[40]",
-        "SessionEventEnvelope[42]",
+        "SessionEventEnvelope[41]",
         "SessionEventEnvelope[43]",
         "SessionEventEnvelope[44]",
         "SessionEventEnvelope[45]",
@@ -58748,9 +59006,10 @@
         "SessionEventEnvelope[51]",
         "SessionEventEnvelope[52]",
         "SessionEventEnvelope[53]",
-        "SessionEventEnvelope[55]",
+        "SessionEventEnvelope[54]",
         "SessionEventEnvelope[56]",
-        "SessionEventEnvelope[58]",
+        "SessionEventEnvelope[57]",
+        "SessionEventEnvelope[59]",
         "SessionEventEnvelope[5]",
         "SessionEventEnvelope[7]",
         "SessionEventEnvelope[8]",
@@ -59948,7 +60207,7 @@
         "event:faberloom/space-read-grant.data"
       ],
       "sources": [
-        "packages/faberloom/session-agent/src/index.ts:108"
+        "packages/faberloom/session-agent/src/index.ts:111"
       ]
     },
     {

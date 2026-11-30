@@ -726,6 +726,28 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
+   * The Space ids the calling session may read, when it is bound to a Space.
+   * `undefined` keeps the owner/staff surface: a session outside every Space
+   * resolves no scope and is not constrained here.
+   */
+  async function readableSpaceIds(exec: unknown): Promise<ReadonlySet<string> | undefined> {
+    const agent = (exec as { agent?: unknown } | undefined)?.agent
+    const service = ctx.get('faberloomSessionAgent') as
+      | { readableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined> }
+      | undefined
+    if (agent === undefined || service?.readableSpaceIds === undefined) return undefined
+    return await service.readableSpaceIds(agent)
+  }
+
+  /** Refuse reading one Space outside the calling session's readable scope. */
+  async function requireSpaceRead(exec: unknown, spaceId: string): Promise<void> {
+    const ids = await readableSpaceIds(exec)
+    if (ids !== undefined && !ids.has(spaceId)) {
+      throw new Error('faberloom: el agente no puede leer datos de otro espacio')
+    }
+  }
+
+  /**
    * Refuse writing or archiving data in a Space other than the caller's. The
    * owner session keeps the full surface.
    */
@@ -897,9 +919,11 @@ export function apply(ctx: Context, config: Config): void {
         text: `Product spaces: ${value.spaces.map(space => space.title).join(', ') || 'none'}.`,
       }],
     },
-    execute: async () => {
+    execute: async (_args, exec) => {
       const records = await spaces(ctx).list(actor(config))
-      return { spaces: records.map(space => ({ id: space.id, title: space.title, archived: space.archived })) }
+      const readable = await readableSpaceIds(exec)
+      const visible = readable === undefined ? records : records.filter(space => readable.has(String(space.id)))
+      return { spaces: visible.map(space => ({ id: space.id, title: space.title, archived: space.archived })) }
     },
     presentCall: () => ({ card: 'generic', title: 'List product spaces', kind: 'other', rawInput: {} }),
   }))
@@ -1030,7 +1054,8 @@ export function apply(ctx: Context, config: Config): void {
         text: value.found ? `Space ${value.title} (${value.id}).` : `No space ${value.id}.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireSpaceRead(exec, args.id)
       const space = await spaces(ctx).get(actor(config), args.id as FaberLoomSpaceId)
       return { found: true, id: space.id, title: space.title }
     },
@@ -1168,7 +1193,8 @@ export function apply(ctx: Context, config: Config): void {
         text: `Effective context: ${value.resolved.map(entry => entry.key).join(', ') || 'none'}; conflicts: ${value.conflicts.join(', ') || 'none'}; MWT directives: ${String(value.directives.length)}.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireSpaceRead(exec, args.id)
       const context = await spaces(ctx).effectiveContext(actor(config), args.id as FaberLoomSpaceId)
       return {
         resolved: Object.entries(context.resolved).map(([key, value]) => ({ key, value })),
@@ -1333,7 +1359,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Files: ${value.files.map(file => file.name).join(', ') || 'none'}.` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireSpaceRead(exec, args.id)
       const files = await spaces(ctx).listFiles(actor(config), args.id as FaberLoomSpaceId)
       return { files: files.map(file => ({ id: file.id, name: file.name, size: file.size })) }
     },
@@ -1359,8 +1386,9 @@ export function apply(ctx: Context, config: Config): void {
         text: `File ${value.name} (${value.mediaType}), ${String(Math.floor(value.contentBase64.length * 3 / 4))} bytes.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
       const file = await spaces(ctx).readFile(actor(config), args.fileId)
+      await requireSpaceRead(exec, String(file.spaceId))
       return { name: file.name, mediaType: file.mediaType, contentBase64: file.contentBase64 }
     },
     presentCall: args => ({ card: 'generic', title: 'Read space file', kind: 'other', rawInput: args }),
@@ -1401,9 +1429,11 @@ export function apply(ctx: Context, config: Config): void {
           : `Spaces que coinciden: ${value.matches.map(match => `${match.title} (${match.id}, score ${String(match.score)})`).join('; ')}.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
       const matches = await spaces(ctx).find(actor(config), args.query, args.limit ?? 10)
-      return { matches: matches.map(match => ({ id: match.id, title: match.title, score: match.score, reasons: [...match.reasons] })) }
+      const readable = await readableSpaceIds(exec)
+      const visible = readable === undefined ? matches : matches.filter(match => readable.has(String(match.id)))
+      return { matches: visible.map(match => ({ id: match.id, title: match.title, score: match.score, reasons: [...match.reasons] })) }
     },
     presentCall: args => ({ card: 'generic', title: 'Find product spaces', kind: 'other', rawInput: args }),
   }))
@@ -1479,7 +1509,8 @@ export function apply(ctx: Context, config: Config): void {
         ].join(' '),
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireSpaceRead(exec, args.id)
       const reference = await spaces(ctx).reference(actor(config), args.id as FaberLoomSpaceId)
       return {
         id: reference.space.id,
@@ -1707,6 +1738,7 @@ export function apply(ctx: Context, config: Config): void {
         render: (_args, value) => [{ type: 'text', text: `Remembered on ${value.id}: ${value.text}` }],
       },
       execute: async (args, exec) => {
+        await requireSpaceRead(exec, args.id)
         await requireSpaceData(exec, args.id)
         const entry = await spaces(ctx).remember(actor(config), args.text, [args.id as FaberLoomSpaceId])
         return { id: entry.id, text: entry.text }
@@ -1745,11 +1777,16 @@ export function apply(ctx: Context, config: Config): void {
           text: `Memory: ${value.entries.map(entry => entry.text).join(' | ') || 'none'}.`,
         }],
       },
-      execute: async (args) => {
+      execute: async (args, exec) => {
+        if (args.id !== undefined) await requireSpaceRead(exec, args.id)
+        const readable = await readableSpaceIds(exec)
         const entries = args.id === undefined
           ? await spaces(ctx).listMemory(actor(config))
           : await spaces(ctx).effectiveMemory(actor(config), args.id as FaberLoomSpaceId)
-        return { entries: entries.map(entry => ({ id: entry.id, text: entry.text, spaceIds: [...entry.spaceIds] })) }
+        const visible = args.id !== undefined || readable === undefined
+          ? entries
+          : entries.filter(entry => entry.spaceIds.some(id => readable.has(String(id))))
+        return { entries: visible.map(entry => ({ id: entry.id, text: entry.text, spaceIds: [...entry.spaceIds] })) }
       },
       presentCall: args => ({ card: 'generic', title: 'List space memory', kind: 'other', rawInput: args }),
     }))

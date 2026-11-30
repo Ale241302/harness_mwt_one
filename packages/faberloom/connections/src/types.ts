@@ -249,7 +249,7 @@ export interface EmailDraftInput {
   readonly inReplyTo?: string | null
   /** `Message-ID` chain the reply belongs to. */
   readonly references?: readonly string[]
-  /** Space the draft belongs to. */
+  /** Space the draft belongs to; omitted on update keeps the stored value. */
   readonly spaceId?: string | null
   /** UID of the originating mailbox message; omitted on update keeps the stored value. */
   readonly originUid?: string | null
