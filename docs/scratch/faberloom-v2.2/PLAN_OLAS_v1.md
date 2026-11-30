@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: proposed · Fase 0 cerrada (7 de 7); E1 arranca por W1.1
+status: proposed · Fase 0 cerrada (7 de 7); E1: W1.1–W1.3 cerradas; W1.4a siguiente
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -982,6 +982,24 @@ La segunda opción tiene menos superficie de riesgo y no retrasa E1. La primera 
 - No considera que pasar `check4.py` o `control.py` habilite un botón.
 - No promete que un correo salga exactamente una vez: si no hay confirmación, queda «Por verificar».
 - No adelanta la lectura entre espacios, el automático ni la restauración segura.
+
+## 14.5 · Estado de las olas de E1
+
+Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
+
+| Ola | Estado | Qué la sostiene | Evidencia |
+|---|---|---|---|
+| W1.1 | **CLOSED con límites** | Delegación falla cerrada; consulta y acción confinadas al Space; MCP con alcance de token | `evidence/W1.1/authority.md` |
+| W1.2 | **CLOSED** | Pausa como barrera en admisión, entre pasos y espera; reactivación con versión, causa, corrección y autoridad | `evidence/W1.2/pause.md` |
+| W1.3 | **CLOSED** | Convertir en rutina bloqueado; automático con historial sin ejecución; compartir denegado con revocación disponible | `evidence/W1.3/containment.md` |
+| W1.4a | Pendiente | Mínimo para aprobar, huella y lectura que decide | Contrato por escribir |
+| W1.4b | Pendiente | Contrato por operación | Contrato por escribir |
+| W1.5 | Pendiente | Aislamiento de espacios y contexto de ejecución confiable; recibe la identidad de sesión que W1.1 deja como límite | Contrato por escribir |
+| W1.6 | Pendiente | Mesa, archivar e incidente | Contrato por escribir |
+| W1.7 | Pendiente | «¿Dónde quedó?» con filas de E1 | Contrato por escribir |
+| W1.8 | Pendiente | Cierre de E1 | Contrato por escribir |
+
+**Límite que W1.5 hereda.** W1.1 dejó escrito que la identidad del llamador se resuelve por `cwd`. W1.5 debe persistir `spaceId`/`agentId` en la metadata de la sesión y validarla al crearla; hasta entonces, una sesión creada con el `cwd` de otro Space puede afirmar esa identidad dentro del mismo dueño.
 
 ## 15 · Arranque inmediato
 
