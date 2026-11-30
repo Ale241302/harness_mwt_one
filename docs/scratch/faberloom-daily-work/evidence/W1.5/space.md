@@ -25,14 +25,14 @@ corepack pnpm exec vitest run \
   packages/session/session-persistence/tests
 
 Test Files  53 passed (53)
-Tests       601 passed (601)
+Tests       604 passed (604)
 ```
 
 - `session-agent/tests`: 8 archivos, 145 pruebas (19 en `space-scope.spec.ts`).
 - `access/tests/space-isolation-v22.spec.ts`: 7 pruebas.
 - `spaces/tests/isolation-matrix.spec.ts`: 5 pruebas.
 - `connections/tests/context-cut.spec.ts`: 4 pruebas.
-- `tool-faberloom/tests/spaces-read-isolation.spec.ts`: 9 pruebas; `context-tools.spec.ts`: 7; `draft-tools.spec.ts`: 30.
+- `tool-faberloom/tests/spaces-read-isolation.spec.ts`: 9 pruebas; `context-tools.spec.ts`: 8; `draft-tools.spec.ts`: 30; `deny-v22.spec.ts`: incluye mover bajo padre ajeno y crear agente ajeno sin agente responsable.
 - `tsc -b` de session-agent, tool-faberloom, spaces, access y connections en 0.
 - `verify-persistence-catalog` y `verify-persistence-changes`: 63 raíces contra 6 registros; el evento nuevo está declarado y el catálogo al día.
 - La corrida completa se repitió dos veces con el mismo resultado.
@@ -43,6 +43,7 @@ Regresión de vecinos (session-agent, access, spaces, connections, context, mcp-
 
 - `space-scope.spec.ts`: registra la procedencia una vez; la lee antes que `cwd`; el Space registrado gana sobre otro que reclame la carpeta, aunque el otro aparezca primero en la lista; cuarentena por Space borrado y por carpeta cambiada; **la tool se deniega por el pipeline `tools/pre-execute`** y una sana pasa; una composición fallida se deniega también por el pipeline y una carpeta registrada sin Space conserva la superficie del propietario; una concesión de lectura entra en el conjunto legible pero no en el escribible; no registra procedencia fuera de todo Space; rechaza un agente de otro Space; mención del descendiente legible y del Space concedido enrutadas, la de otro Space ignorada; **el validador de persistencia acepta el log escrito** y sigue rechazando un tipo desconocido; el fold conserva el primer evento.
 - `spaces-read-isolation.spec.ts`: las cuatro tools por id rechazan otro Space; lista, búsqueda y memoria sin id filtran (una entrada sin Space sigue visible); la sesión fuera de Space conserva la superficie del propietario; un ámbito vacío cierra la lectura; archivar, actualizar, adjuntar y recordar se deniegan sin depender del binding por `cwd`; **una concesión de lectura autoriza leer pero no escribir** (archivar, actualizar, recordar, borrar memoria, enseñar y revocar); teachings y retrieve filtran y revocan por Space; borrar memoria de otro Space se deniega.
+- `deny-v22.spec.ts`: mover un Space bajo un padre ajeno y crear un agente en un Space ajeno se deniegan aunque el Space del llamador no tenga agente responsable.
 - `context-tools.spec.ts`: un contexto curado de otro Space no se lista, no se crea, no se actualiza y no se exporta; exportar sin Space desde una sesión ligada exige elegir uno legible; una concesión de lectura permite listar y exportar pero no crear, actualizar ni borrar; el contexto personal no se escribe desde una sesión de Space.
 - `isolation-matrix.spec.ts`: matriz A1/A2/B1 sobre el servicio real (listar, leer por id, memoria, contexto, búsqueda), incluido A2 contra A1.
 - `space-isolation-v22.spec.ts`: la concesión no cruza a otro Space del mismo dueño, a otro tenant, a otro agente ni a otra acción.
@@ -79,4 +80,5 @@ Regresión de vecinos (session-agent, access, spaces, connections, context, mcp-
 - Corregido en esta ronda: catálogo y acta de persistencia con prueba de reapertura real; guardia de servicio independiente del rol y del `install`, probada por `tools/pre-execute`; `readableSpaceIds` y `spaceIdFor` aplicados a las tools y al borrador; errores de `spaces.get` registrados; `spaceId` vacío tratado como ausencia; agente global con prueba; README y Agent Note.
 - Segunda ronda: `NEEDS_WORK` de seguridad. Bloqueos: un fallo de composición dejaba la sesión con la superficie del propietario; las tools de contexto curado y de teachings no consultaban el ámbito; `spaces_forget`; archivar/actualizar/adjuntar dependían del binding por `cwd`; los borradores por id no comprobaban su Space; el ámbito se re-derivaba por `cwd`. Corregido: `readableSpaceIds` devuelve conjunto vacío cuando la carpeta es workspace y la sesión aún no resolvió, la composición falló o la lectura del ámbito falló, y `denyForeignRead` también cierra; el conjunto sale de los registros de Space, no del texto recortado por `maxScopeSpaces`; las tools de contexto, teachings, revoke, forget, archivar, actualizar, adjuntar y previsualizar exigen el ámbito; los borradores por id lo comprueban; `readSpaceScope` recibe el Space vinculado; una entrada de memoria sin Space sigue visible; el fold ignora un `spaceId` vacío. Pruebas nuevas en las tres suites y mención de un Space concedido.
 - Tercera ronda: `NEEDS_WORK` por una escalada: una concesión de lectura autorizaba escrituras (contexto curado, memoria, metadatos, borradores) y, con composición fallida, el guard de archivos no cortaba. Corregido: `writableSpaceIds` separa el subárbol propio de las concesiones y las mutaciones usan `requireSpaceWrite` (contexto, memoria, teachings, revoke, archivar, actualizar, adjuntar, crear bajo padre y borradores); el guard de servicio deniega también ante `scopeFailed`; una carpeta registrada sin Space se marca como resuelta fuera de todo Space y conserva la superficie del propietario; el contexto personal no se escribe desde una sesión de Space; el fold valida el tipo del `spaceId`; la mención tolera un fallo de storage. Workflows y rutinas quedan declarados como deuda de acotación por Space.
-- Cuarta ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.
+- Cuarta ronda: `NEEDS_WORK` por dos escrituras con el mismo patrón: mover un Space propio bajo un Space ajeno conocido y crear un agente con herramientas dentro de un Space ajeno cuando el Space del llamador no tiene agente. Corregido: `requireSpaceWrite` sobre el `parentId` de `spaces_update` y sobre el `spaceId` de `agents_create` (que además valida que el Space exista), y el contexto se niega a crear mientras el Space de la sesión no esté resuelto. Pruebas nuevas en `deny-v22.spec.ts` y `context-tools.spec.ts`.
+- Quinta ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.

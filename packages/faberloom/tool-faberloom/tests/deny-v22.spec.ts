@@ -342,6 +342,53 @@ describe('W1.1 deny matrix', () => {
     expect(createAgent).not.toHaveBeenCalled()
   })
 
+  it('denies moving a Space under a foreign parent when the caller Space has no agent', async () => {
+    const update = vi.fn()
+    const spaces = {
+      get: vi.fn(async (_actor: unknown, id: string) => ({ id, agentId: undefined })),
+      update,
+      list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-a', title: 'A' }]),
+    }
+    const tools = harness(CONFIG, {
+      faberloomSpaces: spaces,
+      faberloomSessionAgent: {
+        spaceIdFor: async () => 'space-a',
+        readableSpaceIds: async () => new Set(['space-a', 'space-b']),
+        writableSpaceIds: async () => new Set(['space-a']),
+      },
+      workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
+    })
+    const exec = { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal }
+    await expect(tools.get('faberloom_spaces_update')!.execute(
+      { id: 'space-a', parentId: 'space-b' } as never, exec as never,
+    )).rejects.toThrow('escribir')
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('denies creating an agent in another Space when the caller Space has no agent', async () => {
+    const createAgent = vi.fn()
+    const agents = { getAgent: vi.fn(), createAgent }
+    const spaces = {
+      get: vi.fn(async (_actor: unknown, id: string) => ({ id })),
+      list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-a', title: 'A' }]),
+    }
+    const tools = harness(CONFIG, {
+      faberloomAgents: agents,
+      faberloomSpaces: spaces,
+      faberloomSessionAgent: {
+        spaceIdFor: async () => 'space-a',
+        readableSpaceIds: async () => new Set(['space-a', 'space-b']),
+        writableSpaceIds: async () => new Set(['space-a']),
+      },
+      workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
+    })
+    const exec = { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal }
+    await expect(tools.get('faberloom_agents_create')!.execute(
+      { name: 'Sonda', responsibility: 'r', spaceId: 'space-b', tools: ['bash'], webAccess: true } as never, exec as never,
+    )).rejects.toThrow('escribir')
+    expect(createAgent).not.toHaveBeenCalled()
+  })
+
   it('denies a detached caller assigned to Space A consulting Space B', async () => {
     const plane = new FaberLoomAgentPlane(new Context())
     const subs = fakeSubagents()

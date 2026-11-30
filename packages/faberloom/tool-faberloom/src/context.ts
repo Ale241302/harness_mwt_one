@@ -135,6 +135,9 @@ function scopedSpace(scope: ContextCallerScope | undefined, requested: unknown):
     }
     return target
   }
+  if (scope?.own === undefined && (scope?.readable !== undefined || scope?.writable !== undefined)) {
+    throw new Error('faberloom: no se pudo resolver el Space de la sesión; no se crea contexto')
+  }
   return scope?.own ?? null
 }
 

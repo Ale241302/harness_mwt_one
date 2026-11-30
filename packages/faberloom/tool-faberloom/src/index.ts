@@ -821,7 +821,15 @@ export function apply(ctx: Context, config: Config): void {
     readonly sicopMcp?: boolean
   } & Parameters<typeof policyFromArgs>[0]): Promise<{ spaceId?: string }> {
     const binding = await callingBinding(exec)
-    if (binding === undefined) return args.spaceId === undefined ? {} : { spaceId: args.spaceId }
+    if (binding === undefined) {
+      if (args.spaceId === undefined) return {}
+      // The Space is a destination written by this call: a read grant on it must
+      // not authorize creating an agent inside it. An owner session has no bound
+      // set, so the record still has to exist and be readable.
+      await requireSpaceWrite(exec, args.spaceId)
+      await spaces(ctx).get(actor(config), args.spaceId as FaberLoomSpaceId)
+      return { spaceId: args.spaceId }
+    }
     if (args.spaceId !== undefined && args.spaceId !== binding.spaceId) {
       throw new Error('faberloom: el agente no puede crear agentes en otro espacio')
     }
@@ -1126,6 +1134,7 @@ export function apply(ctx: Context, config: Config): void {
       await requireSpaceWrite(exec, args.id)
       await requireSpaceUpdate(exec, args.id)
       if (args.parentId !== undefined && args.parentId.trim().length > 0) {
+        await requireSpaceWrite(exec, args.parentId)
         const binding = await callingBinding(exec)
         if (binding !== undefined && args.parentId !== binding.spaceId) {
           throw new Error('faberloom: el agente no puede mover su espacio bajo otro espacio')

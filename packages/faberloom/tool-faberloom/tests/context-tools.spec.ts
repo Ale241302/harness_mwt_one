@@ -111,6 +111,20 @@ describe('faberloom context tools', () => {
       .rejects.toThrow(/escribir/u)
   })
 
+  it('refuses to create context while the session Space is still unresolved', async () => {
+    const tools = harness(CONFIG, {
+      faberloomContext: fakeContext(),
+      faberloomSessionAgent: {
+        spaceIdFor: async () => undefined,
+        readableSpaceIds: async () => new Set<string>(),
+        writableSpaceIds: async () => new Set<string>(),
+      },
+    })
+    const exec = { agent: { session: { id: 's' } } }
+    await expect(tools.get('faberloom_context_create')!.execute({ title: 't', body: 'b' } as never, exec as never))
+      .rejects.toThrow(/no se pudo resolver/u)
+  })
+
   it('lists, creates, edits, versions, restores, approves, rejects, and removes context', async () => {
     const service = fakeContext()
     const tools = harness(CONFIG, { faberloomContext: service })
