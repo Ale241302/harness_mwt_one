@@ -53,6 +53,7 @@ Además, `board/tests/operations.spec.ts` prueba que el ledger sobrevive a un re
 - El despacho de una reserva vieja en E15 no compara `artifactHash` con la revisión vigente y `reopen` no rechaza ejecución; son límites de E15, registrados en W1.4a.
 - La pantalla de operaciones (detalle por destinatario, «Reconciliar», «Verificar») es E3; esta ola entrega el motor y el read model.
 - El modo remoto/espejo no se ejercita en estas pruebas; la durabilidad se midió sobre el dominio en memoria del arnés.
+- La reconciliación en memoria no sobrevive a un reinicio: si el proceso cae antes de `reconcile`, la operación queda `EN_CURSO` y el resultado confirmado debe recuperarse del proveedor o del outbox en E2. No se reenvía solo.
 - El agregado agrupa por ítem, etapa y versión; en el camino del adaptador la etapa y la versión salen de la revisión aprobada del ítem (`approvedRevision`/`version`).
 
 ## 6 · Revisión
