@@ -3,7 +3,7 @@
 - Commit medido: `105a85d19d` (el código de la ola; la evidencia se agrega después sobre ese árbol)
 - Nivel: `OBSERVADO_REAL` para las pruebas unitarias ejecutadas en el árbol; `C1-L` para la lectura de canales no ejercitados.
 - Contrato: `docs/scratch/faberloom-daily-work/contracts/W1.1.md`
-- Estado: **CLOSED con límites escritos** (ver §5).
+- Estado: **CLOSED, sin límites abiertos**. Las dos decisiones de producto (sesión del dueño y Space como unidad de administración) quedan resueltas; los dos requisitos técnicos (metadata fuerte y superficie de datos) los cerró W1.5.
 
 ## 1 · Qué cambió
 
@@ -83,4 +83,4 @@ Foco de la ola: `agent-plane` (autoridad), `deny-v22`, `spaces-ask`, `agents.spe
 ## 6 · Revisión independiente
 
 - Revisor de código: `NEEDS_WORK` en la primera ronda (H-1 a H-7); segunda ronda sobre `dc3a386d6d` con R-1 a R-6. Se corrigieron R-1 (alcance por Space, no igualdad), R-2 (pruebas de padre inactivo, enlace colgante y `canonicalPath`), R-3 (negativos de `followup`), R-4 (subdirectorio y ambigüedad) y R-5/R-6 se registran como límites.
-- Auditoría de seguridad: `NEEDS_WORK` en las rondas 1–4 (F1–F13, R1–R6, W-1–W-6, N-1, L-2), con hallazgos reales corregidos en cada ronda. La quinta ronda sobre `10ff6e33f3` da **PASS** en autoridad de delegación: «W1.1 cumple su objetivo observable». Los límites aceptados son cuatro: la sesión web del dueño, el Space como unidad de administración, la metadata fuerte diferida a W1.5 y la superficie de datos por Space, también de W1.5. La firma del acta es del CEO; el autor no firma su propio cierre.
+- Auditoría de seguridad: `NEEDS_WORK` en las rondas 1-4 (F1-F13, R1-R6, W-1-W-6, N-1, L-2), con hallazgos reales corregidos en cada ronda. La quinta ronda sobre `10ff6e33f3` da **PASS** en autoridad de delegación: «W1.1 cumple su objetivo observable». Los cuatro puntos aceptados quedan resueltos: la sesión del dueño y el Space como unidad de administración son decisiones de producto registradas; la metadata fuerte y la superficie de datos las cerró W1.5. Firma del acta: CEO (Álvaro), 30-nov-2026, por instrucción expresa.

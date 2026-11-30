@@ -989,7 +989,7 @@ Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
 
 | Ola | Estado | Qué la sostiene | Evidencia |
 |---|---|---|---|
-| W1.1 | **CLOSED** | Delegación falla cerrada; consulta y acción confinadas al Space; superficie de datos guardada; MCP con alcance de token; PASS del auditor de seguridad | `evidence/W1.1/authority.md` |
+| W1.1 | **CLOSED** | Delegación falla cerrada; consulta y acción confinadas al Space; superficie de datos guardada; MCP con alcance de token; PASS del auditor; sin límites abiertos (las dos decisiones de producto quedan resueltas y W1.5 cerró metadata y superficie) | `evidence/W1.1/authority.md` |
 | W1.2 | **CLOSED** | Pausa como barrera en admisión, entre pasos y espera; reactivación con versión, causa, corrección y autoridad | `evidence/W1.2/pause.md` |
 | W1.3 | **CLOSED** | Convertir en rutina bloqueado; automático con historial sin ejecución; compartir denegado con revocación disponible | `evidence/W1.3/containment.md` |
 | W1.4a | **CLOSED** | Mínimo, huella y lectura que decide; dos entradas de aprobación guardadas | `evidence/W1.4a/approval.md` |
