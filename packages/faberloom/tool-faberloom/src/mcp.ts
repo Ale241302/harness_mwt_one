@@ -237,7 +237,11 @@ function serversText(servers: readonly McpServerRow[]): string {
  * @param ctx - context carrying `tools` and the `faberloomMcpRegistry` service.
  * @param ownerId - resolves the acting identity when a call runs, so the tool schemas register even where no identity is injected.
  */
-export function registerMcpTools(ctx: Context, ownerId: () => string): void {
+export function registerMcpTools(
+  ctx: Context,
+  ownerId: () => string,
+  requireOwner: (exec: unknown) => Promise<void> = async () => {},
+): void {
   ctx.tools.register(defineTool({
     name: 'faberloom_mcp_add',
     description: 'Install one MCP server the user asked for when you already know how it is reached: give it a local name and how to reach it, plus any value it authenticates with. The user may have many servers; this adds or replaces exactly one and leaves the others untouched. When the user hands you the server\'s documentation rather than its facts, use faberloom_mcp_install instead. The harness connects once to prove the server works before saving it. The stdio branch runs a local program; the streamable-http branch calls a network address. The user\'s own key or token belongs in env (environment variables) or headers (request headers) as a value, and is stored as their secret and never returned. A name that is already installed is reported with the existing server\'s state and nothing is saved unless replace is true, so a working server is never overwritten silently. If the server cannot be reached or rejects the credentials, nothing is saved and the reason is reported.',
@@ -316,7 +320,8 @@ export function registerMcpTools(ctx: Context, ownerId: () => string): void {
         }]
       },
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireOwner(exec)
       const service = mcpRegistry(ctx)
       const owner = ownerId()
       const name = serverName(args.name)
@@ -414,7 +419,8 @@ export function registerMcpTools(ctx: Context, ownerId: () => string): void {
           : `No MCP server named "${value.name}" is installed.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireOwner(exec)
       const owner = ownerId()
       return { name: args.name, removed: await mcpRegistry(ctx).remove(owner, args.name) }
     },
@@ -502,7 +508,8 @@ export function registerMcpTools(ctx: Context, ownerId: () => string): void {
         }]
       },
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireOwner(exec)
       const service = mcpRegistry(ctx)
       const owner = ownerId()
       const plan = extractMcpDocumentation(args.documentation)

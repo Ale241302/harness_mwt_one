@@ -6,7 +6,7 @@
  */
 
 import { existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs'
-import { basename, isAbsolute, join, resolve } from 'node:path'
+import { basename, isAbsolute, join, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -550,6 +550,18 @@ const CONTEXT_ENTRIES = {
 /** The standard `id` parameter shared by the read/mutate tools. */
 const ID_PARAM = { type: 'string', required: true, description: 'Target space id.' } as const
 
+/** Whether one resolved path is the root or lies under it, under the host convention. */
+function insideFolder(root: string, target: string): boolean {
+  const normalize = (value: string): string => {
+    const unified = resolve(value)
+    return process.platform === 'win32' ? unified.toLowerCase() : unified
+  }
+  const base = normalize(root)
+  const candidate = normalize(target)
+  const withSeparator = base.endsWith(sep) ? base : `${base}${sep}`
+  return candidate === base || candidate.startsWith(withSeparator)
+}
+
 /** One skill-install report as the tool's output schema carries it. */
 interface SkillInstallToolOutput {
   readonly destination: string
@@ -789,6 +801,19 @@ export function apply(ctx: Context, config: Config): void {
     }
   }
 
+  /** Refuse reading a catalog agent that belongs to a Space the caller cannot read. */
+  async function requireAgentRead(exec: unknown, id: string): Promise<void> {
+    const target = await agents(ctx).getAgent(id as FaberLoomAgentId)
+    if (target.spaceId !== undefined) await requireSpaceRead(exec, target.spaceId)
+  }
+
+  /** Refuse writing a catalog agent outside the caller's own subtree; a global agent is owner-only. */
+  async function requireAgentWrite(exec: unknown, id: string): Promise<void> {
+    const target = await agents(ctx).getAgent(id as FaberLoomAgentId)
+    if (target.spaceId === undefined) await requireOwnerSurface(exec, 'un agente global')
+    else await requireSpaceWrite(exec, target.spaceId)
+  }
+
   /**
    * Refuse writing or archiving data in a Space other than the caller's. The
    * owner session keeps the full surface.
@@ -843,7 +868,10 @@ export function apply(ctx: Context, config: Config): void {
   } & Parameters<typeof policyFromArgs>[0]): Promise<{ spaceId?: string }> {
     const binding = await callingBinding(exec)
     if (binding === undefined) {
-      if (args.spaceId === undefined) return {}
+      if (args.spaceId === undefined) {
+        await requireOwnerSurface(exec, 'un agente global')
+        return {}
+      }
       // The Space is a destination written by this call: a read grant on it must
       // not authorize creating an agent inside it. An owner session has no bound
       // set, so the record still has to exist and be readable.
@@ -921,6 +949,9 @@ export function apply(ctx: Context, config: Config): void {
     },
     execute: async (args, exec) => {
       const binding = await callingBinding(exec)
+      if (args.parentId === undefined && binding?.spaceId === undefined) {
+        await requireOwnerSurface(exec, 'un Space raíz')
+      }
       if (args.parentId !== undefined && args.parentId.trim().length > 0) {
         await requireSpaceWrite(exec, args.parentId)
       }
@@ -2116,7 +2147,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Registered model ${value.id} (${value.provider}).` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireOwnerSurface(exec, 'el catálogo global de modelos')
       const model = await agents(ctx).registerModel({
         provider: args.provider,
         model: args.model,
@@ -2238,9 +2270,13 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Agents: ${value.agents.map(agent => agent.name).join(', ') || 'none'}.` }],
     },
-    execute: async () => {
+    execute: async (_args, exec) => {
       const list = await agents(ctx).listAgents()
-      return { agents: list.map(agent => ({ id: agent.id, name: agent.name, active: agent.active, version: agent.version })) }
+      const readable = await readableSpaceIds(exec)
+      const visible = readable === undefined
+        ? list
+        : list.filter(agent => agent.spaceId === undefined || readable.has(agent.spaceId))
+      return { agents: visible.map(agent => ({ id: agent.id, name: agent.name, active: agent.active, version: agent.version })) }
     },
     presentCall: () => ({ card: 'generic', title: 'List agents', kind: 'other', rawInput: {} }),
   }))
@@ -2388,7 +2424,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Resolve: ${value.status} (${value.reason}) model=${value.modelId}.` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireAgentRead(exec, args.id)
       const result = await agents(ctx).resolveModel(args.id as FaberLoomAgentId, {
         task: args.task,
         ...args.providerDown === undefined ? {} : { providerDown: args.providerDown },
@@ -2453,7 +2490,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Recorded outcome ${value.id}.` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireAgentWrite(exec, args.id)
       const outcome = await agents(ctx).recordOutcome({
         agentId: args.id as FaberLoomAgentId,
         task: args.task,
@@ -2489,7 +2527,9 @@ export function apply(ctx: Context, config: Config): void {
         text: `Evidence: ${String(value.approved)} approved, ${String(value.corrected)} corrected of ${String(value.uses)}.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      if (args.id === undefined) await requireOwnerSurface(exec, 'la evidencia global')
+      else await requireAgentRead(exec, args.id)
       const summary = await agents(ctx).evidence({
         ...args.id === undefined ? {} : { agentId: args.id as FaberLoomAgentId },
         ...args.task === undefined ? {} : { task: args.task },
@@ -3941,6 +3981,10 @@ export function apply(ctx: Context, config: Config): void {
       // whole set instead of only the skill directories, so a chat request to
       // install the folder also registers its agent.
       if (isHarnessFolder(resolved)) {
+        await requireOwnerSurface(exec, 'la instalación de un harness global')
+        if (workspaceRoot !== undefined && !insideFolder(workspaceRoot, resolved)) {
+          throw new Error('faberloom: el harness a instalar debe estar dentro del workspace de la sesión')
+        }
         const report = await view(ctx).installHarness(resolved, args.replace)
         return {
           destination: 'global',
@@ -3953,6 +3997,7 @@ export function apply(ctx: Context, config: Config): void {
           })),
         }
       }
+      if (args.destination === 'global') await requireOwnerSurface(exec, 'una skill global')
       const report = await view(ctx).installSkill(
         args.source,
         args.destination,
@@ -4024,6 +4069,10 @@ export function apply(ctx: Context, config: Config): void {
       const resolved = isAbsolute(args.source)
         ? args.source
         : resolve(workspaceRoot ?? process.cwd(), args.source)
+      await requireOwnerSurface(exec, 'la instalación de un harness global')
+      if (workspaceRoot !== undefined && !insideFolder(workspaceRoot, resolved)) {
+        throw new Error('faberloom: el harness a instalar debe estar dentro del workspace de la sesión')
+      }
       const report = await view(ctx).installHarness(resolved, args.replace)
       return {
         source: report.source,
@@ -4046,5 +4095,9 @@ export function apply(ctx: Context, config: Config): void {
     presentCall: args => ({ card: 'generic', title: 'Install harness', kind: 'other', rawInput: args }),
   }))
 
-  registerMcpTools(ctx, () => actor(config).id)
+  registerMcpTools(
+    ctx,
+    () => actor(config).id,
+    async exec => await requireOwnerSurface(exec, 'un servidor MCP global'),
+  )
 }

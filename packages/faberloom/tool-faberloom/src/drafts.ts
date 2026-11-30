@@ -648,7 +648,6 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
    * A draft with no Space belongs to the owner-wide surface.
    */
   async function requireDraftSpace(exec: unknown, spaceId: string | null, mode: 'read' | 'write' = 'read'): Promise<void> {
-    if (spaceId === null) return
     const agent = (exec as { agent?: unknown } | undefined)?.agent
     const service = ctx.get('faberloomSessionAgent') as
       | {
@@ -659,6 +658,15 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
     if (agent === undefined || service?.readableSpaceIds === undefined) return
     if (mode === 'write' && service.writableSpaceIds === undefined) {
       throw new Error('faberloom: no se pudo verificar el ámbito de escritura; la operación se deniega')
+    }
+    if (spaceId === null) {
+      // A draft without a Space belongs to the owner-wide surface: readable by
+      // any session, writable only by the owner session.
+      if (mode === 'read' || service.writableSpaceIds === undefined) return
+      if (await service.writableSpaceIds(agent) !== undefined) {
+        throw new Error('faberloom: un borrador sin Space solo se escribe desde la sesión del dueño')
+      }
+      return
     }
     const ids = mode === 'read'
       ? await service.readableSpaceIds(agent)

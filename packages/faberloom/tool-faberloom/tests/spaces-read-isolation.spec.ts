@@ -88,6 +88,25 @@ const session = {
   readableSpaceIds: async () => new Set(['sp-a']),
   writableSpaceIds: async () => new Set(['sp-a']),
 }
+
+/** Catalog agents of two Spaces plus a global one. */
+const AGENTS = [
+  { id: 'agent-a', spaceId: 'sp-a', name: 'A', responsibility: 'a', skills: [], active: true, version: 1 },
+  { id: 'agent-b', spaceId: 'sp-b', name: 'B', responsibility: 'b', skills: [], active: true, version: 1 },
+  { id: 'agent-g', spaceId: undefined, name: 'G', responsibility: 'g', skills: [], active: true, version: 1 },
+]
+
+/** The agent catalog service the agent tools read. */
+function fakeAgents() {
+  return {
+    listAgents: vi.fn(async () => AGENTS),
+    getAgent: vi.fn(async (id: string) => AGENTS.find(agent => agent.id === id)),
+    resolveModel: vi.fn(async () => ({ modelId: 'm-1', reason: 'r', policyVersion: 1 })),
+    recordOutcome: vi.fn(async () => ({ id: 'o-1' })),
+    evidence: vi.fn(async () => ({ uses: 0, approved: 0, corrected: 0, correctionRate: 0, costPerUsefulResult: 0 })),
+    createAgent: vi.fn(async () => ({ id: 'agent-new', version: 1 })),
+  }
+}
 const exec = { agent: { session: { header: { cwd: '/home/A' } } } }
 
 describe('W1.5 Space read isolation in product tools', () => {
@@ -217,6 +236,40 @@ describe('W1.5 Space read isolation in product tools', () => {
     await expect(tools.get('faberloom_spaces_archive')!.execute({ id: 'sp-a' } as never, exec as never))
       .rejects.toThrow(/escribir|otro espacio/u)
     expect(spaces.archive).not.toHaveBeenCalled()
+  })
+
+  it('confines the agent catalog to the readable Spaces', async () => {
+    const agents = fakeAgents()
+    const tools = harness({ faberloomSpaces: fakeSpaces(), faberloomAgents: agents, faberloomSessionAgent: session })
+    expect(await tools.get('faberloom_agents_list')!.execute({} as never, exec as never))
+      .toMatchObject({ agents: [{ id: 'agent-a' }, { id: 'agent-g' }] })
+    await expect(tools.get('faberloom_agents_resolve_model')!.execute(
+      { id: 'agent-b', task: 't' } as never, exec as never,
+    )).rejects.toThrow(/otro espacio/u)
+    await expect(tools.get('faberloom_agents_record_outcome')!.execute({
+      id: 'agent-b', task: 't', modelId: 'm-1', outcome: 'approved',
+    } as never, exec as never)).rejects.toThrow(/escribir/u)
+    await expect(tools.get('faberloom_agents_evidence')!.execute({ id: 'agent-b' } as never, exec as never))
+      .rejects.toThrow(/otro espacio/u)
+    await expect(tools.get('faberloom_agents_evidence')!.execute({} as never, exec as never))
+      .rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_agents_create')!.execute({
+      name: 'Global', responsibility: 'r',
+    } as never, exec as never)).rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_spaces_create')!.execute({ title: 'Raíz' } as never, exec as never))
+      .rejects.toThrow(/dueño/u)
+    expect(agents.recordOutcome).not.toHaveBeenCalled()
+    expect(agents.createAgent).not.toHaveBeenCalled()
+  })
+
+  it('denies operator-wide installs from a Space session', async () => {
+    const tools = harness({ faberloomSessionAgent: session })
+    await expect(tools.get('faberloom_harness_install')!.execute({ source: '.' } as never, exec as never))
+      .rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_skill_install')!.execute({ source: '.', destination: 'global' } as never, exec as never))
+      .rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_mcp_remove')!.execute({ name: 'x' } as never, exec as never))
+      .rejects.toThrow(/dueño/u)
   })
 
   it('denies another Space teaching and filters the unscoped list', async () => {
