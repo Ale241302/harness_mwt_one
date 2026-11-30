@@ -1700,10 +1700,6 @@ export interface BoardEffectDispatch {
   readonly idempotencyKey: string
   /** One-based dispatch attempt count. */
   readonly attempt: number
-  /** Stage the effect belongs to, when the board knows it. */
-  readonly stage?: string
-  /** Approved item version, when the board knows it. */
-  readonly itemVersion?: number
 }
 
 /** What one adapter reports. */
