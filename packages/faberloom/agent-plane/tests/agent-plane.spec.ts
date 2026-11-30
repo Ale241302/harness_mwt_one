@@ -107,9 +107,9 @@ describe('FaberLoomAgentPlane resolve', () => {
 })
 
 describe('FaberLoomAgentPlane allowsSubagent', () => {
-  it('authorizes any target when the allowlist is empty', async () => {
+  it('authorizes nothing when the allowlist is empty', async () => {
     const plane = await harness()
-    expect(plane.allowsSubagent(agent(), 'agent-x')).toBe(true)
+    expect(plane.allowsSubagent(agent(), 'agent-x')).toBe(false)
   })
 
   it('authorizes only the listed agent ids', async () => {

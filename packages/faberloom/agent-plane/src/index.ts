@@ -11,7 +11,7 @@
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { agentCredentialRef, type FaberLoomAgent } from '@deepseek-ai/dsh-faberloom-agents'
+import { agentCredentialRef, subagentGranted, type FaberLoomAgent } from '@deepseek-ai/dsh-faberloom-agents'
 import type { AgentPlane, AgentToolSources } from './types.ts'
 
 export type * from './types.ts'
@@ -106,15 +106,17 @@ export class FaberLoomAgentPlane extends Service {
   }
 
   /**
-   * Whether one agent may consult another. An empty allowlist means the agent
-   * is unrestricted; a non-empty allowlist authorizes only its listed agent
-   * ids.
+   * Whether one agent may consult another. Delegation fails closed: an empty
+   * allowlist authorizes nothing and the target id must be explicitly listed.
+   * This method answers the allowlist question only; every runtime route also
+   * calls {@link subagentGranted} with the resolved target, which checks that
+   * the target is active and in the caller's Space.
    * @param agent - the consulting agent.
    * @param targetAgentId - the catalog agent id the agent wants to consult.
-   * @returns `true` when the consultation is authorized.
+   * @returns `true` only when the id is explicitly granted.
    */
   allowsSubagent(agent: FaberLoomAgent, targetAgentId: string): boolean {
-    return agent.subagents.length === 0 || agent.subagents.some(entry => entry.agentId === targetAgentId)
+    return subagentGranted(agent, targetAgentId)
   }
 }
 

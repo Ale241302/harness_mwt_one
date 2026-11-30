@@ -22,6 +22,7 @@ import type { FaberLoomSpaceId, FaberLoomSpaces, SpaceActor, SpaceContext, Space
 // Type-only: resolves ctx.faberloomView so a created space materializes its folder.
 import type {} from '@deepseek-ai/dsh-faberloom-view'
 // Type-only: the agents service, read through ctx.get like the spaces service.
+import { subagentGranted } from '@deepseek-ai/dsh-faberloom-agents'
 import type { FaberLoomAgent, FaberLoomAgentId, FaberLoomAgents, FaberLoomModelId, PolicyPatch } from '@deepseek-ai/dsh-faberloom-agents'
 // Type-only: resolves the ctx.faberloomAgentPlane declaration used through ctx.get.
 import type {} from '@deepseek-ai/dsh-faberloom-agent-plane'
@@ -681,6 +682,70 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   registerEmailDraftTools(ctx, config)
+
+  /** The catalog agent a calling session acts as, when its Space is mirrored. */
+  async function callingAgentId(exec: unknown): Promise<string | undefined> {
+    const cwd = (exec as { agent?: { session?: { header?: { cwd?: string } } } } | undefined)?.agent?.session?.header?.cwd
+    if (cwd === undefined) return undefined
+    const registry = ctx.get('workspaceRegistry') as { list(): readonly { readonly id: string; readonly path: string }[] } | undefined
+    const spaceService = ctx.get('faberloomSpaces')
+    if (registry === undefined || spaceService === undefined) return undefined
+    return resolveCallerAgentId(await spaceService.list(actor(config)), registry.list(), cwd)
+  }
+
+  /**
+   * Refuse an operation unless the session proves it acts as the target agent.
+   * A Space session acts only as that Space's responsible agent; a session
+   * without a verified Space identity may touch only its owner's detached
+   * agents. The target is loaded before the decision, so an unknown id fails
+   * loud instead of authorizing.
+   */
+  async function requireActingAgent(exec: unknown, targetId: string): Promise<FaberLoomAgent> {
+    const target = await agents(ctx).getAgent(targetId as FaberLoomAgentId)
+    const callerId = await callingAgentId(exec)
+    if (callerId !== undefined) {
+      if (callerId !== targetId) {
+        throw new Error(`faberloom: el agente ${callerId} no puede actuar como ${targetId}`)
+      }
+      return target
+    }
+    if (target.spaceId !== undefined || target.ownerId !== actor(config).id) {
+      throw new Error('faberloom: no se pudo verificar que el llamador sea el agente destino; la operación se deniega')
+    }
+    return target
+  }
+
+  /**
+   * Refuse a consultation unless the caller is the target Space agent itself or
+   * holds an explicit, in-scope grant. A caller whose Space cannot be verified
+   * is denied rather than treated as authorized.
+   */
+  async function requireConsultation(exec: unknown, target: FaberLoomAgent): Promise<void> {
+    if (!target.active) {
+      throw new Error('faberloom: el agente destino está inactivo; la consulta se deniega')
+    }
+    const callerId = await callingAgentId(exec)
+    if (callerId === undefined) {
+      throw new Error('faberloom: no se pudo verificar el espacio del llamador; la consulta se deniega')
+    }
+    if (callerId === target.id) return
+    let caller: FaberLoomAgent
+    try {
+      caller = await agents(ctx).getAgent(callerId as FaberLoomAgentId)
+    } catch (error: unknown) {
+      // The Space points at an agent that no longer exists: deny with a reason
+      // instead of surfacing an internal not-found as the authorization result.
+      if (!(error instanceof Error) || !error.message.includes('not found')) throw error
+      throw new Error('faberloom: no se pudo resolver el agente del llamador; la consulta se deniega')
+    }
+    const plane = ctx.get('faberloomAgentPlane')
+    if (plane === undefined) {
+      throw new Error('faberloom: no se pudo verificar la autoridad del llamador; la consulta se deniega')
+    }
+    if (!plane.allowsSubagent(caller, target.id) || !subagentGranted(caller, target.id, target)) {
+      throw new Error(`faberloom: el agente ${caller.name} no tiene permitido consultar a ${target.id}`)
+    }
+  }
 
   ctx.tools.register(defineTool({
     name: 'faberloom_spaces_create',
@@ -1372,31 +1437,18 @@ export function apply(ctx: Context, config: Config): void {
       if (providerHandle === undefined) {
         throw new Error(`faberloom: subagent provider "${provider}" is not registered`)
       }
-      const reference = await spaces(ctx).reference(actor(config), args.spaceId as FaberLoomSpaceId)
-      const agentId = args.agentId ?? reference.agentId
+      const spaceService = spaces(ctx)
+      const targetSpace = await spaceService.get(actor(config), args.spaceId as FaberLoomSpaceId)
+      const agentId = args.agentId ?? targetSpace.agentId
       if (agentId === undefined) {
         throw new Error('faberloom: este Space no tiene un agente responsable; asígnalo en Agentes antes de consultarlo')
       }
-      const fleet = ctx.get('faberloomAgents')
-      if (fleet === undefined) throw new Error('faberloom: the agents service is not mounted')
-      const agent = await fleet.getAgent(agentId as FaberLoomAgentId)
-      // The plane service is optional; without it the child keeps the parent's
-      // plane and no caller-side allowlist is enforced.
+      const agent = await agents(ctx).getAgent(agentId as FaberLoomAgentId)
+      // Authority is decided before the target's context is read: a caller that
+      // cannot prove its Space, or lacks an explicit in-scope grant, is denied.
+      await requireConsultation(exec, agent)
+      const reference = await spaceService.reference(actor(config), args.spaceId as FaberLoomSpaceId)
       const plane = ctx.get('faberloomAgentPlane')
-      // Caller-side allowlist: a session running in a Space may consult only the
-      // targets its responsible agent lists. The caller's identity is the Space
-      // agent that owns its working directory.
-      const headerCwd = (exec.agent as { session?: { header?: { cwd?: string } } } | undefined)?.session?.header?.cwd
-      const registry = ctx.get('workspaceRegistry') as { list(): readonly { readonly id: string; readonly path: string }[] } | undefined
-      if (plane !== undefined && headerCwd !== undefined && registry !== undefined) {
-        const callerId = resolveCallerAgentId(await spaces(ctx).list(actor(config)), registry.list(), headerCwd)
-        if (callerId !== undefined && callerId !== agentId) {
-          const caller = await fleet.getAgent(callerId as FaberLoomAgentId)
-          if (!plane.allowsSubagent(caller, agentId)) {
-            throw new Error(`faberloom: el agente ${caller.name} no tiene permitido consultar a ${agentId}`)
-          }
-        }
-      }
       // The responsible agent's capability plane is enforced on the child: a
       // disabled source (MWT/SICOP MCP, open web) never reaches it.
       const planeFields = plane === undefined
@@ -1484,6 +1536,12 @@ export function apply(ctx: Context, config: Config): void {
       if (runtime === undefined) throw new Error('faberloom: the subagents service is not mounted')
       const agentRuntime = ctx.get('faberloomAgentRuntime')
       if (agentRuntime === undefined) throw new Error('faberloom: the agent runtime service is not mounted')
+      const targetSpace = await spaces(ctx).get(actor(config), args.spaceId as FaberLoomSpaceId)
+      if (targetSpace.agentId === undefined) {
+        throw new Error('faberloom: este Space no tiene un agente responsable; asígnalo en Agentes antes de consultarlo')
+      }
+      const target = await agents(ctx).getAgent(targetSpace.agentId as FaberLoomAgentId)
+      await requireConsultation(exec, target)
       const existing = await agentRuntime.consultation(actor(config).id, args.spaceId, String(parent.session.id))
       if (existing === undefined) {
         throw new Error('faberloom: no hay una consulta continuable con ese Space; usa faberloom_spaces_ask con continuable=true primero')
@@ -1971,7 +2029,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Updated agent ${value.id} to v${String(value.version)}.` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireActingAgent(exec, args.id)
       const policy = policyFromArgs(args)
       const agent = await agents(ctx).updateAgent(args.id as FaberLoomAgentId, {
         ...args.name === undefined ? {} : { name: args.name },
@@ -2009,7 +2068,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Duplicated agent as ${value.id}.` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireActingAgent(exec, args.id)
       const copy = await agents(ctx).duplicateAgent(args.id as FaberLoomAgentId, {
         name: args.name,
         ...args.spaceId === undefined ? {} : { spaceId: args.spaceId },
@@ -2032,7 +2092,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Agent ${value.id} active=${String(value.active)}.` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireActingAgent(exec, args.id)
       const agent = await agents(ctx).deactivateAgent(args.id as FaberLoomAgentId)
       return { id: agent.id, active: agent.active }
     },
@@ -2198,7 +2259,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Delegate: ${value.status} (${value.reason}) model=${value.modelId}.` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireActingAgent(exec, args.id)
       const result = await agents(ctx).delegate(args.id as FaberLoomAgentId, {
         subagent: args.subagent,
         task: args.task,
@@ -2242,7 +2304,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Tool ${value.toolName} -> ${value.result}` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireActingAgent(exec, args.id)
       const executed = await agents(ctx).executeTool(args.id as FaberLoomAgentId, args.tool, args.args)
       return { toolName: executed.toolName, result: JSON.stringify(executed.result ?? null) }
     },
@@ -2274,7 +2337,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Temporary subagent: ${value.status} (${value.reason}).` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireActingAgent(exec, args.id)
       const result = await agents(ctx).runTemporarySubagent(args.id as FaberLoomAgentId, {
         name: args.name,
         responsibility: args.responsibility,

@@ -36,10 +36,11 @@ interface CallerWorkspace {
 
 /**
  * Resolve the catalog agent responsible for the Space a caller session runs in.
- * The session's working directory is matched to a registered workspace, and the
- * workspace to the Space that mirrors it; the Space's responsible agent is the
- * caller. Returns `undefined` when any link is missing, so a caller outside a
- * Space carries no identity to enforce.
+ * The session's working directory is matched to exactly one registered
+ * workspace, and that workspace to exactly one Space that mirrors it; the
+ * Space's responsible agent is the caller. Zero matches, several matches, or a
+ * Space without a responsible agent return `undefined`, so an ambiguous or
+ * missing binding never authorizes.
  * @param spaces - the caller's readable spaces.
  * @param workspaces - the registered workspaces.
  * @param cwd - the caller session's working directory, when known.
@@ -51,9 +52,20 @@ export function resolveCallerAgentId(
   cwd: string | undefined,
 ): string | undefined {
   if (cwd === undefined) return undefined
-  const workspace = workspaces.find(entry => entry.path === cwd)
+  const wanted = canonicalPath(cwd)
+  const matched = workspaces.filter(entry => canonicalPath(entry.path) === wanted)
+  if (matched.length !== 1) return undefined
+  const workspace = matched[0]
   if (workspace === undefined) return undefined
-  return spaces.find(space => space.workspaceId === workspace.id)?.agentId
+  const mirrored = spaces.filter(space => space.workspaceId === workspace.id)
+  if (mirrored.length !== 1) return undefined
+  return mirrored[0]?.agentId
+}
+
+/** Compare paths with one trailing separator removed, case-insensitive on Windows. */
+function canonicalPath(path: string): string {
+  const trimmed = path.length > 1 && (path.endsWith('/') || path.endsWith('\\')) ? path.slice(0, -1) : path
+  return process.platform === 'win32' ? trimmed.replaceAll('\\', '/').toLowerCase() : trimmed
 }
 
 export { toolSourcesOf } from '@deepseek-ai/dsh-faberloom-agent-plane'

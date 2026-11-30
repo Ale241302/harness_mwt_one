@@ -266,6 +266,24 @@ describe('FaberLoomAgents', () => {
     expect(unknown).toMatchObject({ status: 'denied', reason: 'SUBAGENT_NOT_FOUND' })
   })
 
+  it('W1.1 · delegation denies an inactive or cross-Space target even when listed', async () => {
+    const { agents } = await harness()
+    const models = await seedModels(agents)
+
+    const inactiveChild = await agents.createAgent({ name: 'InactiveChild', responsibility: 'r', spaceId: 'space-a', policy: { primary: models.strong } })
+    const parentA = await agents.createAgent({ name: 'ParentA', responsibility: 'r', spaceId: 'space-a' })
+    await agents.updateAgent(parentA.id, { subagents: [{ name: 'review', agentId: inactiveChild.id }] })
+    await agents.deactivateAgent(inactiveChild.id)
+    expect(await agents.delegate(parentA.id, { subagent: 'review', task: 't' }))
+      .toMatchObject({ status: 'denied', reason: 'SUBAGENT_NOT_AUTHORIZED' })
+
+    const foreignChild = await agents.createAgent({ name: 'ForeignChild', responsibility: 'r', spaceId: 'space-b', policy: { primary: models.strong } })
+    const parentB = await agents.createAgent({ name: 'ParentB', responsibility: 'r', spaceId: 'space-a' })
+    await agents.updateAgent(parentB.id, { subagents: [{ name: 'review', agentId: foreignChild.id }] })
+    expect(await agents.delegate(parentB.id, { subagent: 'review', task: 't' }))
+      .toMatchObject({ status: 'denied', reason: 'SUBAGENT_NOT_AUTHORIZED' })
+  })
+
   it('F29 · editing the policy bumps the version the resolver reads', async () => {
     const { agents } = await harness()
     const models = await seedModels(agents)

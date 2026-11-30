@@ -953,9 +953,9 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'allowsSubagent(agent: FaberLoomAgent, targetAgentId: string): boolean',
-        description: 'Whether one agent may consult another. An empty allowlist means the agent is unrestricted; a non-empty allowlist authorizes only its listed agent ids.',
+        description: 'Whether one agent may consult another. Delegation fails closed: an empty allowlist authorizes nothing and the target id must be explicitly listed. This method answers the allowlist question only; every runtime route also calls subagentGranted with the resolved target, which checks that the target is active and in the caller\'s Space.',
         parameters: [{ name: 'agent', description: 'the consulting agent.' }, { name: 'targetAgentId', description: 'the catalog agent id the agent wants to consult.' }],
-        returns: '`true` when the consultation is authorized.',
+        returns: '`true` only when the id is explicitly granted.',
       },
     ],
   },

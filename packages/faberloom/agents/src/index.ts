@@ -52,6 +52,26 @@ import type {
   TemporarySubagentResult,
 } from './types.ts'
 
+/**
+ * Whether a delegation grant covers a target. An empty allowlist authorizes
+ * nothing; the target id must be explicitly listed and, when resolved, active
+ * and in the caller's Space if the caller belongs to one. A caller without a
+ * Space keeps its explicit named grant, and a route that cannot resolve the
+ * target denies it rather than treating it as authorized.
+ * @param caller - the agent delegating.
+ * @param targetAgentId - the catalog agent id being consulted.
+ * @param target - the resolved target, when the route has it.
+ * @returns `true` only for an explicit, in-scope grant.
+ */
+export function subagentGranted(caller: FaberLoomAgent, targetAgentId: string, target?: FaberLoomAgent): boolean {
+  if (caller.subagents.length === 0) return false
+  if (!caller.subagents.some(entry => entry.agentId === targetAgentId)) return false
+  if (target === undefined) return true
+  if (target.id !== targetAgentId || !target.active) return false
+  if (caller.spaceId !== undefined && target.spaceId !== caller.spaceId) return false
+  return true
+}
+
 export type * from './types.ts'
 
 declare module '@deepseek-ai/cordis' {
@@ -694,6 +714,7 @@ export class FaberLoomAgents extends Service {
    */
   async executeTool(agentId: FaberLoomAgentId, toolName: string, args: unknown): Promise<{ toolName: string; result: unknown }> {
     const agent = await this.getAgent(agentId)
+    if (!agent.active) throw new Error(`faberloom: agent ${agent.name} is inactive`)
     if (!agent.tools.includes(toolName)) throw new Error(`faberloom: tool ${toolName} is not permitted for agent ${agent.name}`)
     const handler = this.executables.get(toolName)
     if (handler === undefined) throw new Error(`faberloom: tool ${toolName} is not registered`)
@@ -713,6 +734,9 @@ export class FaberLoomAgents extends Service {
    */
   async runTemporarySubagent(parentAgentId: FaberLoomAgentId, request: RunTemporarySubagentRequest): Promise<TemporarySubagentResult> {
     const parent = await this.getAgent(parentAgentId)
+    if (!parent.active) {
+      return { status: 'denied', modelId: undefined, reason: 'AGENT_INACTIVE', cost: undefined, remainingBudget: undefined }
+    }
     const budget = parent.policy.budget
     const spent = request.spent ?? 0
     const remaining = budget === undefined ? undefined : budget.perExecution - spent
@@ -1220,6 +1244,15 @@ export class FaberLoomAgents extends Service {
    */
   async delegate(parentAgentId: FaberLoomAgentId, request: DelegateRequest): Promise<DelegateResult> {
     const parent = await this.getAgent(parentAgentId)
+    if (!parent.active) {
+      return {
+        status: 'denied',
+        modelId: undefined,
+        reason: 'AGENT_INACTIVE',
+        cost: undefined,
+        remainingBudget: parent.policy.budget === undefined ? undefined : parent.policy.budget.perExecution,
+      }
+    }
     const budget = parent.policy.budget
     const spent = request.spent ?? 0
     const link = parent.subagents.find(entry => entry.name === request.subagent)
@@ -1228,6 +1261,33 @@ export class FaberLoomAgents extends Service {
         status: 'denied',
         modelId: undefined,
         reason: 'SUBAGENT_NOT_FOUND',
+        cost: undefined,
+        remainingBudget: budget === undefined ? undefined : budget.perExecution - spent,
+      }
+    }
+    // A named link is necessary but not sufficient: the target must exist, be
+    // active, and share the caller's Space when the caller belongs to one. A
+    // detached caller keeps its explicit named grant.
+    let target: FaberLoomAgent
+    try {
+      target = await this.getAgent(link.agentId)
+    } catch (error: unknown) {
+      // A named link whose target was removed is a denial, not a crash; the
+      // catalog changed after the grant was written.
+      if (!(error instanceof Error) || !error.message.includes('not found')) throw error
+      return {
+        status: 'denied',
+        modelId: undefined,
+        reason: 'SUBAGENT_NOT_FOUND',
+        cost: undefined,
+        remainingBudget: budget === undefined ? undefined : budget.perExecution - spent,
+      }
+    }
+    if (!subagentGranted(parent, target.id, target)) {
+      return {
+        status: 'denied',
+        modelId: undefined,
+        reason: 'SUBAGENT_NOT_AUTHORIZED',
         cost: undefined,
         remainingBudget: budget === undefined ? undefined : budget.perExecution - spent,
       }
