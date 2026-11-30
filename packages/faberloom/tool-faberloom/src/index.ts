@@ -730,11 +730,37 @@ export function apply(ctx: Context, config: Config): void {
       }
       return target
     }
+    const bound = await boundSpaceId(exec)
+    if (bound !== undefined) {
+      if (authority) {
+        throw new Error('faberloom: un agente de un espacio no cambia la autoridad de un agente; hacelo desde la sesión del dueño')
+      }
+      if (target.spaceId === undefined) {
+        throw new Error('faberloom: un agente global se modifica desde la sesión del dueño')
+      }
+      if (target.spaceId !== bound) {
+        throw new Error('faberloom: el agente no puede actuar sobre un agente de otro espacio')
+      }
+      return target
+    }
     const owner = actor(config).id
     if (target.spaceId !== undefined || (target.ownerId !== owner && target.ownerId !== '')) {
       throw new Error('faberloom: no se pudo verificar que el llamador sea el dueño del agente destino; la operación se deniega')
     }
     return target
+  }
+
+  /**
+   * The Space the calling session resolved to, when the session service knows it
+   * even without a responsible agent. `undefined` means the owner surface.
+   */
+  async function boundSpaceId(exec: unknown): Promise<string | undefined> {
+    const agent = (exec as { agent?: unknown } | undefined)?.agent
+    const service = ctx.get('faberloomSessionAgent') as
+      | { spaceIdFor?(agent: unknown): Promise<string | undefined> }
+      | undefined
+    if (agent === undefined || service?.spaceIdFor === undefined) return undefined
+    return await service.spaceIdFor(agent)
   }
 
   /**
@@ -2317,6 +2343,7 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Updated agent ${value.id} to v${String(value.version)}.` }],
     },
     execute: async (args, exec) => {
+      await requireAgentWrite(exec, args.id)
       const authority = args.tools !== undefined || args.webAccess !== undefined || args.mwtMcp !== undefined
         || args.sicopMcp !== undefined || args.subagents !== undefined || policyFromArgs(args) !== undefined
       await requireActingAgent(exec, args.id, authority)
@@ -2358,8 +2385,13 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Duplicated agent as ${value.id}.` }],
     },
     execute: async (args, exec) => {
+      await requireAgentWrite(exec, args.id)
       await requireActingAgent(exec, args.id)
       const binding = await callingBinding(exec)
+      if (binding === undefined) {
+        if (args.spaceId === undefined) await requireOwnerSurface(exec, 'un agente global')
+        else await requireSpaceWrite(exec, args.spaceId)
+      }
       if (binding !== undefined) {
         if (args.spaceId !== undefined && args.spaceId !== binding.spaceId) {
           throw new Error('faberloom: el agente no puede duplicar en otro espacio')
@@ -2392,6 +2424,7 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Agent ${value.id} active=${String(value.active)}.` }],
     },
     execute: async (args, exec) => {
+      await requireAgentWrite(exec, args.id)
       await requireActingAgent(exec, args.id)
       const agent = await agents(ctx).deactivateAgent(args.id as FaberLoomAgentId)
       return { id: agent.id, active: agent.active }
@@ -2587,7 +2620,10 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Pool: ${String(value.available)}/${String(value.checked)} available.` }],
     },
-    execute: async () => agents(ctx).syncPool(),
+    execute: async (_args, exec) => {
+      await requireOwnerSurface(exec, 'el pool global de modelos')
+      return await agents(ctx).syncPool()
+    },
     presentCall: () => ({ card: 'generic', title: 'Sync model pool', kind: 'other', rawInput: {} }),
   }))
 
@@ -3980,6 +4016,12 @@ export function apply(ctx: Context, config: Config): void {
       // A harness root carries agents and rules beside its skills; install the
       // whole set instead of only the skill directories, so a chat request to
       // install the folder also registers its agent.
+      // A path outside the session workspace belongs to the owner surface: the
+      // check runs before probing the path, so a Space session cannot use this
+      // tool as an existence oracle for another Space's harness.
+      if (workspaceRoot !== undefined && !insideFolder(workspaceRoot, resolved)) {
+        await requireOwnerSurface(exec, 'una skill fuera del workspace')
+      }
       if (isHarnessFolder(resolved)) {
         await requireOwnerSurface(exec, 'la instalación de un harness global')
         if (workspaceRoot !== undefined && !insideFolder(workspaceRoot, resolved)) {

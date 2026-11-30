@@ -85,6 +85,7 @@ function fakeMemory() {
 
 /** The session agent of a Space session that may read and write only Space A. */
 const session = {
+  spaceIdFor: async () => 'sp-a',
   readableSpaceIds: async () => new Set(['sp-a']),
   writableSpaceIds: async () => new Set(['sp-a']),
 }
@@ -105,6 +106,9 @@ function fakeAgents() {
     recordOutcome: vi.fn(async () => ({ id: 'o-1' })),
     evidence: vi.fn(async () => ({ uses: 0, approved: 0, corrected: 0, correctionRate: 0, costPerUsefulResult: 0 })),
     createAgent: vi.fn(async () => ({ id: 'agent-new', version: 1 })),
+    updateAgent: vi.fn(async (id: string) => ({ id, version: 2 })),
+    deactivateAgent: vi.fn(async (id: string) => ({ id, active: false })),
+    duplicateAgent: vi.fn(async () => ({ id: 'agent-copy' })),
   }
 }
 const exec = { agent: { session: { header: { cwd: '/home/A' } } } }
@@ -258,8 +262,21 @@ describe('W1.5 Space read isolation in product tools', () => {
     } as never, exec as never)).rejects.toThrow(/dueño/u)
     await expect(tools.get('faberloom_spaces_create')!.execute({ title: 'Raíz' } as never, exec as never))
       .rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_agents_update')!.execute({ id: 'agent-g', tools: ['bash'] } as never, exec as never))
+      .rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_agents_deactivate')!.execute({ id: 'agent-g' } as never, exec as never))
+      .rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_agents_duplicate')!.execute({
+      id: 'agent-g', name: 'Copia',
+    } as never, exec as never)).rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_agents_duplicate')!.execute({
+      id: 'agent-a', name: 'Copia', spaceId: 'sp-b',
+    } as never, exec as never)).rejects.toThrow(/escribir/u)
     expect(agents.recordOutcome).not.toHaveBeenCalled()
     expect(agents.createAgent).not.toHaveBeenCalled()
+    expect(agents.updateAgent).not.toHaveBeenCalled()
+    expect(agents.deactivateAgent).not.toHaveBeenCalled()
+    expect(agents.duplicateAgent).not.toHaveBeenCalled()
   })
 
   it('denies operator-wide installs from a Space session', async () => {

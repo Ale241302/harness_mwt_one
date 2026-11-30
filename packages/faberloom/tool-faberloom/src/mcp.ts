@@ -389,7 +389,8 @@ export function registerMcpTools(
       },
       render: (_args, value) => [{ type: 'text' as const, text: serversText(value.servers) }],
     },
-    execute: async () => {
+    execute: async (_args, exec) => {
+      await requireOwner(exec)
       const owner = ownerId()
       const servers = await mcpRegistry(ctx).list(owner)
       return { servers: servers.map(serverRow) }

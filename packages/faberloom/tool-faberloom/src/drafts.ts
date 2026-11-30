@@ -656,17 +656,18 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
       }
       | undefined
     if (agent === undefined || service?.readableSpaceIds === undefined) return
-    if (mode === 'write' && service.writableSpaceIds === undefined) {
-      throw new Error('faberloom: no se pudo verificar el ámbito de escritura; la operación se deniega')
-    }
     if (spaceId === null) {
       // A draft without a Space belongs to the owner-wide surface: readable by
-      // any session, writable only by the owner session.
+      // any session, writable only by the owner session. A mixed build without
+      // the writable set keeps the owner surface here.
       if (mode === 'read' || service.writableSpaceIds === undefined) return
       if (await service.writableSpaceIds(agent) !== undefined) {
         throw new Error('faberloom: un borrador sin Space solo se escribe desde la sesión del dueño')
       }
       return
+    }
+    if (mode === 'write' && service.writableSpaceIds === undefined) {
+      throw new Error('faberloom: no se pudo verificar el ámbito de escritura; la operación se deniega')
     }
     const ids = mode === 'read'
       ? await service.readableSpaceIds(agent)
