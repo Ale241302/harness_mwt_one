@@ -183,6 +183,7 @@ export const spaceScopeProjection = {
   init: (): SpaceScopeProvenance => ({ spaceId: null, agentId: null }),
   apply: (state: SpaceScopeProvenance, event): SpaceScopeProvenance => {
     if (event.type !== 'faberloom/session-scope' || state.spaceId !== null) return state
+    if (event.data.spaceId.length === 0) return state
     return { spaceId: event.data.spaceId, agentId: event.data.agentId }
   },
 } satisfies ProjectionDefinition<'faberloomSessionScope', SpaceScopeProvenance>
@@ -606,6 +607,10 @@ export class FaberLoomSessionAgent extends Service {
       this.attachMentionRoute(agent)
       this.attachIterationInstruction(agent)
       void install(agent).catch((error: unknown) => {
+        // A composition that failed before `resolved` was set must not leave the
+        // session on the owner's full surface: the folder is a Space, so its
+        // Space data stays closed until a later install succeeds.
+        this.scopeFailed.add(agent)
         this.ctx.logger.warn(`faberloom: no se pudo instalar la composición de la sesión: ${String(error)}`)
       })
     }
@@ -772,8 +777,8 @@ export class FaberLoomSessionAgent extends Service {
     // agent has no Space and stays available; another Space's agent is ignored,
     // so its model and credential never serve this turn.
     if (mentioned.spaceId !== undefined) {
-      const scope = await this.scopeFor(agent)
-      if (scope === undefined || !mentionsReachableAgent(scope, mentioned.spaceId)) return undefined
+      const readable = await this.readableSpaceIds(agent)
+      if (readable === undefined || !readable.has(mentioned.spaceId)) return undefined
     }
     const resolved = plane.resolve(mentioned, this.toolSources())
     if (resolved.provider === undefined || resolved.model === undefined || resolved.credentialRef === undefined) return undefined
@@ -820,16 +825,44 @@ export class FaberLoomSessionAgent extends Service {
    */
   async readableSpaceIds(agent: Agent): Promise<ReadonlySet<string> | undefined> {
     if (this.quarantined.has(agent)) return new Set()
-    const scope = await this.scopeFor(agent)
-    if (scope === undefined) return this.scopeFailed.has(agent) ? new Set() : undefined
-    const ids = new Set<string>()
-    const walk = (node: SpaceScopeNode): void => {
-      ids.add(node.id)
-      for (const child of node.children) walk(child)
+    if (this.scopeFailed.has(agent)) return new Set()
+    const resolved = this.resolved.get(agent)
+    if (resolved === undefined) {
+      // A folder that is a registered workspace must resolve to a Space. While
+      // the install is pending, or if it failed before setting `resolved`, Space
+      // data stays closed instead of falling back to the owner's full surface.
+      return this.folderIsWorkspace(agent.session.header.cwd) ? new Set() : undefined
     }
-    walk(scope.space)
-    for (const granted of scope.granted) walk(granted)
+    const spaces = this.ctx.get('faberloomSpaces')
+    if (spaces === undefined) return new Set()
+    // The set comes from the Space records, not from the rendered scope: the
+    // render is capped by `maxScopeSpaces`, and a real descendant past that cap
+    // must stay readable.
+    const all = await spaces.list(this.actor())
+    const childrenOf = new Map<string, string[]>()
+    for (const space of all) {
+      if (space.parentId === undefined) continue
+      const parent = String(space.parentId)
+      const list = childrenOf.get(parent)
+      if (list === undefined) childrenOf.set(parent, [String(space.id)])
+      else list.push(String(space.id))
+    }
+    const ids = new Set<string>()
+    const add = (id: string): void => {
+      if (ids.has(id)) return
+      ids.add(id)
+      for (const child of childrenOf.get(id) ?? []) add(child)
+    }
+    add(String(resolved.space.id))
+    for (const granted of this.grantedSpaceIds(agent.session)) add(granted)
     return ids
+  }
+
+  /** Whether one folder is a registered Workspace, and therefore a Space. */
+  private folderIsWorkspace(cwd: string | undefined): boolean {
+    if (cwd === undefined) return false
+    const registry = this.ctx.get('workspaceRegistry') as WorkspaceRegistryView | undefined
+    return registry?.list().some(entry => entry.path === cwd) ?? false
   }
 
   /**
@@ -876,6 +909,9 @@ export class FaberLoomSessionAgent extends Service {
     const blocked = this.quarantined.get(agent)
     if (blocked !== undefined) {
       return `faberloom: esta sesión no puede leer ni escribir fuera de su ámbito porque su procedencia no coincide con su carpeta (${blocked}).`
+    }
+    if (this.scopeFailed.has(agent)) {
+      return 'faberloom: el ámbito del Space no se pudo leer; la lectura de archivos queda cerrada hasta que se resuelva.'
     }
     const scope = this.scopes.get(agent)
     const cwd = agent.session.header.cwd
@@ -964,6 +1000,7 @@ export class FaberLoomSessionAgent extends Service {
     return {
       actor: this.actor(),
       cwd: resolved.cwd,
+      spaceId: String(resolved.space.id),
       spaces: this.ctx.get('faberloomSpaces') as SpaceScopeSpaces,
       ...agents === undefined ? {} : { agents },
       ...contextEntries === undefined ? {} : { contextEntries },
@@ -1553,17 +1590,6 @@ function containsSpace(nodes: readonly SpaceScopeNode[], spaceId: string): boole
     if (containsSpace(node.children, spaceId)) return true
   }
   return false
-}
-
-/**
- * Whether one catalog agent belongs to a Space this session may read: its own
- * Space, the descendant subtree, or a subtree granted for this session.
- * @param scope - the session's readable scope.
- * @param spaceId - the agent's Space.
- * @returns `true` when the agent's Space is readable.
- */
-export function mentionsReachableAgent(scope: SpaceScope, spaceId: string): boolean {
-  return containsSpace([scope.space, ...scope.granted], spaceId)
 }
 
 export default FaberLoomSessionAgent

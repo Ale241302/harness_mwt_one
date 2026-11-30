@@ -58,6 +58,30 @@ describe('faberloom context tools', () => {
     expect(tools.get('faberloom_context_create')).toBeDefined()
   })
 
+  it('scopes context tools to the session readable Spaces', async () => {
+    const context = fakeContext()
+    context.list.mockResolvedValue([
+      entry({ id: 'c1', spaceId: 'sp-1' }),
+      entry({ id: 'c2', spaceId: 'sp-2' }),
+      entry({ id: 'c3', spaceId: '' }),
+    ])
+    const tools = harness(CONFIG, {
+      faberloomContext: context,
+      faberloomSessionAgent: { spaceIdFor: async () => 'sp-1', readableSpaceIds: async () => new Set(['sp-1']) },
+    })
+    const exec = { agent: { session: { id: 's' } } }
+    const listed = await tools.get('faberloom_context_list')!.execute({} as never, exec as never)
+    expect(listed).toMatchObject({ entries: [{ spaceId: 'sp-1' }, { spaceId: '' }] })
+    await expect(tools.get('faberloom_context_create')!.execute({ title: 't', body: 'b', spaceId: 'sp-2' } as never, exec as never))
+      .rejects.toThrow(/otro espacio/u)
+    await expect(tools.get('faberloom_context_export')!.execute({ spaceId: 'sp-2' } as never, exec as never))
+      .rejects.toThrow(/otro espacio/u)
+    await expect(tools.get('faberloom_context_export')!.execute({} as never, exec as never))
+      .rejects.toThrow(/especific/u)
+    await expect(tools.get('faberloom_context_update')!.execute({ entryId: 'c2' } as never, exec as never))
+      .rejects.toThrow(/otro espacio/u)
+  })
+
   it('lists, creates, edits, versions, restores, approves, rejects, and removes context', async () => {
     const service = fakeContext()
     const tools = harness(CONFIG, { faberloomContext: service })

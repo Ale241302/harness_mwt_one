@@ -36,9 +36,14 @@ function fakeSpaces() {
 function fakeMemory() {
   return {
     createTeaching: vi.fn(async () => ({ id: 't1', status: 'candidate', version: 1 })),
-    listTeachings: vi.fn(async () => [{ id: 't1', scope: 'space', text: 'usar plantilla', status: 'active', version: 1, updatedAt: '2026-10-03T00:00:00.000Z' }]),
+    listTeachings: vi.fn(async () => [{ id: 't1', scope: 'space', spaceId: null, text: 'usar plantilla', status: 'active', version: 1, updatedAt: '2026-10-03T00:00:00.000Z' }]),
     revokeTeaching: vi.fn(async () => ({ id: 't1', status: 'revoked', version: 1 })),
-    retrieve: vi.fn(async () => [{ id: 't1', scope: 'case', text: 'usar plantilla', status: 'active', version: 1, updatedAt: '2026-10-03T00:00:00.000Z' }]),
+    getTeaching: vi.fn(async (id: string) => ({
+      id, ownerId: 'compras2@sondelsa.com', scope: 'space', spaceId: null, agentId: null, skill: null, task: null,
+      text: 'usar plantilla', source: 'user', author: 'compras2@sondelsa.com', status: 'active', version: 1,
+      updatedAt: '2026-10-03T00:00:00.000Z',
+    })),
+    retrieve: vi.fn(async () => [{ id: 't1', scope: 'case', spaceId: null, text: 'usar plantilla', status: 'active', version: 1, updatedAt: '2026-10-03T00:00:00.000Z' }]),
   }
 }
 

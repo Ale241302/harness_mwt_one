@@ -1099,6 +1099,7 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Updated space ${value.id} to version ${String(value.version)}.` }],
     },
     execute: async (args, exec) => {
+      await requireSpaceRead(exec, args.id)
       await requireSpaceUpdate(exec, args.id)
       if (args.parentId !== undefined && args.parentId.trim().length > 0) {
         const binding = await callingBinding(exec)
@@ -1219,7 +1220,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Working-directory reference ${value.ref}.` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireSpaceRead(exec, args.id)
       const reference = await spaces(ctx).resolveWorkdir(actor(config), args.id as FaberLoomSpaceId)
       return { ref: reference.ref }
     },
@@ -1244,7 +1246,8 @@ export function apply(ctx: Context, config: Config): void {
         text: `Linking would show material to: ${value.newlyVisibleTo.join(', ') || 'no one'}.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      await requireSpaceRead(exec, args.id)
       const preview = await spaces(ctx).previewLink(actor(config), args.id as FaberLoomSpaceId)
       return { newlyVisibleTo: [...preview.newlyVisibleTo], sharedContextKeys: [...preview.sharedContextKeys] }
     },
@@ -1267,6 +1270,7 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Archived space ${value.id}.` }],
     },
     execute: async (args, exec) => {
+      await requireSpaceRead(exec, args.id)
       await requireSpaceData(exec, args.id)
       const space = await spaces(ctx).archive(actor(config), args.id as FaberLoomSpaceId)
       return { id: space.id, archived: space.archived }
@@ -1322,6 +1326,7 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Attached file ${value.fileId} (${String(value.size)} bytes).` }],
     },
     execute: async (args, exec) => {
+      await requireSpaceRead(exec, args.id)
       await requireSpaceData(exec, args.id)
       const file = await spaces(ctx).attachFile(actor(config), args.id as FaberLoomSpaceId, {
         name: args.name,
@@ -1785,7 +1790,7 @@ export function apply(ctx: Context, config: Config): void {
           : await spaces(ctx).effectiveMemory(actor(config), args.id as FaberLoomSpaceId)
         const visible = args.id !== undefined || readable === undefined
           ? entries
-          : entries.filter(entry => entry.spaceIds.some(id => readable.has(String(id))))
+          : entries.filter(entry => entry.spaceIds.length === 0 || entry.spaceIds.some(id => readable.has(String(id))))
         return { entries: visible.map(entry => ({ id: entry.id, text: entry.text, spaceIds: [...entry.spaceIds] })) }
       },
       presentCall: args => ({ card: 'generic', title: 'List space memory', kind: 'other', rawInput: args }),
@@ -1801,7 +1806,11 @@ export function apply(ctx: Context, config: Config): void {
         schema: { type: 'object', additionalProperties: false, properties: { removed: { type: 'boolean', required: true } } },
         render: (_args, value) => [{ type: 'text', text: value.removed ? 'Memory entry removed.' : 'Memory entry not found.' }],
       },
-      execute: async (args) => {
+      execute: async (args, exec) => {
+        const entry = (await spaces(ctx).listMemory(actor(config))).find(candidate => candidate.id === args.memoryId)
+        if (entry !== undefined) {
+          for (const spaceId of entry.spaceIds) await requireSpaceRead(exec, String(spaceId))
+        }
         const removed = await spaces(ctx).forgetMemory(actor(config), args.memoryId)
         return { removed }
       },
@@ -1839,7 +1848,15 @@ export function apply(ctx: Context, config: Config): void {
         render: (_args, value) => [{ type: 'text', text: renderTeachingsText(value.teachings) }],
       },
       /* jscpd:ignore-end */
-      execute: async args => ({ teachings: teachingRows(await memory(ctx).listTeachings(actor(config).id, filterOf(args))) }),
+      execute: async (args, exec) => {
+        if (args.spaceId !== undefined) await requireSpaceRead(exec, args.spaceId)
+        const readable = await readableSpaceIds(exec)
+        const rows = await memory(ctx).listTeachings(actor(config).id, filterOf(args))
+        const visible = args.spaceId !== undefined || readable === undefined
+          ? rows
+          : rows.filter(teaching => teaching.spaceId === null || readable.has(teaching.spaceId))
+        return { teachings: teachingRows(visible) }
+      },
       presentCall: args => ({ card: 'generic', title: 'List teachings', kind: 'other', rawInput: args }),
     }))
 
@@ -1867,7 +1884,8 @@ export function apply(ctx: Context, config: Config): void {
         },
         render: (_args, value) => [{ type: 'text', text: `Teaching ${value.id} (${value.status}, v${String(value.version)}).` }],
       },
-      execute: async (args) => {
+      execute: async (args, exec) => {
+        if (args.spaceId !== undefined) await requireSpaceRead(exec, args.spaceId)
         // The route cannot activate, and an old client that still sends the
         // switch fails loud instead of believing it approved the lesson.
         if ((args as { active?: unknown }).active === true) {
@@ -1905,9 +1923,14 @@ export function apply(ctx: Context, config: Config): void {
         },
         render: (_args, value) => [{ type: 'text', text: `Teaching ${value.id} is now ${value.status}.` }],
       },
-      execute: async (args) => {
-        const teaching = await memory(ctx).revokeTeaching(actor(config).id, args.id as FaberLoomTeachingId)
-        return { id: teaching.id, status: teaching.status }
+      execute: async (args, exec) => {
+        const teaching = await memory(ctx).getTeaching(args.id as FaberLoomTeachingId)
+        if (teaching.ownerId !== actor(config).id) {
+          throw new Error('faberloom: only the owner can revoke this teaching')
+        }
+        if (teaching.spaceId !== null) await requireSpaceRead(exec, teaching.spaceId)
+        const revoked = await memory(ctx).revokeTeaching(actor(config).id, args.id as FaberLoomTeachingId)
+        return { id: revoked.id, status: revoked.status }
       },
       presentCall: args => ({ card: 'generic', title: 'Revoke teaching', kind: 'other', rawInput: args }),
     }))
@@ -1944,12 +1967,18 @@ export function apply(ctx: Context, config: Config): void {
         },
         render: (_args, value) => [{ type: 'text', text: renderTeachingsText(value.teachings) }],
       },
-      execute: async args => ({
-        teachings: teachingRows(await memory(ctx).retrieve(actor(config).id, {
+      execute: async (args, exec) => {
+        if (args.spaceId !== undefined) await requireSpaceRead(exec, args.spaceId)
+        const readable = await readableSpaceIds(exec)
+        const rows = await memory(ctx).retrieve(actor(config).id, {
           ...filterOf(args),
           ...args.caseRef === undefined ? {} : { caseRef: args.caseRef },
-        })),
-      }),
+        })
+        const visible = args.spaceId !== undefined || readable === undefined
+          ? rows
+          : rows.filter(teaching => teaching.spaceId === null || readable.has(teaching.spaceId))
+        return { teachings: teachingRows(visible) }
+      },
       presentCall: args => ({ card: 'generic', title: 'Retrieve teachings', kind: 'other', rawInput: args }),
     }))
   }
@@ -1978,7 +2007,25 @@ export function apply(ctx: Context, config: Config): void {
     registerContextTools(
       ctx,
       typeof config.ownerId === 'string' && config.ownerId.length > 0 ? actor(config) : { id: '' } as SpaceActor,
-      async exec => (await callingBinding(exec))?.spaceId,
+      async (exec) => {
+        const agent = (exec as { agent?: unknown } | undefined)?.agent
+        const service = ctx.get('faberloomSessionAgent') as
+          | {
+            spaceIdFor?(agent: unknown): Promise<string | undefined>
+            readableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined>
+          }
+          | undefined
+        if (agent === undefined || service?.readableSpaceIds === undefined) {
+          // A deployment without the session composition keeps the W1.1 binding
+          // derived from the session's working directory.
+          const binding = await callingBinding(exec)
+          return binding?.spaceId === undefined ? undefined : { own: binding.spaceId, readable: undefined }
+        }
+        return {
+          own: await service.spaceIdFor?.(agent),
+          readable: await service.readableSpaceIds(agent),
+        }
+      },
     )
   }
 

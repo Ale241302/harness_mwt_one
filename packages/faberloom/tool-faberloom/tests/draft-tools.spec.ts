@@ -326,6 +326,33 @@ describe('faberloom draft agent tools', () => {
     expect(connections.saveCalls.at(-1)?.spaceId).toBeUndefined()
   })
 
+  it('refuses to read or update a draft that belongs to another Space', async () => {
+    const connections = new FakeConnections()
+    const draft = await connections.seed(OWNER, { spaceId: 'space-b' })
+    const tools = toolsFor(connections, {}, CONFIG, {
+      faberloomSessionAgent: { readableSpaceIds: async () => new Set(['space-a']) },
+    })
+    const exec = { agent: { session: { id: 'session-1' } } }
+    await expect(execute(tools.get('faberloom_email_draft_read')!, { draftId: draft.id }, exec))
+      .rejects.toThrow(/otro espacio/u)
+    await expect(execute(tools.get('faberloom_email_draft_history')!, { draftId: draft.id }, exec))
+      .rejects.toThrow(/otro espacio/u)
+    await expect(execute(tools.get('faberloom_email_draft_update')!, {
+      draftId: draft.id, expectedRevision: draft.revision, instruction: 'edit',
+    }, exec)).rejects.toThrow(/otro espacio/u)
+    expect(connections.updateCalls).toHaveLength(0)
+  })
+
+  it('reads a draft with no Space on the owner-wide surface', async () => {
+    const connections = new FakeConnections()
+    const draft = await connections.seed(OWNER, { spaceId: null })
+    const tools = toolsFor(connections, {}, CONFIG, {
+      faberloomSessionAgent: { readableSpaceIds: async () => new Set(['space-a']) },
+    })
+    const read = await execute(tools.get('faberloom_email_draft_read')!, { draftId: draft.id }, { agent: { session: { id: 's' } } })
+    expect(read).toMatchObject({ id: draft.id })
+  })
+
   it('reads only the actor draft and returns attachment metadata without bytes', async () => {
     const connections = new FakeConnections()
     const draft = await connections.seed(OWNER, {

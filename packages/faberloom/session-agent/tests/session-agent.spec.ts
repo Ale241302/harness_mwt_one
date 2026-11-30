@@ -183,7 +183,9 @@ async function harness(
   await ctx.plugin(FaberLoomSessionAgent as never, config as never)
   // Installation now reads the Space subtree (product records plus harness
   // files), so the captured callback arrives after several asynchronous steps.
+  // A second window keeps a loaded worker from reading before the install lands.
   await new Promise<void>((resolve) => { setTimeout(resolve, 250) })
+  if (captured.cb === undefined) await new Promise<void>((resolve) => { setTimeout(resolve, 250) })
   return captured
 }
 

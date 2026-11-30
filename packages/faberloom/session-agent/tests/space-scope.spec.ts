@@ -13,8 +13,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
-import FaberLoomSessionAgent, { mentionsReachableAgent, spaceScopeProjection } from '../src/index.ts'
-import type { SpaceScope, SpaceScopeNode } from '../src/scope.ts'
+import FaberLoomSessionAgent, { spaceScopeProjection } from '../src/index.ts'
 import { validateStoredEvents } from '../../../session/session-persistence/src/storage-contract.ts'
 import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
 
@@ -93,6 +92,7 @@ async function harness(options: {
   readonly spaces?: readonly Record<string, unknown>[]
   readonly catalog?: readonly Record<string, unknown>[]
   readonly getAgent?: (id: string) => Promise<Record<string, unknown>>
+  readonly effectiveMemory?: () => Promise<readonly never[]>
 }): Promise<Captured> {
   const installed = scopeDouble()
   const appends: { type: string; data: Record<string, unknown> }[] = []
@@ -128,7 +128,7 @@ async function harness(options: {
       if (found === undefined) throw new Error(`space ${id} not found`)
       return found
     },
-    effectiveMemory: async () => [],
+    effectiveMemory: options.effectiveMemory ?? (async () => []),
     listMemory: async () => [],
     effectiveContext: async () => ({ resolved: {}, conflicts: [], sources: [], excluded: [], dataSources: [], directives: [] }),
     resolveWorkdir: async () => ({ kind: 'opaque', ref: 'fw_ref' }),
@@ -149,7 +149,7 @@ async function harness(options: {
   provide('agents', { list: () => [agent] })
   provide('tools', { schemas: () => [] })
   await ctx.plugin(FaberLoomSessionAgent as never, { ownerId: OWNER, role: 'admin' } as never)
-  await new Promise<void>((resolve) => { setTimeout(resolve, 250) })
+  await new Promise<void>((resolve) => { setTimeout(resolve, 400) })
   return { ctx, agent: agent as unknown as Agent, appends, sections: installed.sections }
 }
 
@@ -176,6 +176,47 @@ describe('W1.5 durable session provenance', () => {
       spaces: [
         space({ id: 'sp-marluvas', workspaceId: 'ws-1', title: 'Marluvas' }),
         space({ id: 'sp-intruso', workspaceId: 'ws-1', title: 'Intruso en la carpeta' }),
+      ],
+    })
+    const scope = await captured.ctx.faberloomSessionAgent.scopeFor(captured.agent)
+    expect(scope?.space.id).toBe('sp-marluvas')
+  })
+
+  it('closes Space data when the composition fails before resolving', async () => {
+    const captured = await harness({
+      cwd: '/home/SICOP',
+      spaces: [space({ id: 'sp-marluvas', workspaceId: 'ws-1', title: 'Marluvas', agentId: 'agent-borrado' })],
+      catalog: [],
+      getAgent: async () => { throw new Error('agent record missing') },
+    })
+    expect(await captured.ctx.faberloomSessionAgent.readableSpaceIds(captured.agent)).toEqual(new Set())
+    expect(await captured.ctx.faberloomSessionAgent.scopeFor(captured.agent)).toBeUndefined()
+  })
+
+  it('closes Space data while the session is a Space folder but not resolved yet', async () => {
+    const captured = await harness({ cwd: '/home/SICOP' })
+    const pending = { session: { id: 'session-pending', header: { cwd: '/home/CR' }, append: () => undefined } }
+    expect(await captured.ctx.faberloomSessionAgent.readableSpaceIds(pending as never)).toEqual(new Set())
+  })
+
+  it('closes Space data when the scope read fails', async () => {
+    const captured = await harness({
+      cwd: '/home/SICOP',
+      spaces: [space({ id: 'sp-marluvas', workspaceId: 'ws-1', title: 'Marluvas' })],
+      effectiveMemory: async () => { throw new Error('storage unavailable') },
+    })
+    expect(await captured.ctx.faberloomSessionAgent.readableSpaceIds(captured.agent)).toEqual(new Set())
+    expect(captured.ctx.faberloomSessionAgent.denyForeignRead(captured.agent, 'read', { file_path: '/home/SICOP/x' }))
+      .toContain('no se pudo leer')
+  })
+
+  it('builds the scope of the recorded Space even when another one claims the folder first', async () => {
+    const captured = await harness({
+      cwd: '/home/SICOP',
+      recorded: { spaceId: 'sp-marluvas', agentId: null },
+      spaces: [
+        space({ id: 'sp-intruso', workspaceId: 'ws-1', title: 'Intruso' }),
+        space({ id: 'sp-marluvas', workspaceId: 'ws-1', title: 'Marluvas' }),
       ],
     })
     const scope = await captured.ctx.faberloomSessionAgent.scopeFor(captured.agent)
@@ -267,7 +308,7 @@ describe('W1.5 mention isolation', () => {
     { id: 'agent-colombia', name: 'Colombia', responsibility: 'B', skills: [], spaceId: 'sp-colombia' },
   ]
 
-  async function host(): Promise<{ adapter: MockAdapter; create: (id: string) => Promise<Agent> }> {
+  async function host(): Promise<{ ctx: Context; adapter: MockAdapter; create: (id: string) => Promise<Agent> }> {
     const ctx = new Context()
     ownedContexts.add(ctx)
     await mountAgentLoopTestDependencies(ctx)
@@ -296,6 +337,7 @@ describe('W1.5 mention isolation', () => {
     await ctx.plugin(FaberLoomSessionAgent as never, { ownerId: OWNER, role: 'admin' } as never)
     const loop = await mountAgentLoopTestHarness(ctx)
     return {
+      ctx,
       adapter,
       create: id => loop.create(SessionId(id), { provider: 'deployment', model: 'default-model' }, { cwd: '/home/CR' }),
     }
@@ -328,6 +370,14 @@ describe('W1.5 mention isolation', () => {
     expect(lastRequest(adapter)).toEqual({ provider: 'deployment', model: 'default-model', credentialRef: undefined })
   })
 
+  it('routes a mention of a Space granted to the session', async () => {
+    const { ctx, adapter, create } = await host()
+    const agent = await create('mention-granted')
+    await ctx.faberloomSessionAgent.grantRead(agent, 'sp-colombia')
+    await drive(agent, '@Colombia hola')
+    expect(lastRequest(adapter)).toEqual({ provider: 'openai', model: 'agent-colombia', credentialRef: 'KEY_agent-colombia' })
+  })
+
   it('writes a scope event the persistence validator accepts on reopen', async () => {
     const { create } = await host()
     const agent = await create('persist-scope')
@@ -354,21 +404,5 @@ describe('W1.5 mention isolation', () => {
   })
 })
 
-describe('W1.5 readable-agent filter', () => {
-  const node = (id: string, children: SpaceScopeNode[] = []): SpaceScopeNode => ({
-    id, title: id, parentId: null, path: `/home/${id}`, current: id === 'sp-costa', directive: '',
-    memory: [], context: [], entries: [], agents: [], skills: [], harness: [], files: [], instructions: '',
-    children, omittedChildren: 0,
-  })
-
-  it('accepts the own Space and its descendants and refuses a sibling', () => {
-    const scope = {
-      space: node('sp-costa', [node('sp-sondel')]),
-      granted: [], others: [], foreign: [], text: '', othersTotal: 0,
-    } satisfies SpaceScope
-    expect(mentionsReachableAgent(scope, 'sp-costa')).toBe(true)
-    expect(mentionsReachableAgent(scope, 'sp-sondel')).toBe(true)
-    expect(mentionsReachableAgent(scope, 'sp-colombia')).toBe(false)
-    expect(mentionsReachableAgent({ ...scope, granted: [node('sp-colombia')] }, 'sp-colombia')).toBe(true)
-  })
-})
+// The host harness in `W1.5 mention isolation` covers the readable-agent route
+// end to end: own descendant, foreign, and granted.

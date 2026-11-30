@@ -643,6 +643,23 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
  * @param ctx - Cordis context carrying tools, connections, and inbound services.
  * @param config - deployment identity and read-only policy.
  */export function registerEmailDraftTools(ctx: Context, config: Config): void {
+  /**
+   * Refuse a draft that belongs to a Space outside the calling session's scope.
+   * A draft with no Space belongs to the owner-wide surface.
+   */
+  async function requireDraftSpace(exec: unknown, spaceId: string | null): Promise<void> {
+    if (spaceId === null) return
+    const agent = (exec as { agent?: unknown } | undefined)?.agent
+    const service = ctx.get('faberloomSessionAgent') as
+      | { readableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined> }
+      | undefined
+    if (agent === undefined || service?.readableSpaceIds === undefined) return
+    const ids = await service.readableSpaceIds(agent)
+    if (ids !== undefined && !ids.has(spaceId)) {
+      throw new Error('faberloom: el agente no puede leer datos de otro espacio')
+    }
+  }
+
   ctx.tools.register(defineTool({
     name: 'faberloom_email_draft',
     description: 'Prepare an email draft for the owner to review, written in the owner\'s voice. Never sends: the owner approves it in the Email panel. Pass the uid of an IMAP message, or the originId of a message that exists only in an MCP mailbox, so the draft keeps its account and thread. When the email must carry a document that already exists in the mailbox (an invoice, a packing list, a proforma), copy it with attachFromUid and attachNames instead of writing that it will be sent separately; an MCP message has no IMAP attachment bytes, so use attachFromUrl there.',
@@ -778,10 +795,11 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
         text: `Draft "${value.subject}" (${value.id}) is at revision ${value.revision}, with ${String(value.attachments.length)} attachments. No mail was sent by this read.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
       const owner = draftActor(config).id
       const draft = await connections(ctx).getDraft(owner, args.draftId)
       if (draft === null) throw notFound(args.draftId)
+      await requireDraftSpace(exec, draft.spaceId)
       return draftOutput(draft)
     },
     presentCall: args => ({ card: 'generic', title: 'Read email draft', kind: 'read', rawInput: args }),
@@ -811,12 +829,13 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
         text: `Draft "${value.subject}" (${value.id}) is now at revision ${value.revision}; agent history revision ${String(value.historyRevision)} was recorded. No mail was sent.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
       const identity = draftActor(config)
       if (identity.readOnly) throw readOnly()
       const service = connections(ctx)
       const draft = await service.getDraft(identity.id, args.draftId)
       if (draft === null) throw notFound(args.draftId)
+      await requireDraftSpace(exec, draft.spaceId)
       const account = args.account === undefined ? draft.account : args.account.length === 0 ? null : args.account
       let text = args.text ?? draft.text
       if (account !== draft.account) {
@@ -868,11 +887,12 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
         text: `Draft ${args.draftId} has ${String(value.revisions.length)} recorded revisions, oldest first. No mail was sent by this read.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
       const owner = draftActor(config).id
       const service = connections(ctx)
       const draft = await service.getDraft(owner, args.draftId)
       if (draft === null) throw notFound(args.draftId)
+      await requireDraftSpace(exec, draft.spaceId)
       const revisions = await service.listDraftRevisions(owner, args.draftId)
       return { revisions: revisions.map(revisionOutput).sort((left, right) => left.revision - right.revision) }
     },
@@ -901,12 +921,13 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
         text: `Draft "${value.draft.subject}" (${value.draft.id}) is at restored content revision ${value.draft.revision}; restore history revision ${String(value.revision.revision)} was appended. No mail was sent.`,
       }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
       const identity = draftActor(config)
       if (identity.readOnly) throw readOnly()
       const service = connections(ctx)
       const draft = await service.getDraft(identity.id, args.draftId)
       if (draft === null) throw notFound(args.draftId)
+      await requireDraftSpace(exec, draft.spaceId)
       const restored = await service.restoreDraftRevision(identity.id, args.draftId, args.revision, args.expectedRevision, args.instruction)
       return { draft: draftOutput(restored.draft), revision: revisionOutput(restored.revision) }
     },

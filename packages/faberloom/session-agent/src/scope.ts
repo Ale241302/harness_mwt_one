@@ -170,6 +170,12 @@ export interface SpaceScopeInput {
   readonly actor: SpaceActor
   /** The session's working directory. */
   readonly cwd: string
+  /**
+   * The Space the session is bound to. When present, the scope is built for that
+   * Space instead of the first Space whose workspace happens to equal `cwd`, so
+   * two Spaces mirroring one folder cannot swap scopes.
+   */
+  readonly spaceId?: string
   /** The spaces domain. */
   readonly spaces: SpaceScopeSpaces
   /** The agent catalog, when mounted. */
@@ -554,7 +560,12 @@ export async function readSpaceScope(input: SpaceScopeInput): Promise<SpaceScope
   const spaces = await input.spaces.list(input.actor)
   const byId = new Map<string, string>()
   for (const workspace of input.registry?.list() ?? []) byId.set(workspace.id, workspace.path)
-  const own = currentSpace(spaces, byId, input.cwd)
+  // The bound Space wins over the folder: a recorded Space whose workspace is
+  // the session's folder is the only owner of this scope, even if another Space
+  // was later re-pointed at the same path.
+  const own = input.spaceId === undefined
+    ? currentSpace(spaces, byId, input.cwd)
+    : spaces.find(candidate => String(candidate.id) === input.spaceId)
   if (own === undefined) return undefined
 
   const catalog = new Map<string, FaberLoomAgent>()

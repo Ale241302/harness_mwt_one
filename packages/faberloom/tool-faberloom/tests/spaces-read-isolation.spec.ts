@@ -32,7 +32,7 @@ const SPACES = [
   { id: 'sp-b', title: 'Space B', archived: false },
 ]
 
-/** A spaces service covering the reads this spec exercises. */
+/** A spaces service covering the reads and writes this spec exercises. */
 function fakeSpaces() {
   return {
     list: vi.fn(async () => SPACES),
@@ -48,6 +48,11 @@ function fakeSpaces() {
       { id: 'm-a', text: 'memoria A', spaceIds: ['sp-a'] },
       { id: 'm-b', text: 'memoria B', spaceIds: ['sp-b'] },
     ]),
+    forgetMemory: vi.fn(async () => true),
+    archive: vi.fn(async (_actor: unknown, id: string) => ({ id, archived: true })),
+    update: vi.fn(async (_actor: unknown, id: string) => ({ id, title: id })),
+    attachFile: vi.fn(async (_actor: unknown, id: string) => ({ id: 'f-1', spaceId: id, name: 'x', mediaType: 'text/plain', size: 1 })),
+    previewLink: vi.fn(async () => ({ newlyVisibleTo: [], sharedContextKeys: [] })),
     reference: vi.fn(async (_actor: unknown, id: string) => ({
       space: { id, title: id },
       context: { resolved: {}, conflicts: [], sources: [], excluded: [], dataSources: [], directives: [] },
@@ -55,6 +60,24 @@ function fakeSpaces() {
       entries: [],
       files: [],
     })),
+  }
+}
+
+/** Versioned teachings owned by the actor, two of them scoped to different Spaces. */
+const TEACHINGS = [
+  { id: 't-a', ownerId: 'owner@test', scope: 'space', spaceId: 'sp-a', agentId: null, skill: null, task: null, text: 'regla A', source: 'user', author: 'owner@test', status: 'active', version: 1, updatedAt: '2026-11-01T00:00:00.000Z' },
+  { id: 't-b', ownerId: 'owner@test', scope: 'space', spaceId: 'sp-b', agentId: null, skill: null, task: null, text: 'regla B', source: 'user', author: 'owner@test', status: 'active', version: 1, updatedAt: '2026-11-01T00:00:00.000Z' },
+  { id: 't-g', ownerId: 'owner@test', scope: 'global', spaceId: null, agentId: null, skill: null, task: null, text: 'regla global', source: 'user', author: 'owner@test', status: 'active', version: 1, updatedAt: '2026-11-01T00:00:00.000Z' },
+]
+
+/** A learning service whose teachings carry their Space. */
+function fakeMemory() {
+  return {
+    listTeachings: vi.fn(async () => [...TEACHINGS]),
+    retrieve: vi.fn(async () => [...TEACHINGS]),
+    getTeaching: vi.fn(async (id: string) => TEACHINGS.find(teaching => teaching.id === id)),
+    revokeTeaching: vi.fn(async (_owner: string, id: string) => ({ ...TEACHINGS.find(teaching => teaching.id === id), status: 'revoked' })),
+    createTeaching: vi.fn(async (_owner: string, input: { spaceId?: string }) => ({ id: 't-new', status: 'candidate', version: 1, spaceId: input.spaceId ?? null })),
   }
 }
 
@@ -109,5 +132,47 @@ describe('W1.5 Space read isolation in product tools', () => {
     })
     await expect(tools.get('faberloom_spaces_reference')!.execute({ id: 'sp-a' } as never, exec as never))
       .rejects.toThrow(/otro espacio/u)
+  })
+
+  it('denies writes to another Space without a calling binding', async () => {
+    const spaces = fakeSpaces()
+    const tools = harness({ faberloomSpaces: spaces, faberloomSessionAgent: session })
+    await expect(tools.get('faberloom_spaces_archive')!.execute({ id: 'sp-b' } as never, exec as never))
+      .rejects.toThrow(/otro espacio/u)
+    await expect(tools.get('faberloom_spaces_update')!.execute({ id: 'sp-b', title: 'x' } as never, exec as never))
+      .rejects.toThrow(/otro espacio/u)
+    await expect(tools.get('faberloom_spaces_attach_file')!.execute({
+      id: 'sp-b', name: 'x.txt', mediaType: 'text/plain', contentBase64: 'aGk=',
+    } as never, exec as never)).rejects.toThrow(/otro espacio/u)
+    expect(spaces.archive).not.toHaveBeenCalled()
+    expect(spaces.update).not.toHaveBeenCalled()
+    expect(spaces.attachFile).not.toHaveBeenCalled()
+  })
+
+  it('denies another Space teaching and filters the unscoped list', async () => {
+    const memory = fakeMemory()
+    const tools = harness({ faberloomSpaces: fakeSpaces(), faberloomSessionAgent: session, faberloomMemory: memory })
+    await expect(tools.get('faberloom_memory_teachings')!.execute({ spaceId: 'sp-b' } as never, exec as never))
+      .rejects.toThrow(/otro espacio/u)
+    await expect(tools.get('faberloom_memory_retrieve')!.execute({ spaceId: 'sp-b' } as never, exec as never))
+      .rejects.toThrow(/otro espacio/u)
+    expect(await tools.get('faberloom_memory_teachings')!.execute({} as never, exec as never))
+      .toMatchObject({ teachings: [{ id: 't-a' }, { id: 't-g' }] })
+    expect(await tools.get('faberloom_memory_retrieve')!.execute({} as never, exec as never))
+      .toMatchObject({ teachings: [{ id: 't-a' }, { id: 't-g' }] })
+    await expect(tools.get('faberloom_memory_revoke')!.execute({ id: 't-b' } as never, exec as never))
+      .rejects.toThrow(/otro espacio/u)
+    expect((await tools.get('faberloom_memory_revoke')!.execute({ id: 't-a' } as never, exec as never)))
+      .toMatchObject({ id: 't-a', status: 'revoked' })
+  })
+
+  it('denies forgetting memory of another Space and keeps the readable one', async () => {
+    const spaces = fakeSpaces()
+    const tools = harness({ faberloomSpaces: spaces, faberloomSessionAgent: session })
+    await expect(tools.get('faberloom_spaces_forget')!.execute({ memoryId: 'm-b' } as never, exec as never))
+      .rejects.toThrow(/otro espacio/u)
+    expect(spaces.forgetMemory).not.toHaveBeenCalled()
+    expect(await tools.get('faberloom_spaces_forget')!.execute({ memoryId: 'm-a' } as never, exec as never))
+      .toEqual({ removed: true })
   })
 })

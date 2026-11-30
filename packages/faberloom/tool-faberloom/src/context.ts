@@ -77,31 +77,56 @@ function asText(value: unknown): string {
   return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
 }
 
+/** The calling session's Space scope, when it is bound to one. */
+export interface ContextCallerScope {
+  /** The Space the session resolved to. */
+  readonly own: string | undefined
+  /** Every Space the session may read; `undefined` on the owner surface. */
+  readonly readable: ReadonlySet<string> | undefined
+}
+
 /** One context tool declaration. */
 interface ContextTool {
   readonly name: string
   readonly description: string
   readonly parameters: ParameterSchemaSpec
-  readonly run: (service: FaberLoomContext, actor: SpaceActor, args: ContextArgs, scope?: string) => Promise<Record<string, unknown>>
+  readonly run: (
+    service: FaberLoomContext, actor: SpaceActor, args: ContextArgs, scope?: ContextCallerScope,
+  ) => Promise<Record<string, unknown>>
 }
 
-/** Refuse one entry outside the caller's Space. */
-async function requireEntry(service: FaberLoomContext, actor: SpaceActor, entryId: string, scope: string | undefined): Promise<void> {
-  if (scope === undefined) return
+/** The Space ids a caller may touch: its readable set, or its own Space. */
+function allowedSpaces(scope: ContextCallerScope | undefined): ReadonlySet<string> | undefined {
+  if (scope?.readable !== undefined) return scope.readable
+  return scope?.own === undefined ? undefined : new Set([scope.own])
+}
+
+/** Refuse one entry outside the caller's readable Spaces. */
+async function requireEntry(
+  service: FaberLoomContext, actor: SpaceActor, entryId: string, scope: ContextCallerScope | undefined,
+): Promise<void> {
+  const allowed = allowedSpaces(scope)
+  if (allowed === undefined) return
   const entry = (await service.list({ id: actor.id })).find(candidate => candidate.id === entryId)
-  if (entry === undefined || entry.spaceId !== scope) {
+  if (entry === undefined) return
+  const spaceId = entry.spaceId ?? ''
+  if (spaceId.length > 0 && !allowed.has(spaceId)) {
     throw new Error('faberloom: el agente no puede operar sobre contexto de otro espacio')
   }
 }
 
-/** Resolve the target Space, forcing a Space-scoped caller into its own. */
-function scopedSpace(scope: string | undefined, requested: unknown): string | null {
+/** Resolve the target Space, forcing a bound caller into its readable set. */
+function scopedSpace(scope: ContextCallerScope | undefined, requested: unknown): string | null {
   const target = typeof requested === 'string' && requested.length > 0 ? requested : null
-  if (scope === undefined) return target
-  if (target !== null && target !== scope) {
-    throw new Error('faberloom: el agente no puede operar sobre contexto de otro espacio')
+  if (scope?.own === undefined && scope?.readable === undefined) return target
+  if (target !== null) {
+    const allowed = allowedSpaces(scope)
+    if (allowed !== undefined && !allowed.has(target)) {
+      throw new Error('faberloom: el agente no puede operar sobre contexto de otro espacio')
+    }
+    return target
   }
-  return scope
+  return scope?.own ?? null
 }
 
 /** The context tools this package registers. */
@@ -112,7 +137,13 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
     parameters: {},
     run: async (service, actor, _args, scope) => {
       const entries = await service.list({ id: actor.id })
-      const visible = scope === undefined ? entries : entries.filter(entry => entry.spaceId === scope)
+      const allowed = allowedSpaces(scope)
+      const visible = allowed === undefined
+        ? entries
+        : entries.filter((entry) => {
+          const spaceId = entry.spaceId ?? ''
+          return spaceId.length === 0 || allowed.has(spaceId)
+        })
       return { entries: visible.map(summarize), count: 0 }
     },
   },
@@ -220,11 +251,16 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
     },
     run: async (service, actor, args, scope) => {
       const requested = typeof args.spaceId === 'string' && args.spaceId.length > 0 ? args.spaceId : undefined
-      if (scope !== undefined && requested !== undefined && requested !== scope) {
+      const allowed = allowedSpaces(scope)
+      if (requested !== undefined && allowed !== undefined && !allowed.has(requested)) {
         throw new Error('faberloom: el agente no puede exportar contexto de otro espacio')
       }
+      if (requested === undefined && scope?.readable !== undefined) {
+        throw new Error('faberloom: especificá un Space que puedas leer para exportar su contexto')
+      }
+      const target = requested ?? scope?.own
       const exported = await service.export({ id: actor.id }, {
-        ...(scope ?? requested) === undefined ? {} : { spaceId: (scope ?? requested) as string },
+        ...target === undefined ? {} : { spaceId: target },
         ...args.format === 'markdown' ? { format: 'markdown' as const } : {},
       })
       return { filename: exported.filename, content: exported.content, count: exported.entries }
@@ -237,7 +273,7 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
       payload: { type: 'string', required: true, description: 'The exported JSON body.' },
     },
     run: async (service, actor, args, scope) => {
-      if (scope !== undefined) {
+      if (scope?.own !== undefined || scope?.readable !== undefined) {
         throw new Error('faberloom: importar contexto es una operación del dueño; un agente de espacio no puede importar')
       }
       const result = await service.import({ id: actor.id }, asText(args.payload))
@@ -250,12 +286,12 @@ const CONTEXT_TOOLS: readonly ContextTool[] = [
  * Register the Context tools on the calling agent's tool registry.
  * @param ctx - context carrying `tools` and the `faberloomContext` service.
  * @param actor - the acting identity, from the deployment config.
- * @param callerSpace - resolves the caller's Space, when the session is bound.
+ * @param callerSpace - resolves the caller's bound Space and readable set.
  */
 export function registerContextTools(
   ctx: Context,
   actor: SpaceActor,
-  callerSpace?: (exec: unknown) => Promise<string | undefined>,
+  callerSpace?: (exec: unknown) => Promise<ContextCallerScope | undefined>,
 ): void {
   const service = (): FaberLoomContext => {
     const mounted = ctx.get('faberloomContext')
