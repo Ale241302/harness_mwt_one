@@ -567,6 +567,19 @@ export async function sendWithOperation(
   } catch (error: unknown) {
     return { operationId: operationKey(input), status: 'BLOQUEADA', reason: error instanceof Error ? error.message : String(error) }
   }
+  // A repeated key never runs again: a confirmed operation is reported as such,
+  // an in-flight one stays for verification, and a cancelled one stays blocked.
+  if (operation.status === 'CONFIRMADA') {
+    const proof = operation.result?.proof
+    return { operationId: operation.id, status: 'CONFIRMADA', ...proof === null || proof === undefined ? {} : { proof } }
+  }
+  if (operation.status === 'FALLIDA') return { operationId: operation.id, status: 'FALLIDA' }
+  if (operation.status === 'POR_VERIFICAR' || operation.status === 'PENDIENTE_DE_RECONCILIAR' || operation.status === 'EN_CURSO') {
+    return { operationId: operation.id, status: 'POR_VERIFICAR' }
+  }
+  if (operation.status === 'CANCELADA') {
+    return { operationId: operation.id, status: 'BLOQUEADA', reason: operation.reason ?? 'cancelled' }
+  }
   try {
     await ledger.begin(input.ownerId, operation.id, `${input.actionType} to ${input.recipient}`)
   } catch (error: unknown) {

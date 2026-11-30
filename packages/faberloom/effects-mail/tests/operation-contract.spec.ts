@@ -17,6 +17,17 @@ function harness() {
 }
 
 describe('W1.4b mail operation contract', () => {
+  it('does not resend a confirmed operation when the same key is planned again', async () => {
+    const { ledger } = harness()
+    const send = vi.fn(async () => ({ messageId: 'm-1' }))
+    const input = { ledger, ownerId: OWNER, ...IDENTITY, recipients: ['a@example.com'], send }
+    const [first] = await sendMailOperations(input)
+    const [again] = await sendMailOperations(input)
+    expect(first?.status).toBe('CONFIRMADA')
+    expect(again?.status).toBe('CONFIRMADA')
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   it('does not execute when the attempt cannot be written', async () => {
     const { store, ledger } = harness()
     store.failWrites = 'disk unavailable'

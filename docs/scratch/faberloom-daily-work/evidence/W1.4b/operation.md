@@ -21,6 +21,7 @@
 | Caída tras un envío posible | El adaptador registra `POR_VERIFICAR`; la operación tiene intento y no se reintenta sola |
 | Dos de tres confirman, la tercera incierta | Resultados `CONFIRMADA, CONFIRMADA, POR_VERIFICAR`; agregado `total: 3, confirmed: 2, toVerify: 1`; el proveedor se llama tres veces, no cinco |
 | Cancelar compite con un envío | La confirmada queda `CONFIRMADA`; la otra `CANCELADA` con motivo; agregado `confirmed: 1, cancelled: 1`; no se reenvía la confirmada |
+| Reintentar una operación confirmada | La misma clave devuelve `CONFIRMADA` con su prueba; el proveedor se llama una sola vez |
 
 ## 3 · Pruebas
 
@@ -32,7 +33,7 @@ corepack pnpm exec vitest run \
   packages/faberloom/board/tests/operations.spec.ts
 
 Test Files  9 passed (9)
-Tests       46 passed (46)
+Tests       47 passed (47)
 ```
 
 Además, `board/tests/operations.spec.ts` prueba que el ledger sobrevive a un reinicio con el mismo pool y que una clave repetida devuelve la operación existente y no la reinicia.
