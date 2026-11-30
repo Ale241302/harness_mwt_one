@@ -5,9 +5,9 @@
  * argument, so a panel cannot ask for another owner's rows.
  */
 import { randomUUID } from 'node:crypto'
-import { buildApprovalPreview, effectsOf, readsOf, APPROVAL_EFFECTS_KEY, DECISION_READS_KEY } from './approval.ts'
-import type { ApprovalEffect, ApprovalApproveInput, ApprovalPreview, DecisionRead } from './approval.ts'
-export type { ApprovalEffect, ApprovalPreview, DecisionRead, ApprovalApproveInput } from './approval.ts'
+import { buildApprovalPreview, effectsOf, readsOf, APPROVAL_EFFECTS_KEY, DECISION_READS_KEY } from '@deepseek-ai/dsh-faberloom-board'
+import type { ApprovalEffect, ApprovalItem, ApprovalPreview, DecisionRead } from '@deepseek-ai/dsh-faberloom-board'
+export type { ApprovalEffect, ApprovalPreview, DecisionRead } from '@deepseek-ai/dsh-faberloom-board'
 import { fetchEmailImage } from './email-image.ts'
 import { MailAgentSessions, restrictDraftAgentTools } from './mail-agent.ts'
 import { mailTransferContext } from './conversation-transfer.ts'
@@ -144,7 +144,7 @@ import type {
   FaberLoomTaskEntryInput, FaberLoomTaskEntryResult, FaberLoomExperienceAnswer,
   FaberLoomBoardFieldChange, FaberLoomBoardCheckRow, FaberLoomExecutionRow,
   FaberLoomBoardDataClass,
-  FaberLoomBoardEditsInput, FaberLoomBoardDiscardInput,
+  FaberLoomBoardEditsInput, FaberLoomBoardApproveInput, FaberLoomBoardDiscardInput,
   FaberLoomBoardSeverity, FaberLoomBoardEventRow, FaberLoomBoardDraftInput, FaberLoomBoardDraftRow,
   FaberLoomBoardIteration, FaberLoomBoardIterationApplyInput,
   FaberLoomBoardIterationApplyResult, FaberLoomBoardIterationCancelInput,
@@ -9401,7 +9401,21 @@ export class FaberLoomViewService extends TypertRemoteService {
   @Remote('boardApprovalPreview')
   async boardApprovalPreview(id: string): Promise<ApprovalPreview | undefined> {
     const item = await this.ctx.faberloomBoard.get(this.actor(), id as FaberLoomBoardItemId).catch(() => undefined)
-    return item === undefined ? undefined : buildApprovalPreview(item)
+    return item === undefined ? undefined : buildApprovalPreview(this.approvalItemOf(item))
+  }
+
+  /** Project one board item into the fields the approval minimum reads. */
+  private approvalItemOf(item: FaberLoomBoardItem): ApprovalItem {
+    const last = item.revisions[item.revisions.length - 1]
+    return {
+      id: String(item.id),
+      state: item.state,
+      version: item.version,
+      artifactHash: item.artifactHash,
+      documentRef: last?.documentRef ?? null,
+      stale: item.stale,
+      content: item.content,
+    }
   }
 
   /**
@@ -9477,26 +9491,13 @@ export class FaberLoomViewService extends TypertRemoteService {
     expectedVersion: number,
     expectedRowVersion: number,
   ): Promise<ApprovalPreview> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot change the approval shell')
     const saved = await this.ctx.faberloomBoard.saveEdits(this.actor(), id as FaberLoomBoardItemId, {
       expectedRowVersion,
       baseVersion: expectedVersion,
       changes,
     })
-    return buildApprovalPreview(saved)
-  }
-
-  /** Enforce the F01 minimum and the reviewed fingerprint before approving. */
-  private requireApprovalMinimum(preview: ApprovalPreview, expectedFingerprint: string | undefined): void {
-    if (!preview.declared) return
-    if (!preview.canApprove) {
-      throw new Error(`faberloom: APPROVAL_MINIMUM — ${preview.blockReason ?? 'la pieza no cumple el mínimo'} Salidas: ${preview.exits.join(' / ')}`)
-    }
-    if (expectedFingerprint === undefined) {
-      throw new Error('faberloom: APPROVAL_FINGERPRINT_REQUIRED — la pieza declara efectos; aprobá la huella que revisaste')
-    }
-    if (expectedFingerprint !== preview.fingerprint) {
-      throw new Error('faberloom: APPROVAL_FINGERPRINT_STALE — la pieza, sus efectos o sus lecturas cambiaron desde la revisión')
-    }
+    return buildApprovalPreview(this.approvalItemOf(saved))
   }
 
   /**
@@ -9506,10 +9507,8 @@ export class FaberLoomViewService extends TypertRemoteService {
    * @returns the refreshed detail.
    */
   @Remote('boardApprove')
-  async boardApprove(id: string, input: ApprovalApproveInput): Promise<FaberLoomBoardDetail | undefined> {
+  async boardApprove(id: string, input: FaberLoomBoardApproveInput): Promise<FaberLoomBoardDetail | undefined> {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot approve board items')
-    const item = await this.ctx.faberloomBoard.get(this.actor(), id as FaberLoomBoardItemId)
-    this.requireApprovalMinimum(buildApprovalPreview(item), input.expectedFingerprint)
     await this.ctx.faberloomBoard.approve(this.actor(), id as FaberLoomBoardItemId, input)
     await this.applyApprovedKnowledge(id as FaberLoomBoardItemId)
     return await this.boardDetail(id)
@@ -9613,11 +9612,9 @@ export class FaberLoomViewService extends TypertRemoteService {
   @Remote('boardApproveWithEdits')
   async boardApproveWithEdits(
     id: string,
-    input: ApprovalApproveInput & FaberLoomBoardEditsInput,
+    input: FaberLoomBoardApproveInput & FaberLoomBoardEditsInput,
   ): Promise<FaberLoomBoardDetail | undefined> {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot approve board items')
-    const item = await this.ctx.faberloomBoard.get(this.actor(), id as FaberLoomBoardItemId)
-    this.requireApprovalMinimum(buildApprovalPreview(item), input.expectedFingerprint)
     await this.ctx.faberloomBoard.approveWithEdits(this.actor(), id as FaberLoomBoardItemId, input)
     await this.applyApprovedKnowledge(id as FaberLoomBoardItemId)
     return await this.boardDetail(id)

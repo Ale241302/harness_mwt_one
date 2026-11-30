@@ -46,6 +46,7 @@ export interface StubItem {
   readonly artifactHash: string | null
   readonly stale: boolean
   readonly content: Readonly<Record<string, unknown>>
+  readonly revisions: readonly { readonly documentRef: string | null }[]
 }
 
 /** Build one F01 item, with optional overrides. */
@@ -53,7 +54,7 @@ export function item(patch: Partial<StubItem> & {
   readonly effects?: readonly ApprovalEffect[]
   readonly reads?: readonly DecisionRead[]
 } = {}): StubItem {
-  const { effects = EFFECTS, reads = [], content, ...rest } = patch
+  const { effects = EFFECTS, reads = [], content, revisions, ...rest } = patch
   const defaultContent: Record<string, unknown> = {
     summary: 'Proforma para Calzados Serra Alta',
     _approvalEffects: effects,
@@ -67,12 +68,22 @@ export function item(patch: Partial<StubItem> & {
     stale: false,
     ...rest,
     content: content ?? defaultContent,
+    revisions: revisions ?? [{ documentRef: null }],
   }
 }
 
 /** The fingerprint of one item. */
 export function fingerprintOf(value: StubItem): string {
-  return buildApprovalPreview(value).fingerprint
+  const last = value.revisions[value.revisions.length - 1]
+  return buildApprovalPreview({
+    id: value.id,
+    state: value.state,
+    version: value.version,
+    artifactHash: value.artifactHash,
+    documentRef: last?.documentRef ?? null,
+    stale: value.stale,
+    content: value.content,
+  }).fingerprint
 }
 
 /** The view over a stub board. */
@@ -80,7 +91,7 @@ export function harness(board: {
   get(id: string): Promise<StubItem>
   saveEdits(id: string, input: { expectedRowVersion: number; baseVersion: number; changes: Record<string, unknown> }): Promise<StubItem>
   approve(id: string, input: unknown): Promise<unknown>
-}) {
+}, options: { readonly readOnly?: boolean } = {}) {
   const ctx = {
     faberloomBoard: board,
     provide: () => {},
@@ -90,7 +101,7 @@ export function harness(board: {
     logger: { warn: () => {}, info: () => {} },
     get: () => undefined,
   } as unknown as Context
-  return new FaberLoomViewService(ctx, { ownerId: OWNER, role: 'admin', readOnly: false })
+  return new FaberLoomViewService(ctx, { ownerId: OWNER, role: 'admin', readOnly: options.readOnly ?? false })
 }
 
 /** The approval input for one item, with its fingerprint. */

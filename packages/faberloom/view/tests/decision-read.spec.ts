@@ -4,22 +4,16 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { buildApprovalPreview } from '../src/approval.ts'
-import { approveInput, CONTEXT_FAILURE, FEEDING_FAILURE, harness, item } from './approval-fixtures.ts'
+import { CONTEXT_FAILURE, FEEDING_FAILURE, harness, item } from './approval-fixtures.ts'
 
 describe('W1.4a decision reads', () => {
-  it('blocks approval when a feeding read failed and names the exits', async () => {
-    const value = item({ reads: [FEEDING_FAILURE] })
-    const preview = buildApprovalPreview(value)
+  it('blocks approval when a feeding read failed and names the exits', () => {
+    const preview = buildApprovalPreview(item({ reads: [FEEDING_FAILURE] }))
     expect(preview.canApprove).toBe(false)
     expect(preview.blockReason).toContain('Saldo del cliente')
     expect(preview.blockReason).toContain('MWT.ONE')
     expect(preview.blockReason).toContain('timeout al consultar el saldo')
     expect(preview.exits).toContain('Corregir la lectura')
-
-    const approve = vi.fn()
-    const view = harness({ get: async () => value, saveEdits: vi.fn(), approve })
-    await expect(view.boardApprove('item-1', approveInput(value))).rejects.toThrow('APPROVAL_MINIMUM')
-    expect(approve).not.toHaveBeenCalled()
   })
 
   it('allows approval with a failed contextual read visible', () => {
@@ -27,6 +21,13 @@ describe('W1.4a decision reads', () => {
     expect(preview.canApprove).toBe(true)
     expect(preview.blockReason).toBeNull()
     expect(preview.reads).toEqual([CONTEXT_FAILURE])
+  })
+
+  it('blocks an invalid role or status instead of degrading it to context ok', () => {
+    const invalid = { ...FEEDING_FAILURE, role: 'otro' as never }
+    const preview = buildApprovalPreview(item({ reads: [invalid] }))
+    expect(preview.canApprove).toBe(false)
+    expect(preview.blockReason).toContain('rol o estado válido')
   })
 
   it('records a read as the next version', async () => {

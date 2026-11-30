@@ -214,6 +214,8 @@ export interface BoardBulkApproveItem {
   readonly expectedArtifactHash: string
   /** Controls the reviewer confirmed for this item alone. */
   readonly confirmations?: readonly string[]
+  /** Fingerprint over the artifact, document, effects, and reads. */
+  readonly expectedFingerprint?: string
 }
 
 /** Input for `approveBulk` (§6.4). */
@@ -696,6 +698,11 @@ export interface BoardApproveInput {
    * approval (spec §9.6; D-02 never approves silently).
    */
   readonly confirmations?: readonly string[]
+  /**
+   * Fingerprint over the artifact, document, effects, and reads. Required for a
+   * piece that declares the F01 contract; ignored for a legacy piece.
+   */
+  readonly expectedFingerprint?: string
 }
 
 /** Input for discard. */

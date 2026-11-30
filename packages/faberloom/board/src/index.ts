@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import { buildApprovalPreview, type ApprovalItem } from './approval.ts'
 import {
   boardDomainSpec,
   boardItemRecord,
@@ -195,6 +196,10 @@ import type {
 } from './types.ts'
 
 export type * from './types.ts'
+export type * from './approval.ts'
+export {
+  APPROVAL_EFFECTS_KEY, DECISION_READS_KEY, approvalFingerprint, buildApprovalPreview, declaresApproval, effectsOf, readsOf,
+} from './approval.ts'
 export * from './router.ts'
 export * from './keys.ts'
 export * from './checks.ts'
@@ -2718,8 +2723,49 @@ export class FaberLoomBoard extends Service {
    */
   private requireEditable(current: BoardItemRecord): void {
     const state = stateOf(current)
-    if (state === 'ITERANDO') throw new Error('faberloom: NO_ACCESS — the item is iterating and cannot be edited')
-    if (TERMINAL.includes(state)) throw new Error('faberloom: NO_ACCESS — the item is closed and cannot be edited')
+    if (state === 'ITERANDO') throw new Error('faberloom: NO_ACCESS - the item is iterating and cannot be edited')
+    if (state === 'DELEGADO_EN_VENTANA' || state === 'EJECUCION_PENDIENTE') {
+      throw new Error('faberloom: NO_ACCESS - the item is already approved and cannot be edited')
+    }
+    if (TERMINAL.includes(state)) throw new Error('faberloom: NO_ACCESS - the item is closed and cannot be edited')
+  }
+
+  /** Build the minimum view of one item, optionally over an edited revision. */
+  private approvalItem(
+    id: FaberLoomBoardItemId,
+    record: BoardItemRecord,
+    edited?: {
+      readonly version: number
+      readonly artifactHash: string
+      readonly content: Record<string, unknown>
+      readonly documentRef: string | null
+    },
+  ): ApprovalItem {
+    const last = record.revisions[record.revisions.length - 1]
+    return {
+      id: String(id),
+      state: stateOf(record),
+      version: edited?.version ?? record.version,
+      artifactHash: edited?.artifactHash ?? record.artifactHash,
+      documentRef: edited?.documentRef ?? last?.documentRef ?? null,
+      stale: edited === undefined ? record.stale : false,
+      content: edited?.content ?? this.contentOf(record),
+    }
+  }
+
+  /** Enforce the F01 minimum and the reviewed fingerprint before approving. */
+  private requireApprovalPreview(item: ApprovalItem, expectedFingerprint: string | undefined): void {
+    const preview = buildApprovalPreview(item)
+    if (!preview.declared) return
+    if (!preview.canApprove) {
+      throw new Error(`faberloom: APPROVAL_MINIMUM - ${preview.blockReason ?? 'the piece does not meet the minimum'}; exits: ${preview.exits.join(' / ')}`)
+    }
+    if (expectedFingerprint === undefined) {
+      throw new Error('faberloom: APPROVAL_FINGERPRINT_REQUIRED - the piece declares effects; approve the fingerprint you reviewed')
+    }
+    if (expectedFingerprint !== preview.fingerprint) {
+      throw new Error('faberloom: APPROVAL_FINGERPRINT_STALE - the piece, its document, its effects, or its reads changed since the review')
+    }
   }
 
   /**
@@ -2765,6 +2811,7 @@ export class FaberLoomBoard extends Service {
     this.requireHumanWriter(writer)
     this.requireRowVersion(current, input.expectedRowVersion)
     this.requireApprovable(current, input)
+    this.requireApprovalPreview(this.approvalItem(id, current), input.expectedFingerprint)
     const confirmations = input.confirmations ?? []
     const report = await this.evaluateChecks(current, id)
     this.requireChecksPassable(report, confirmations)
@@ -2826,6 +2873,7 @@ export class FaberLoomBoard extends Service {
           expectedArtifactVersion: entry.expectedArtifactVersion,
           expectedArtifactHash: entry.expectedArtifactHash,
           ...entry.confirmations === undefined ? {} : { confirmations: entry.confirmations },
+          ...entry.expectedFingerprint === undefined ? {} : { expectedFingerprint: entry.expectedFingerprint },
         })
         approved.push({ id: entry.id, version: item.approvedRevision ?? item.version })
       } catch (error: unknown) {
@@ -2879,6 +2927,12 @@ export class FaberLoomBoard extends Service {
     }
     const confirmations = input.confirmations ?? []
     const preview = this.editRevision(current, input.changes)
+    this.requireApprovalPreview(this.approvalItem(id, current, {
+      version: preview.version,
+      artifactHash: preview.artifactHash,
+      content: preview.content,
+      documentRef: preview.revision.documentRef,
+    }), input.expectedFingerprint)
     const report = await this.evaluateChecks({
       ...current,
       version: preview.version,
@@ -4485,6 +4539,7 @@ export class FaberLoomBoard extends Service {
     this.requireHumanWriter(writer)
     this.requireRowVersion(current, input.expectedRowVersion)
     this.requireApprovable(current, input)
+    this.requireApprovalPreview(this.approvalItem(id, current), input.expectedFingerprint)
     const identity = this.requireEffectIdentity(current, input)
     const signature = await this.requireActionSignature(writer, identity.actionType)
     const confirmations = input.confirmations ?? []

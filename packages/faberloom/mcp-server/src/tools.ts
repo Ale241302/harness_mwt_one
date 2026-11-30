@@ -1619,10 +1619,12 @@ const CATALOGUE: readonly CatalogueEntry[] = [
           rowVersion: { type: 'number' },
           artifactVersion: { type: 'number' },
           artifactHash: { type: 'string' },
+          expectedFingerprint: { type: 'string' },
         },
       },
     },
     run: async (context, ownerId, args, companyId) => {
+      const fingerprint = optional(args, 'expectedFingerprint')
       const item = await context.faberloomBoard.approve(
         boardActor(ownerId, companyId),
         required(args, 'id') as FaberLoomBoardItemId,
@@ -1630,6 +1632,7 @@ const CATALOGUE: readonly CatalogueEntry[] = [
           expectedRowVersion: num(args, 'rowVersion') ?? 0,
           expectedArtifactVersion: num(args, 'artifactVersion') ?? 0,
           expectedArtifactHash: required(args, 'artifactHash'),
+          ...fingerprint === undefined ? {} : { expectedFingerprint: fingerprint },
         },
       )
       return { id: String(item.id), state: item.state, rowVersion: item.rowVersion }
@@ -1656,6 +1659,7 @@ const CATALOGUE: readonly CatalogueEntry[] = [
                 rowVersion: { type: 'number' },
                 artifactVersion: { type: 'number' },
                 artifactHash: { type: 'string' },
+                expectedFingerprint: { type: 'string' },
                 confirmations: { type: 'array', description: 'Controles confirmados para este ítem.', items: { type: 'string' } },
               },
             },
@@ -1674,11 +1678,13 @@ const CATALOGUE: readonly CatalogueEntry[] = [
         const artifactVersion = num(row, 'artifactVersion')
         if (rowVersion === undefined || artifactVersion === undefined) throw new Error('each item needs rowVersion and artifactVersion')
         const confirmations = strings(row, 'confirmations')
+        const fingerprint = optional(row, 'expectedFingerprint')
         return {
           id,
           expectedRowVersion: rowVersion,
           expectedArtifactVersion: artifactVersion,
           expectedArtifactHash: required(row, 'artifactHash'),
+          ...fingerprint === undefined ? {} : { expectedFingerprint: fingerprint },
           ...confirmations === undefined ? {} : { confirmations },
         }
       })
@@ -1822,11 +1828,13 @@ const CATALOGUE: readonly CatalogueEntry[] = [
           baseVersion: { type: 'number' },
           artifactVersion: { type: 'number' },
           artifactHash: { type: 'string' },
+          expectedFingerprint: { type: 'string' },
           changes: { type: 'object' },
         },
       },
     },
     run: async (context, ownerId, args, companyId) => {
+      const fingerprint = optional(args, 'expectedFingerprint')
       const item = await context.faberloomBoard.approveWithEdits(
         boardActor(ownerId, companyId),
         required(args, 'id') as FaberLoomBoardItemId,
@@ -1836,6 +1844,7 @@ const CATALOGUE: readonly CatalogueEntry[] = [
           expectedArtifactHash: required(args, 'artifactHash'),
           baseVersion: num(args, 'baseVersion') ?? 0,
           changes: object(args, 'changes') ?? {},
+          ...fingerprint === undefined ? {} : { expectedFingerprint: fingerprint },
         },
       )
       return { id: String(item.id), state: item.state, version: item.version, rowVersion: item.rowVersion }
@@ -1989,6 +1998,7 @@ const CATALOGUE: readonly CatalogueEntry[] = [
           rowVersion: { type: 'number' },
           artifactVersion: { type: 'number' },
           artifactHash: { type: 'string' },
+          expectedFingerprint: { type: 'string' },
           executionId: { type: 'string' },
           actionType: { type: 'string' },
           destination: { type: 'string' },
@@ -2000,6 +2010,7 @@ const CATALOGUE: readonly CatalogueEntry[] = [
     run: async (context, ownerId, args, companyId) => {
       const authorization = optional(args, 'authorization')
       const confirmations = strings(args, 'confirmations')
+      const fingerprint = optional(args, 'expectedFingerprint')
       const accepted = await context.faberloomBoard.approveWithExecution(boardActor(ownerId, companyId), required(args, 'id') as FaberLoomBoardItemId, {
         expectedRowVersion: num(args, 'rowVersion') ?? 0,
         expectedArtifactVersion: num(args, 'artifactVersion') ?? 0,
@@ -2007,6 +2018,7 @@ const CATALOGUE: readonly CatalogueEntry[] = [
         executionId: required(args, 'executionId'),
         actionType: required(args, 'actionType'),
         destination: required(args, 'destination'),
+        ...fingerprint === undefined ? {} : { expectedFingerprint: fingerprint },
         ...authorization === undefined ? {} : { authorization },
         ...confirmations === undefined ? {} : { confirmations },
       })

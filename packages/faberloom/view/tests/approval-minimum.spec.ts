@@ -1,10 +1,11 @@
 /**
- * W1.4a: the approval surface shows the minimum and refuses to approve without
- * it. S11.1 uses three effects; removing one advances the piece to N+1.
+ * W1.4a: the approval surface shows the minimum; removing an effect advances
+ * the piece to N+1. The board enforces the approval itself (see
+ * `board/tests/approval-minimum.spec.ts`).
  */
 import { describe, expect, it, vi } from 'vitest'
 import { buildApprovalPreview } from '../src/approval.ts'
-import { approveInput, EFFECTS, fingerprintOf, harness, item } from './approval-fixtures.ts'
+import { EFFECTS, harness, item } from './approval-fixtures.ts'
 
 describe('W1.4a approval minimum', () => {
   it('shows stage, version, three effects, recipients, undo, and what stays written', () => {
@@ -23,14 +24,11 @@ describe('W1.4a approval minimum', () => {
     expect(preview.written).toHaveLength(3)
   })
 
-  it('removes one effect as N+1 and invalidates the fingerprint of N', async () => {
+  it('removes one effect as N+1', async () => {
     const before = item()
     const after = item({ version: 2, artifactHash: 'hash-2', effects: EFFECTS.filter(effect => effect.id !== 'e-order') })
-    let current = before
-    const get = vi.fn(async () => current)
-    const saveEdits = vi.fn(async () => { current = after; return after })
-    const approve = vi.fn()
-    const view = harness({ get, saveEdits, approve })
+    const saveEdits = vi.fn(async () => after)
+    const view = harness({ get: async () => before, saveEdits, approve: vi.fn() })
 
     const removed = await view.boardRemoveApprovalEffect('item-1', 'e-order', 1, 1)
     expect(removed.version).toBe(2)
@@ -40,31 +38,50 @@ describe('W1.4a approval minimum', () => {
       baseVersion: 1,
       changes: { _approvalEffects: [EFFECTS[0], EFFECTS[2]] },
     })
-
-    await expect(view.boardApprove('item-1', approveInput(after, fingerprintOf(before))))
-      .rejects.toThrow('APPROVAL_FINGERPRINT_STALE')
-    expect(approve).not.toHaveBeenCalled()
   })
 
-  it('refuses an effect without a recipient or without what stays written', async () => {
+  it('writes the declared effects as N+1 and refuses a read-only identity', async () => {
+    const before = item({ effects: [] })
+    const after = item({ version: 2, artifactHash: 'hash-2' })
+    const saveEdits = vi.fn(async () => after)
+    const view = harness({ get: async () => before, saveEdits, approve: vi.fn() })
+    const preview = await view.boardSetApprovalEffects('item-1', EFFECTS, 1, 1)
+    expect(preview.version).toBe(2)
+    expect(saveEdits).toHaveBeenCalledWith(expect.anything(), 'item-1', {
+      expectedRowVersion: 1,
+      baseVersion: 1,
+      changes: { _approvalEffects: EFFECTS },
+    })
+
+    const readOnly = harness({ get: async () => before, saveEdits: vi.fn(), approve: vi.fn() }, { readOnly: true })
+    await expect(readOnly.boardSetApprovalEffects('item-1', EFFECTS, 1, 1))
+      .rejects.toThrow('read-only')
+  })
+
+  it('reports a missing effect instead of silently accepting the removal', async () => {
+    const view = harness({ get: async () => item(), saveEdits: vi.fn(), approve: vi.fn() })
+    await expect(view.boardRemoveApprovalEffect('item-1', 'nope', 1, 1))
+      .rejects.toThrow('APPROVAL_EFFECT_NOT_FOUND')
+  })
+
+  it('refuses an effect without a recipient or without what stays written', () => {
     const noRecipient = item({ effects: [{ ...EFFECTS[0]!, recipient: '' }] })
     const preview = buildApprovalPreview(noRecipient)
     expect(preview.canApprove).toBe(false)
     expect(preview.blockReason).toContain('destinatario')
 
-    const approve = vi.fn()
-    const view = harness({ get: async () => noRecipient, saveEdits: vi.fn(), approve })
-    await expect(view.boardApprove('item-1', approveInput(noRecipient)))
-      .rejects.toThrow('APPROVAL_MINIMUM')
-    expect(approve).not.toHaveBeenCalled()
-
     const noWritten = item({ effects: [{ ...EFFECTS[0]!, written: '' }] })
+    expect(buildApprovalPreview(noWritten).canApprove).toBe(false)
     expect(buildApprovalPreview(noWritten).blockReason).toContain('queda escrito')
   })
 
-  it('refuses a piece that declares no effect at all', async () => {
-    const empty = item({ effects: [] })
-    const preview = buildApprovalPreview(empty)
+  it('blocks a piece that is not waiting or that changed after review', () => {
+    expect(buildApprovalPreview(item({ state: 'ESPERANDO_OTRO' })).blockReason).toContain('no está esperando')
+    expect(buildApprovalPreview(item({ stale: true })).blockReason).toContain('cambió después')
+  })
+
+  it('refuses a piece that declares no effect at all', () => {
+    const preview = buildApprovalPreview(item({ effects: [] }))
     expect(preview.declared).toBe(true)
     expect(preview.canApprove).toBe(false)
     expect(preview.blockReason).toContain('no declara ningún efecto')
