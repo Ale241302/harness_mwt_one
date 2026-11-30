@@ -44,15 +44,15 @@ corepack pnpm exec vitest run \
   packages/faberloom/board/tests/operations.spec.ts
 
 Test Files  9 passed (9)
-Tests       68 passed (68)
+Tests       74 passed (74)
 ```
 
 Además, `board/tests/operations.spec.ts` prueba que el ledger sobrevive a un reinicio con el mismo pool y que una clave repetida devuelve la operación existente y no la reinicia.
 
 ## 4 · Superficies
 
-- `effects-mail`: `sendMailOperations` por destinatario; el adaptador usa el ledger cuando el board lo expone.
-- `effects-mwt`: `writeMwtOperation`; el adaptador `mwt.write` usa el ledger cuando el board lo expone.
+- `effects-mail`: `sendMailOperations` por destinatario; el adaptador exige el ledger y falla cerrado si no está.
+- `effects-mwt`: `writeMwtOperation`; el adaptador `mwt.write` exige el ledger, consulta la operación antes de proponer y rechaza un target distinto del destino aprobado.
 - `board`: ledger durable y agregados; `operationLedger()`.
 - `view`: `boardOperations(itemId)` lee operaciones y agregados.
 - `notices`: la vista puede mostrar `PENDIENTE_DE_RECONCILIAR` desde el read model; el aviso visual es E3.
@@ -69,12 +69,15 @@ Además, `board/tests/operations.spec.ts` prueba que el ledger sobrevive a un re
 - La operación atribuye el intento al dueño del ítem (`ownerId`), no al actor humano que aprobó; el actor humano queda en `approvalEvidence` y en el log de la sesión.
 - Una confirmación sin prueba se acepta para proveedores que no devuelven un identificador; el detalle de la operación es la evidencia disponible.
 - La deduplicación del adaptador es exacta; el board normaliza el destino de correo en producción. Los campos de texto no tienen cota de longitud; la cáscara de E3 los renderiza como texto.
-- Cobertura medida de `board/src/operations.ts`: 93 % de sentencias y 79,7 % de ramas con las suites de la ola; las ramas restantes son guardas de carrera y recuperación. `test:coverage` no se usa como gate de E1 (igual que `doc-sync`); la deuda de cobertura queda con dueño (`faberloom-qa`) para una ola de hardening.
-- No hay migración de claves desde los commits intermedios de esta ola; no hubo despliegue con operaciones en vuelo. Si se despliega sobre una versión anterior con operaciones abiertas, hay que migrar la clave o declarar el corte.
+- Cobertura medida de `board/src/operations.ts`: 95,0 % de sentencias y 82,6 % de ramas con las suites de la ola. Las únicas líneas sin cubrir son las dos guardas de carrera (la fila cambió entre la lectura y el `update` atómico), que exigen dos instancias; todo lo demás, incluidos los brazos de error y recuperación, está probado. `test:coverage` no se usa como gate de E1 (igual que `doc-sync`); la deuda queda con dueño (`faberloom-qa`) para una ola de hardening.
+- No hay migración de claves desde los commits intermedios de esta ola; no hubo despliegue con operaciones en vuelo. Si se despliega sobre una versión anterior con operaciones abiertas, hay que migrar la clave o declarar el corte. El esquema `faberloom_operations` sigue en versión 1 aunque el agregado ganó `toRun`: un agregado escrito por un commit anterior no valida contra el esquema nuevo y se recalcula en la siguiente transición.
 - `plan` crea la fila de forma condicional en el proceso; entre procesos, la unicidad depende del claim del outbox del board, no del ledger.
+- En MWT el destino de la operación es el `dispatch.destination` (el expediente aprobado); el adaptador rechaza una propuesta de otro expediente, pero no compara ni registra la colección del `proposal.target`. E3 muestra el target real de la propuesta.
+- Un resultado definitivo que no se pudo escribir (`PENDIENTE_DE_RECONCILIAR`) se repara tal cual: la reconciliación no deja que el operador lo reescriba, porque el efecto ya ocurrió. Solo un pendiente incierto (`POR_VERIFICAR`) acepta el resultado del operador.
 
 ## 6 · Revisión
 
 - Primera ronda de código y seguridad: `NEEDS_WORK`. Hallazgos corregidos: `boardOperations` autoriza el ítem con el actor; los adaptadores fallan cerrado sin ledger; `begin`/`record`/`cancel` usan `update` atómico; `plan` comprueba el dueño y reabre `FALLIDA` para el reintento; MWT consulta el ledger antes de la propuesta y falla cerrado si no puede leer el ítem; `boardReconcileOperation` cierra una operación en curso o pendiente sin reenviar; el adaptador deduplica destinatarios; el agregado se serializa y su fallo se registra.
 - Segunda ronda: `NEEDS_WORK` por el estado `POR_VERIFICAR` sin salida, el target de MWT, `plan` no atómico, el `onError` ausente y la cobertura. Corregido: `reconcile` acepta `POR_VERIFICAR` y usa el resultado del operador; el adaptador MWT rechaza un target distinto del aprobado; `plan` usa creación condicional; el board pasa `onError` al logger; la reconciliación liga la operación al ítem; el agregado cuenta `toRun`. La cobertura de las ramas de carrera queda declarada como deuda de hardening.
-- Tercera ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.
+- Tercera ronda: `NEEDS_WORK` por el resultado confirmado pendiente sin salida desde la vista (R1/A'), más el `create` durable no atómico y los nits de códigos de error y colección de MWT. Corregido: `reconcile` repara un pendiente definitivo tal cual (el resultado del operador no lo reescribe) y la vista cierra `PENDIENTE_DE_RECONCILIAR`; `begin` y `cancel` distinguen clave inexistente de fallo de escritura; se probaron los brazos de error/recuperación. Quedan dos guardas de carrera como deuda declarada y la colección de MWT como límite.
+- Firma del acta: CEO. El autor no firma su propio cierre.

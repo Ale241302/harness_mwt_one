@@ -81,6 +81,25 @@ describe('W1.4b operation read model', () => {
     expect(operationLedger).not.toHaveBeenCalled()
   })
 
+  it('reconciles a confirmed-but-unwritten result from the view without resending', async () => {
+    const store = new MemoryOperationStore()
+    const ledger = new OperationLedger(store)
+    const operation = await ledger.plan(OWNER, {
+      itemId: 'item-4', stage: 'ETAPA-6', itemVersion: 2, pieceId: 'mail-2', recipient: 'b@example.com', actionType: 'mail.send',
+    })
+    await ledger.begin(OWNER, operation.id, 'mail.send to b@example.com')
+    store.failWrites = 'disk full'
+    await expect(ledger.record(OWNER, operation.id, { status: 'CONFIRMADA', proof: 'm-2' }))
+      .rejects.toThrow('OPERATION_RESULT_NOT_PERSISTED')
+    store.failWrites = null
+    const view = harness(ledger)
+    expect((await view.boardOperations('item-4')).operations[0]?.status).toBe('PENDIENTE_DE_RECONCILIAR')
+    const read = await view.boardReconcileOperation('item-4', operation.id, 'CONFIRMADA', 'm-2')
+    expect(read.operations[0]?.status).toBe('CONFIRMADA')
+    expect(read.operations[0]?.result?.proof).toBe('m-2')
+    expect(read.aggregates[0]).toMatchObject({ total: 1, confirmed: 1, toReconcile: 0 })
+  })
+
   it('reconciles an in-flight operation with a result and refuses a read-only identity', async () => {
     const ledger = new OperationLedger(new MemoryOperationStore())
     const operation = await ledger.plan(OWNER, {

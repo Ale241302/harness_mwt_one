@@ -121,6 +121,59 @@ describe('W1.4b durable operation ledger', () => {
     expect(verified.status).toBe('CONFIRMADA')
   })
 
+  it('repairs a definitive pending result without letting the operator rewrite it', async () => {
+    const store = new MemoryOperationStore()
+    const ledger = new OperationLedger(store)
+    const operation = await ledger.plan(OWNER, INPUT)
+    await ledger.begin(OWNER, operation.id, 'mail.send to a@example.com')
+    store.failWrites = 'disk full'
+    await expect(ledger.record(OWNER, operation.id, { status: 'CONFIRMADA', proof: 'm-1' }))
+      .rejects.toThrow('OPERATION_RESULT_NOT_PERSISTED')
+    store.failWrites = null
+    const repaired = await ledger.reconcile(OWNER, operation.id, { status: 'FALLIDA', detail: 'operator doubt' })
+    expect(repaired.status).toBe('CONFIRMADA')
+    expect(repaired.result?.proof).toBe('m-1')
+    expect((await ledger.list('item-1'))[0]?.status).toBe('CONFIRMADA')
+  })
+
+  it('returns the durable row when reconciling without a result and no pending write', async () => {
+    const ledger = new OperationLedger(new MemoryOperationStore())
+    const operation = await ledger.plan(OWNER, INPUT)
+    await ledger.begin(OWNER, operation.id, 'mail.send to a@example.com')
+    await ledger.record(OWNER, operation.id, { status: 'POR_VERIFICAR', detail: 'timeout' })
+    const unchanged = await ledger.reconcile(OWNER, operation.id)
+    expect(unchanged.status).toBe('POR_VERIFICAR')
+  })
+
+  it('persists an uncertain pending result when reconciling without a new status', async () => {
+    const store = new MemoryOperationStore()
+    const ledger = new OperationLedger(store)
+    const operation = await ledger.plan(OWNER, INPUT)
+    await ledger.begin(OWNER, operation.id, 'mail.send to a@example.com')
+    store.failWrites = 'disk full'
+    await expect(ledger.record(OWNER, operation.id, { status: 'POR_VERIFICAR', detail: 'timeout' }))
+      .rejects.toThrow('OPERATION_RESULT_NOT_PERSISTED')
+    await expect(ledger.reconcile(OWNER, operation.id)).rejects.toThrow('OPERATION_RESULT_NOT_PERSISTED')
+    store.failWrites = null
+    const persisted = await ledger.reconcile(OWNER, operation.id)
+    expect(persisted.status).toBe('POR_VERIFICAR')
+    expect((await ledger.list('item-1'))[0]?.status).toBe('POR_VERIFICAR')
+  })
+
+  it('reports a cancel that cannot be written', async () => {
+    const store = new MemoryOperationStore()
+    const ledger = new OperationLedger(store)
+    const operation = await ledger.plan(OWNER, INPUT)
+    store.failWrites = 'disk full'
+    await expect(ledger.cancel(OWNER, operation.id, 'removed')).rejects.toMatchObject({ code: 'OPERATION_NOT_PERSISTED' })
+  })
+
+  it('reports a missing key as not found when beginning or cancelling', async () => {
+    const ledger = new OperationLedger(new MemoryOperationStore())
+    await expect(ledger.begin(OWNER, 'missing', 'x')).rejects.toMatchObject({ code: 'OPERATION_NOT_FOUND' })
+    await expect(ledger.cancel(OWNER, 'missing', 'x')).rejects.toMatchObject({ code: 'OPERATION_NOT_FOUND' })
+  })
+
   it('returns the existing row when create races with another plan', async () => {
     const store = new MemoryOperationStore()
     const ledger = new OperationLedger(store)

@@ -283,6 +283,7 @@ export class OperationLedger {
       })
     } catch (error: unknown) {
       if (error instanceof OperationError) throw error
+      if (await this.store.get(key) === undefined) throw new OperationError('OPERATION_NOT_FOUND', `${key} is not planned`)
       throw new OperationError('OPERATION_ATTEMPT_NOT_WRITTEN', error instanceof Error ? error.message : String(error))
     }
     await this.writeAggregate(next).catch(this.reportAggregateError)
@@ -343,6 +344,22 @@ export class OperationLedger {
     const pending = this.pending.get(key)
     const record = pending ?? await this.require(key)
     if (record.ownerId !== ownerId) throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can reconcile this operation')
+    // A definitive result that failed to persist is repaired as-is: the effect
+    // already happened (or failed) and the operator's new status cannot rewrite it.
+    if (pending !== undefined && (pending.status === 'CONFIRMADA' || pending.status === 'FALLIDA')) {
+      try {
+        const persisted = await this.store.update(key, current => current.status === 'EN_CURSO' ? pending : current)
+        if (persisted.status !== pending.status) {
+          throw new OperationError('OPERATION_NOT_RUNNING', `${key} is ${persisted.status}`)
+        }
+        this.pending.delete(key)
+        await this.writeAggregate(persisted).catch(this.reportAggregateError)
+        return persisted
+      } catch (error: unknown) {
+        if (error instanceof OperationError) throw error
+        throw new OperationError('OPERATION_RESULT_NOT_PERSISTED', error instanceof Error ? error.message : String(error))
+      }
+    }
     if (result === undefined) {
       if (pending === undefined) return record
       try {
@@ -371,6 +388,9 @@ export class OperationLedger {
     }
     const persisted = await this.store.update(key, current =>
       current.status === 'EN_CURSO' || current.status === 'POR_VERIFICAR' ? next : current)
+    if (persisted.status !== next.status) {
+      throw new OperationError('OPERATION_NOT_RUNNING', `${key} is ${persisted.status}`)
+    }
     this.pending.delete(key)
     await this.writeAggregate(persisted).catch(this.reportAggregateError)
     return persisted
@@ -385,11 +405,18 @@ export class OperationLedger {
    * @returns the cancelled operation, or the unchanged one.
    */
   async cancel(ownerId: string, key: string, reason: string): Promise<OperationRecord> {
-    const next = await this.store.update(key, (current) => {
-      if (current.ownerId !== ownerId) throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can cancel this operation')
-      if (current.status !== 'POR_EJECUTAR') return current
-      return { ...current, status: 'CANCELADA', reason, updatedAt: this.now() }
-    })
+    let next: OperationRecord
+    try {
+      next = await this.store.update(key, (current) => {
+        if (current.ownerId !== ownerId) throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can cancel this operation')
+        if (current.status !== 'POR_EJECUTAR') return current
+        return { ...current, status: 'CANCELADA', reason, updatedAt: this.now() }
+      })
+    } catch (error: unknown) {
+      if (error instanceof OperationError) throw error
+      if (await this.store.get(key) === undefined) throw new OperationError('OPERATION_NOT_FOUND', `${key} is not planned`)
+      throw new OperationError('OPERATION_NOT_PERSISTED', error instanceof Error ? error.message : String(error))
+    }
     if (next.status !== 'CANCELADA') return next
     await this.writeAggregate(next).catch(this.reportAggregateError)
     return next
