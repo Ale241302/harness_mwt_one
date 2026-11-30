@@ -2425,6 +2425,52 @@ const CATALOGUE: readonly CatalogueEntry[] = [
       }
     },
   },
+  {
+    definition: {
+      name: 'faberloom_routine_pause',
+      description: 'Pausa una rutina. La pausa detiene la admisión, el paso siguiente y la espera; no se reanuda sola.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['routineId'],
+        properties: {
+          routineId: { type: 'string', description: 'Rutina a pausar.' },
+        },
+      },
+    },
+    run: async (context, ownerId, args) => {
+      const routine = await context.faberloomRoutines.pauseRoutine(ownerId, required(args, 'routineId') as FaberLoomRoutineId)
+      return { routineId: String(routine.id), status: routine.status, version: routine.version }
+    },
+  },
+  {
+    definition: {
+      name: 'faberloom_routine_resume',
+      description: 'Reanuda una rutina pausada con la versión vista, la causa, la corrección y la identidad exacta del propietario.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['routineId', 'version', 'cause', 'correction'],
+        properties: {
+          routineId: { type: 'string', description: 'Rutina a reanudar.' },
+          version: { type: 'number', description: 'Versión de la rutina que el llamador revisó.' },
+          cause: { type: 'string', description: 'Qué causó la pausa (A14).' },
+          correction: { type: 'string', description: 'Qué cambia para que pueda volver a correr (A15).' },
+        },
+      },
+    },
+    run: async (context, ownerId, args) => {
+      const version = args['version']
+      if (typeof version !== 'number') throw new Error('version is required')
+      const routine = await context.faberloomRoutines.resumeRoutine(ownerId, required(args, 'routineId') as FaberLoomRoutineId, {
+        version,
+        cause: required(args, 'cause'),
+        correction: required(args, 'correction'),
+        authority: ownerId,
+      })
+      return { routineId: String(routine.id), status: routine.status, version: routine.version }
+    },
+  },
   // ── Learning (memoria) ─────────────────────────────────────────────
   {
     definition: {

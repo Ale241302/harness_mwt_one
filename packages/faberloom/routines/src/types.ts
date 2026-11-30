@@ -348,6 +348,18 @@ export interface TickResult {
   readonly resumed: readonly FaberLoomExecutionId[]
 }
 
+/** Reactivation evidence for a paused routine. */
+export interface ResumeRoutineRequest {
+  /** Routine version the caller saw when it paused or reviewed the routine. */
+  readonly version: number
+  /** What caused the pause or the failure that led to it (A14). */
+  readonly cause: string
+  /** What changes so the routine may run again (A15). */
+  readonly correction: string
+  /** Exact identity authorized to reactivate; must equal the routine owner. */
+  readonly authority: string
+}
+
 /** Planned step changes for a version migration. */
 export interface MigrationPlan {
   /** Execution being migrated. */

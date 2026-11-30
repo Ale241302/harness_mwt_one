@@ -10825,10 +10825,42 @@ export class FaberLoomViewService extends TypertRemoteService {
           }
         }
       }
+      if (routine.status === 'paused') {
+        throw new Error('faberloom: una rutina pausada no se reactiva con este control; usá reanudar con versión, causa y corrección')
+      }
       await this.ctx.faberloomRoutines.activateRoutine(actor.id, routineId)
     } else {
       await this.ctx.faberloomRoutines.pauseRoutine(actor.id, routineId)
     }
+    return await this.overview()
+  }
+
+  /**
+   * Resume a paused routine with the version the caller saw, the cause, the
+   * correction, and the caller's exact identity. The Space permission gate is
+   * the same one activation uses, so resuming cannot raise the agent level.
+   * @param id - routine id.
+   * @param version - routine version the caller reviewed.
+   * @param cause - what caused the pause (A14).
+   * @param correction - what changes so it may run again (A15).
+   * @returns the refreshed overview.
+   */
+  @Remote('resumeRoutine')
+  async resumeRoutine(id: string, version: number, cause: string, correction: string): Promise<FaberLoomOverview> {
+    const actor = this.actor()
+    const routineId = id as FaberLoomRoutineId
+    const routine = await this.ctx.faberloomRoutines.getRoutine(routineId)
+    const spaceId = routine.spaceId ?? null
+    if (spaceId !== null) {
+      const space = await this.ctx.faberloomSpaces.get(actor, spaceId as FaberLoomSpaceId)
+      if (space.agentId !== undefined) {
+        const level = await this.ctx.faberloomSpaces.agentPermission(actor, space.id, space.agentId)
+        if (level === 'propone') {
+          throw new Error(`faberloom: el agente de «${space.title}» está en Propone: subí el permiso a Supervisado para reanudar sus rutinas`)
+        }
+      }
+    }
+    await this.ctx.faberloomRoutines.resumeRoutine(actor.id, routineId, { version, cause, correction, authority: actor.id })
     return await this.overview()
   }
 

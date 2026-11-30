@@ -36,6 +36,7 @@ import type {
   RoutineInput,
   RoutineStep,
   RoutineVisibility,
+  ResumeRoutineRequest,
   StartExecutionRequest,
   StartExecutionResult,
   StepContext,
@@ -908,6 +909,39 @@ export class FaberLoomRoutines extends Service {
     return this.routineView(id, next)
   }
 
+  /**
+   * Resume a paused routine. Reactivation is a gated act: the caller presents
+   * the version it saw, the cause, the correction, and the owner's exact
+   * identity. Executions parked between steps continue; executions waiting on
+   * their own event keep that wait and resume through {@link tick}.
+   * @param ownerId - the acting identity.
+   * @param id - routine id.
+   * @param request - version, cause, correction, and exact authority.
+   * @returns the resumed routine.
+   */
+  async resumeRoutine(ownerId: string, id: FaberLoomRoutineId, request: ResumeRoutineRequest): Promise<FaberLoomRoutine> {
+    const table = await this.routines()
+    const record = table.get(id)
+    if (record === undefined) throw new Error(`faberloom: routine ${id} not found`)
+    if (record.ownerId !== ownerId) throw new Error('faberloom: only the owner can resume this routine')
+    if (record.status !== 'paused') throw new Error('faberloom: routine is not paused')
+    if (request.authority !== ownerId) throw new Error('faberloom: RESUME_AUTHORITY_MISMATCH')
+    if (request.version !== record.version) throw new Error('faberloom: RESUME_VERSION_MISMATCH')
+    if (request.cause.trim().length === 0) throw new Error('faberloom: RESUME_CAUSE_REQUIRED')
+    if (request.correction.trim().length === 0) throw new Error('faberloom: RESUME_CORRECTION_REQUIRED')
+    const next: RoutineRecord = { ...record, status: 'active', updatedAt: new Date().toISOString() }
+    await table.update(id, () => next)
+    const definition = await this.getRoutineVersion(id, record.version)
+    for (const [rawId, execution] of (await this.executions()).entries()) {
+      if (execution.routineId !== id || execution.status !== 'waiting' || execution.waitingFor !== null) continue
+      if (execution.reason !== 'PAUSED') continue
+      const executionId = rawId as FaberLoomExecutionId
+      await this.saveExecution(executionId, { ...execution, status: 'running', reason: null, updatedAt: new Date().toISOString() })
+      await this.runSteps(executionId, definition, undefined, undefined)
+    }
+    return this.routineView(id, next)
+  }
+
   // ── Execution ───────────────────────────────────────────────────────
 
   private async saveExecution(id: FaberLoomExecutionId, record: ExecutionRecord): Promise<void> {
@@ -992,6 +1026,21 @@ export class FaberLoomRoutines extends Service {
     for (const step of orderSteps(definition.steps)) {
       const state = steps[step.id]
       if (state !== undefined && state.status === 'completed') continue
+      // Pause is a barrier, not a label: re-read the routine before admitting
+      // each step so a pause issued during the previous step stops the next.
+      const current = (await this.routines()).get(record.routineId)
+      if (current === undefined || current.status !== 'active') {
+        record = {
+          ...record,
+          status: 'waiting',
+          waitingFor: null,
+          deadlineAt: null,
+          reason: 'PAUSED',
+          updatedAt: new Date().toISOString(),
+        }
+        await this.saveExecution(id, record)
+        return record
+      }
       if (step.gateStepId !== null) {
         const gate = steps[step.gateStepId]
         if (gate !== undefined && gate.status === 'completed' && gatePassed(gate.result) !== (step.gateExpect === true)) {
@@ -1124,6 +1173,8 @@ export class FaberLoomRoutines extends Service {
       const waitingFor = record.waitingFor
       const match = events.find(candidate => eventMatches(waitingFor, candidate))
       if (match === undefined) continue
+      const routine = (await this.routines()).get(record.routineId)
+      if (routine === undefined || routine.status !== 'active') continue
       const definition = await this.getRoutineVersion(record.routineId, record.routineVersion)
       const id = rawId as FaberLoomExecutionId
       await this.saveExecution(id, {
