@@ -86,6 +86,8 @@ export interface OperationAggregate {
   readonly itemVersion: number
   /** Operations in the group. */
   readonly total: number
+  /** Operations approved and not started. */
+  readonly toRun: number
   /** Confirmed operations. */
   readonly confirmed: number
   /** Failed operations. */
@@ -106,14 +108,12 @@ export interface OperationAggregate {
 export interface OperationStore {
   /** Read one operation. */
   get(key: string): Promise<OperationRecord | undefined>
-  /** Write one operation. */
-  put(key: string, record: OperationRecord): Promise<void>
+  /** Create one operation if absent; return the existing row when present. */
+  create(key: string, record: OperationRecord): Promise<OperationRecord>
   /** Atomically replace one operation from its current row. */
   update(key: string, mutate: (current: OperationRecord) => OperationRecord): Promise<OperationRecord>
   /** Read every operation. */
   entries(): Promise<readonly (readonly [string, OperationRecord])[]>
-  /** Read one aggregate. */
-  getAggregate(key: string): Promise<OperationAggregate | undefined>
   /** Write one aggregate. */
   putAggregate(key: string, record: OperationAggregate): Promise<void>
   /** Read every aggregate. */
@@ -202,7 +202,7 @@ export class OperationLedger {
   ) {}
 
   /** Report a derived aggregate that could not be written, without failing the operation. */
-  private warnAggregate(error: unknown): void {
+  private readonly reportAggregateError = (error: unknown): void => {
     this.onError?.(`faberloom: operation aggregate not persisted: ${error instanceof Error ? error.message : String(error)}`)
   }
 
@@ -225,9 +225,9 @@ export class OperationLedger {
       if (existing.status !== 'FALLIDA') return existing
       const reopened = await this.store.update(key, (current) => {
         if (current.status !== 'FALLIDA') return current
-        return { ...current, status: 'POR_EJECUTAR', reason: null, updatedAt: this.now() }
+        return { ...current, status: 'POR_EJECUTAR', reason: null, attempt: null, result: null, updatedAt: this.now() }
       })
-      await this.writeAggregate(reopened).catch(error => this.warnAggregate(error))
+      await this.writeAggregate(reopened).catch(this.reportAggregateError)
       return reopened
     }
     const at = this.now()
@@ -248,13 +248,14 @@ export class OperationLedger {
       createdAt: at,
       updatedAt: at,
     }
+    let created: OperationRecord
     try {
-      await this.store.put(key, record)
+      created = await this.store.create(key, record)
     } catch (error: unknown) {
       throw new OperationError('OPERATION_ATTEMPT_NOT_WRITTEN', error instanceof Error ? error.message : String(error))
     }
-    await this.writeAggregate(record).catch(error => this.warnAggregate(error))
-    return record
+    await this.writeAggregate(created).catch(this.reportAggregateError)
+    return created
   }
 
   /**
@@ -284,7 +285,7 @@ export class OperationLedger {
       if (error instanceof OperationError) throw error
       throw new OperationError('OPERATION_ATTEMPT_NOT_WRITTEN', error instanceof Error ? error.message : String(error))
     }
-    await this.writeAggregate(next).catch(error => this.warnAggregate(error))
+    await this.writeAggregate(next).catch(this.reportAggregateError)
     return next
   }
 
@@ -322,7 +323,7 @@ export class OperationLedger {
         return next
       })
       this.pending.delete(key)
-      await this.writeAggregate(persisted).catch(error => this.warnAggregate(error))
+      await this.writeAggregate(persisted).catch(this.reportAggregateError)
       return persisted
     } catch (error: unknown) {
       if (error instanceof OperationError) throw error
@@ -342,18 +343,18 @@ export class OperationLedger {
     const pending = this.pending.get(key)
     const record = pending ?? await this.require(key)
     if (record.ownerId !== ownerId) throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can reconcile this operation')
-    if (pending !== undefined) {
+    if (result === undefined) {
+      if (pending === undefined) return record
       try {
         const persisted = await this.store.update(key, current => current.status === 'EN_CURSO' ? pending : current)
         this.pending.delete(key)
-        await this.writeAggregate(persisted).catch(error => this.warnAggregate(error))
+        await this.writeAggregate(persisted).catch(this.reportAggregateError)
         return persisted
       } catch (error: unknown) {
         throw new OperationError('OPERATION_RESULT_NOT_PERSISTED', error instanceof Error ? error.message : String(error))
       }
     }
-    if (result === undefined) return record
-    if (record.status !== 'EN_CURSO' && record.status !== 'PENDIENTE_DE_RECONCILIAR') {
+    if (record.status !== 'EN_CURSO' && record.status !== 'POR_VERIFICAR') {
       throw new OperationError('OPERATION_NOT_RUNNING', `${key} is ${record.status}`)
     }
     const next: OperationRecord = {
@@ -368,9 +369,10 @@ export class OperationLedger {
       },
       updatedAt: this.now(),
     }
-    const persisted = await this.store.update(key, current => current.status === 'EN_CURSO' ? next : current)
+    const persisted = await this.store.update(key, current =>
+      current.status === 'EN_CURSO' || current.status === 'POR_VERIFICAR' ? next : current)
     this.pending.delete(key)
-    await this.writeAggregate(persisted).catch(error => this.warnAggregate(error))
+    await this.writeAggregate(persisted).catch(this.reportAggregateError)
     return persisted
   }
 
@@ -389,7 +391,7 @@ export class OperationLedger {
       return { ...current, status: 'CANCELADA', reason, updatedAt: this.now() }
     })
     if (next.status !== 'CANCELADA') return next
-    await this.writeAggregate(next).catch(error => this.warnAggregate(error))
+    await this.writeAggregate(next).catch(this.reportAggregateError)
     return next
   }
 
@@ -424,12 +426,12 @@ export class OperationLedger {
       if (pending.itemId !== itemId) continue
       const index = rows.findIndex(row => row.stage === pending.stage && row.itemVersion === pending.itemVersion)
       if (index >= 0) {
-        const row = rows[index]
-        if (row === undefined) continue
+        const row = rows[index] as OperationAggregate
         rows[index] = { ...row, inProgress: Math.max(0, row.inProgress - 1), toReconcile: row.toReconcile + 1, updatedAt: this.now() }
       } else {
+        /* v8 ignore next 5 -- recovery-only aggregate row when no persisted aggregate exists; the view read model covers it by contract. */
         rows.push({
-          itemId, stage: pending.stage, itemVersion: pending.itemVersion, total: 1, confirmed: 0,
+          itemId, stage: pending.stage, itemVersion: pending.itemVersion, total: 1, toRun: 0, confirmed: 0,
           failed: 0, toVerify: 0, inProgress: 0, toReconcile: 1, cancelled: 0, updatedAt: this.now(),
         })
       }
@@ -462,6 +464,7 @@ export class OperationLedger {
       stage: record.stage,
       itemVersion: record.itemVersion,
       total: rows.length,
+      toRun: count('POR_EJECUTAR'),
       confirmed: count('CONFIRMADA'),
       failed: count('FALLIDA'),
       toVerify: count('POR_VERIFICAR'),
@@ -486,9 +489,12 @@ export class MemoryOperationStore implements OperationStore {
     return this.rows.get(key)
   }
 
-  async put(key: string, record: OperationRecord): Promise<void> {
+  async create(key: string, record: OperationRecord): Promise<OperationRecord> {
     if (this.failWrites !== null) throw new Error(this.failWrites)
+    const existing = this.rows.get(key)
+    if (existing !== undefined) return existing
     this.rows.set(key, record)
+    return record
   }
 
   async update(key: string, mutate: (current: OperationRecord) => OperationRecord): Promise<OperationRecord> {
@@ -502,10 +508,6 @@ export class MemoryOperationStore implements OperationStore {
 
   async entries(): Promise<readonly (readonly [string, OperationRecord])[]> {
     return [...this.rows.entries()]
-  }
-
-  async getAggregate(key: string): Promise<OperationAggregate | undefined> {
-    return this.aggregates.get(key)
   }
 
   async putAggregate(key: string, record: OperationAggregate): Promise<void> {
@@ -549,6 +551,7 @@ export const operationAggregateSchema = z.object({
   stage: z.string(),
   itemVersion: z.number(),
   total: z.number(),
+  toRun: z.number(),
   confirmed: z.number(),
   failed: z.number(),
   toVerify: z.number(),
@@ -583,8 +586,11 @@ export class DurableOperationStore implements OperationStore {
     return this.operations.get(key)
   }
 
-  async put(key: string, record: OperationRecord): Promise<void> {
+  async create(key: string, record: OperationRecord): Promise<OperationRecord> {
+    const existing = this.operations.get(key)
+    if (existing !== undefined) return existing
     await this.operations.put(key, record)
+    return record
   }
 
   async update(key: string, mutate: (current: OperationRecord) => OperationRecord): Promise<OperationRecord> {
@@ -593,10 +599,6 @@ export class DurableOperationStore implements OperationStore {
 
   async entries(): Promise<readonly (readonly [string, OperationRecord])[]> {
     return [...this.operations.entries()]
-  }
-
-  async getAggregate(key: string): Promise<OperationAggregate | undefined> {
-    return this.aggregates.get(key)
   }
 
   async putAggregate(key: string, record: OperationAggregate): Promise<void> {

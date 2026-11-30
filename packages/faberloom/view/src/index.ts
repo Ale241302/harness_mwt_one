@@ -9444,6 +9444,10 @@ export class FaberLoomViewService extends TypertRemoteService {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot reconcile operations')
     await this.ctx.faberloomBoard.get(this.actor(), itemId as FaberLoomBoardItemId)
     const ledger = await this.ctx.faberloomBoard.operationLedger()
+    const operation = (await ledger.list(itemId)).find(candidate => candidate.id === operationId)
+    if (operation === undefined) {
+      throw new Error('faberloom: OPERATION_ITEM_MISMATCH — the operation does not belong to this item')
+    }
     await ledger.reconcile(this.actor().id, operationId, {
       status, ...proof === undefined ? {} : { proof },
     })

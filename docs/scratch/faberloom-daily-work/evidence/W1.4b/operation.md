@@ -14,6 +14,9 @@
 - `boardReconcileOperation` permite verificar o reconciliar una operación con un resultado, sin volver a llamar al proveedor.
 - Los adaptadores fallan cerrado si el board no expone el ledger; `begin`, `record`, `reconcile` y `cancel` usan `update` atómico; `plan` comprueba el dueño y reabre una operación `FALLIDA` para el reintento explícito.
 - El adaptador de correo deduplica destinatarios antes de planificar.
+- Una fila `POR_VERIFICAR` se resuelve con `boardReconcileOperation`; el resultado del operador prevalece sobre un pendiente incierto.
+- El adaptador de MWT rechaza una propuesta cuyo target no es el destino aprobado (`EFFECT_TARGET_MISMATCH`).
+- `plan` usa creación condicional; `begin`, `record`, `reconcile` y `cancel` usan `update` atómico. El board pasa `onError` al logger.
 
 ## 2 · Los cinco escenarios de §9.3
 
@@ -28,6 +31,8 @@
 | Reintentar una operación fallida | `plan` reabre `FALLIDA` a `POR_EJECUTAR`; el proveedor se llama de nuevo y la fila termina `CONFIRMADA` |
 | Leer el ledger de un ítem ajeno | La vista resuelve el ítem con el actor; `NO_ACCESS` y el ledger no se lee |
 | Board sin ledger | El adaptador devuelve `FALLIDO` con `OPERATION_LEDGER_UNAVAILABLE`; el proveedor no se llama |
+| Verificar una operación Por verificar | `boardReconcileOperation` la pasa a `CONFIRMADA` con la prueba del operador; un pendiente incierto usa el resultado del operador |
+| Propuesta MWT con otro target | El adaptador devuelve `FALLIDO` con `EFFECT_TARGET_MISMATCH`; no escribe |
 
 ## 3 · Pruebas
 
@@ -39,7 +44,7 @@ corepack pnpm exec vitest run \
   packages/faberloom/board/tests/operations.spec.ts
 
 Test Files  9 passed (9)
-Tests       54 passed (54)
+Tests       68 passed (68)
 ```
 
 Además, `board/tests/operations.spec.ts` prueba que el ledger sobrevive a un reinicio con el mismo pool y que una clave repetida devuelve la operación existente y no la reinicia.
@@ -55,7 +60,7 @@ Además, `board/tests/operations.spec.ts` prueba que el ledger sobrevive a un re
 ## 5 · Límites
 
 - No garantiza que un correo salga exactamente una vez: si no hay confirmación, queda `POR_VERIFICAR` y no se reintenta solo.
-- El adaptador de correo usa el ledger cuando el board expone `operationLedger`; un board de prueba sin ese método conserva el camino anterior.
+- El adaptador de correo usa el ledger cuando el board expone `operationLedger`; si no lo expone, devuelve `FALLIDO` y no envía.
 - El despacho de una reserva vieja en E15 no compara `artifactHash` con la revisión vigente y `reopen` no rechaza ejecución; son límites de E15, registrados en W1.4a.
 - La pantalla de operaciones (detalle por destinatario, «Reconciliar», «Verificar») es E3; esta ola entrega el motor y el read model.
 - El modo remoto/espejo no se ejercita en estas pruebas; la durabilidad se midió sobre el dominio en memoria del arnés.
@@ -64,8 +69,12 @@ Además, `board/tests/operations.spec.ts` prueba que el ledger sobrevive a un re
 - La operación atribuye el intento al dueño del ítem (`ownerId`), no al actor humano que aprobó; el actor humano queda en `approvalEvidence` y en el log de la sesión.
 - Una confirmación sin prueba se acepta para proveedores que no devuelven un identificador; el detalle de la operación es la evidencia disponible.
 - La deduplicación del adaptador es exacta; el board normaliza el destino de correo en producción. Los campos de texto no tienen cota de longitud; la cáscara de E3 los renderiza como texto.
+- Cobertura medida de `board/src/operations.ts`: 93 % de sentencias y 79,7 % de ramas con las suites de la ola; las ramas restantes son guardas de carrera y recuperación. `test:coverage` no se usa como gate de E1 (igual que `doc-sync`); la deuda de cobertura queda con dueño (`faberloom-qa`) para una ola de hardening.
+- No hay migración de claves desde los commits intermedios de esta ola; no hubo despliegue con operaciones en vuelo. Si se despliega sobre una versión anterior con operaciones abiertas, hay que migrar la clave o declarar el corte.
+- `plan` crea la fila de forma condicional en el proceso; entre procesos, la unicidad depende del claim del outbox del board, no del ledger.
 
 ## 6 · Revisión
 
 - Primera ronda de código y seguridad: `NEEDS_WORK`. Hallazgos corregidos: `boardOperations` autoriza el ítem con el actor; los adaptadores fallan cerrado sin ledger; `begin`/`record`/`cancel` usan `update` atómico; `plan` comprueba el dueño y reabre `FALLIDA` para el reintento; MWT consulta el ledger antes de la propuesta y falla cerrado si no puede leer el ítem; `boardReconcileOperation` cierra una operación en curso o pendiente sin reenviar; el adaptador deduplica destinatarios; el agregado se serializa y su fallo se registra.
-- Segunda ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.
+- Segunda ronda: `NEEDS_WORK` por el estado `POR_VERIFICAR` sin salida, el target de MWT, `plan` no atómico, el `onError` ausente y la cobertura. Corregido: `reconcile` acepta `POR_VERIFICAR` y usa el resultado del operador; el adaptador MWT rechaza un target distinto del aprobado; `plan` usa creación condicional; el board pasa `onError` al logger; la reconciliación liga la operación al ítem; el agregado cuenta `toRun`. La cobertura de las ramas de carrera queda declarada como deuda de hardening.
+- Tercera ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.

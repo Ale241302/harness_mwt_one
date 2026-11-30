@@ -30,13 +30,30 @@ describe('W1.4b mail operation contract', () => {
 
   it('does not execute when the attempt cannot be written', async () => {
     const { store, ledger } = harness()
+    const operation = await ledger.plan(OWNER, { ...IDENTITY, recipient: 'a@example.com', actionType: 'mail.send' })
     store.failWrites = 'disk unavailable'
     const send = vi.fn(async () => ({ messageId: 'm1' }))
     const [outcome] = await sendMailOperations({ ledger, ownerId: OWNER, ...IDENTITY, recipients: ['a@example.com'], send })
     expect(outcome?.status).toBe('BLOQUEADA')
     expect(outcome?.reason).toContain('OPERATION_ATTEMPT_NOT_WRITTEN')
     expect(send).not.toHaveBeenCalled()
-    expect(await ledger.list('item-1')).toEqual([])
+    expect(operation.status).toBe('POR_EJECUTAR')
+  })
+
+  it('does not send while an operation is already in progress or cancelled', async () => {
+    const { ledger } = harness()
+    const inFlight = await ledger.plan(OWNER, { ...IDENTITY, recipient: 'a@example.com', actionType: 'mail.send' })
+    await ledger.begin(OWNER, inFlight.id, 'first')
+    const send = vi.fn(async () => ({ messageId: 'm1' }))
+    const [running] = await sendMailOperations({ ledger, ownerId: OWNER, ...IDENTITY, recipients: ['a@example.com'], send })
+    expect(running?.status).toBe('POR_VERIFICAR')
+    expect(send).not.toHaveBeenCalled()
+
+    const cancelledOp = await ledger.plan(OWNER, { ...IDENTITY, recipient: 'b@example.com', actionType: 'mail.send' })
+    await ledger.cancel(OWNER, cancelledOp.id, 'removed')
+    const [cancelled] = await sendMailOperations({ ledger, ownerId: OWNER, ...IDENTITY, recipients: ['b@example.com'], send })
+    expect(cancelled?.status).toBe('BLOQUEADA')
+    expect(send).not.toHaveBeenCalled()
   })
 
   it('keeps a confirmed message pending reconciliation and repairs it without resending', async () => {

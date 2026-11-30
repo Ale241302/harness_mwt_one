@@ -172,6 +172,9 @@ export default class FaberLoomMwt extends Service {
           if (proposal === undefined) {
             return { status: 'FALLIDO', detail: 'no hay una propuesta autorizable para este expediente' }
           }
+          if (proposal.target.expedienteId !== dispatch.destination) {
+            return { status: 'FALLIDO', detail: 'EFFECT_TARGET_MISMATCH: the proposal target is not the approved destination' }
+          }
           const authorizations = await this.listAuthorizations(actor, proposal.id)
           const authorization = authorizations.find(entry => entry.usedAt === null && Date.parse(entry.expiresAt) > Date.now())
           if (authorization === undefined) {

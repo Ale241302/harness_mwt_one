@@ -1229,7 +1229,12 @@ export class FaberLoomBoard extends Service {
     this.operationsPromise ??= (async () => {
       const domain = await this.ctx.storageDomain.open(operationsDomainSpec)
       this.ctx.effect(() => () => domain.close(), 'faberloom.boardOperationsClose')
-      return new OperationLedger(new DurableOperationStore(domain.table('operations'), domain.table('aggregates')))
+      return new OperationLedger(
+        new DurableOperationStore(domain.table('operations'), domain.table('aggregates')),
+        undefined,
+        undefined,
+        message => this.ctx.logger.warn(message),
+      )
     })()
     return this.operationsPromise
   }

@@ -78,6 +78,8 @@ export interface OperationAggregate {
   readonly itemVersion: number
   /** Operations in the group. */
   readonly total: number
+  /** Operations approved and not started. */
+  readonly toRun: number
   /** Confirmed operations. */
   readonly confirmed: number
   /** Failed operations. */
