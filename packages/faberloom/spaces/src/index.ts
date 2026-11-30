@@ -190,6 +190,7 @@ function toSpace(id: FaberLoomSpaceId, record: SpaceRecord): FaberLoomSpace {
     agentId: record.agentId ?? undefined,
     workspaceId: record.workspaceId ?? undefined,
     agentPermissions: record.agentPermissions,
+    agentPermissionHistory: [...record.agentPermissionHistory],
     archived: record.archived,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
@@ -391,6 +392,7 @@ export class FaberLoomSpaces extends Service {
       agentId: input.agentId ?? null,
       workspaceId: input.workspaceId ?? null,
       agentPermissions: {},
+      agentPermissionHistory: [],
       archived: false,
       createdAt: now,
       updatedAt: now,
@@ -443,6 +445,7 @@ export class FaberLoomSpaces extends Service {
       agentId: null,
       workspaceId: input.workspaceId ?? null,
       agentPermissions: {},
+      agentPermissionHistory: [],
       archived: false,
       createdAt: now,
       updatedAt: now,
@@ -532,6 +535,10 @@ export class FaberLoomSpaces extends Service {
     const next: SpaceRecord = {
       ...record,
       agentPermissions: { ...record.agentPermissions, [agentId]: level },
+      agentPermissionHistory: [
+        ...record.agentPermissionHistory,
+        { agentId, level, at: new Date().toISOString(), by: actor.id },
+      ],
       updatedAt: new Date().toISOString(),
       version: record.version + 1,
     }

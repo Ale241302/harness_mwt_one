@@ -689,6 +689,12 @@ export interface Config {
   companyNames?: Record<string, string>
   /** Whether the console role is read-only. */
   readOnly?: boolean
+  /**
+   * Whether this deployment runs for one owner and refuses new sharing. Sharing
+   * is denied on the server; revoking an existing grant stays available. A
+   * deployment that truly supports guests sets this to `false`.
+   */
+  singleUserMode?: boolean
   /** Agent-memory core base URL, when the memory stack is configured. */
   memoryCoreUrl?: string
   /** Agent-memory service id (namespace) the owner belongs to. */
@@ -3199,7 +3205,19 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
+   * Refuse a new share in a single-owner deployment. Revoking an existing grant
+   * is a different operation and stays available.
+   * @param operation - the human-facing action being refused.
+   */
+  private requireSharing(operation: string): void {
+    if (this.config.singleUserMode !== false) {
+      throw new Error(`faberloom: ${operation} no está disponible en modo de usuario único; revocar una concesión existente sigue disponible`)
+    }
+  }
+
+  /**
    * Share one Space the owner (or an admin) manages with named emails.
+   * Refused in a single-owner deployment: no new grant is created.
    * @param id - space id.
    * @param emails - the grantees.
    * @param permissions - the permission subset each grantee receives.
@@ -3207,6 +3225,7 @@ export class FaberLoomViewService extends TypertRemoteService {
    */
   @Remote('shareSpace')
   async shareSpace(id: string, emails: readonly string[], permissions: readonly string[]): Promise<readonly FaberLoomShareGrantRow[]> {
+    this.requireSharing('compartir')
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot share')
     const space = await this.ctx.faberloomSpaces.get(this.actor(), id as FaberLoomSpaceId)
     if (space.ownerId !== this.actor().id && !this.isPrivileged()) {
@@ -3237,6 +3256,7 @@ export class FaberLoomViewService extends TypertRemoteService {
    */
   @Remote('setSpacePermissions')
   async setSpacePermissions(id: string, email: string, permissions: readonly string[]): Promise<readonly FaberLoomShareGrantRow[]> {
+    this.requireSharing('cambiar permisos de una concesión')
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot share')
     const space = await this.ctx.faberloomSpaces.get(this.actor(), id as FaberLoomSpaceId)
     if (space.ownerId !== this.actor().id && !this.isPrivileged()) {
@@ -3364,6 +3384,7 @@ export class FaberLoomViewService extends TypertRemoteService {
   async shareSpaceByWorkspace(
     workspaceId: string, emails: readonly string[], permissions: readonly string[],
   ): Promise<readonly FaberLoomShareGrantRow[]> {
+    this.requireSharing('compartir')
     const space = await this.spaceForWorkspace(workspaceId)
     if (space === undefined) throw new Error('faberloom: no hay un espacio para esta área de conversación')
     return await this.shareSpace(space.id, emails, permissions)
@@ -3379,6 +3400,7 @@ export class FaberLoomViewService extends TypertRemoteService {
    */
   @Remote('shareWorkflow')
   async shareWorkflow(id: string, emails: readonly string[], permissions: readonly string[]): Promise<readonly FaberLoomShareGrantRow[]> {
+    this.requireSharing('compartir un flujo')
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot share')
     const shares = this.sharesService()
     const flow = await this.workflowsService().get(this.workflowActor(), id as WorkFlowId)
@@ -4829,6 +4851,7 @@ export class FaberLoomViewService extends TypertRemoteService {
    */
   @Remote('shareAgent')
   async shareAgent(id: string, emails: readonly string[], allUsers: boolean): Promise<FaberLoomShares> {
+    this.requireSharing('compartir un agente')
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot share')
     const agent = await this.requireManageableAgent(id)
     const payload = {
@@ -4855,6 +4878,7 @@ export class FaberLoomViewService extends TypertRemoteService {
    */
   @Remote('shareSkill')
   async shareSkill(name: string, emails: readonly string[], allUsers: boolean): Promise<FaberLoomShares> {
+    this.requireSharing('compartir una skill')
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot share')
     const clean = name.trim().replace(/[^a-zA-Z0-9-]+/g, '')
     const dir = join(this.dshHome(), 'skills', clean)
@@ -7301,22 +7325,11 @@ export class FaberLoomViewService extends TypertRemoteService {
    * @returns the refreshed overview.
    */
   @Remote('createRoutineFromWork')
-  async createRoutineFromWork(text: string, name: string, spaceId?: string): Promise<FaberLoomOverview> {
-    const intent = text.trim()
-    const routine = await this.ctx.faberloomRoutines.createRoutine(this.actor().id, {
-      name: name.trim(),
-      ...spaceId === undefined || spaceId.length === 0 ? {} : { spaceId },
-      definition: {
-        intent,
-        triggers: [{ kind: 'manual' }],
-        steps: [{ id: 'paso-1', instruction: intent, handler: 'agent', dependsOn: [] }],
-        expectedResult: 'Resultado preparado y listo para revisión.',
-        permissions: [],
-        failurePolicy: 'review',
-      },
-    })
-    await this.ctx.faberloomRoutines.activateRoutine(this.actor().id, routine.id)
-    return await this.overview()
+  async createRoutineFromWork(_text: string, _name: string, _spaceId?: string): Promise<FaberLoomOverview> {
+    // W1.3: this door stays closed until E5 builds the versioned draft path.
+    // The refusal happens before any write, so no routine is created or
+    // activated and the caller sees the reason.
+    throw new Error('faberloom: «Convertir en rutina» está bloqueado hasta E5; no se creó ninguna rutina')
   }
 
   /**

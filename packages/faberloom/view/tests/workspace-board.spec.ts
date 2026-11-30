@@ -200,6 +200,7 @@ function harness(options: {
     ownerId: 'owner@muitowork.com',
     role: options.role ?? 'admin',
     readOnly: options.readOnly === true,
+    singleUserMode: false,
     ...options.skillsCatalogRoot === undefined ? {} : { skillsCatalogRoot: options.skillsCatalogRoot },
     ...options.globalSkillsRoot === undefined ? {} : { globalSkillsRoot: options.globalSkillsRoot },
   })

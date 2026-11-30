@@ -79,7 +79,7 @@ function harness(detail = flow([], []), options: { readOnly?: boolean } = {}) {
     effect: (run: () => unknown) => { run(); return () => {} },
     logger: { warn: vi.fn(), info: vi.fn() },
   } as unknown as Context
-  const view = new FaberLoomViewService(ctx, { ownerId: 'owner@muitowork.com', role: 'admin', readOnly: options.readOnly === true })
+  const view = new FaberLoomViewService(ctx, { ownerId: 'owner@muitowork.com', role: 'admin', readOnly: options.readOnly === true, singleUserMode: false })
   return { view, workflows, routines, shares, executions, spaces }
 }
 

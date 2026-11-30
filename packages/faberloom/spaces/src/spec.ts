@@ -51,6 +51,15 @@ export const spaceRecord = z.object({
   // Space asks before acting. Defaulted so records written before the field
   // keep loading under the same domain version.
   agentPermissions: z.record(z.string(), agentPermission).default({}),
+  // Append-only declaration history: every accepted level change keeps its
+  // author and instant. Defaulted so records written before the field keep
+  // loading under the same domain version.
+  agentPermissionHistory: z.array(z.object({
+    agentId: z.string(),
+    level: agentPermission,
+    at: z.string(),
+    by: z.string(),
+  })).default([]),
   archived: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),

@@ -89,7 +89,7 @@ function harness(options: {
       return undefined
     },
   } as unknown as Context
-  const view = new FaberLoomViewService(ctx, { ownerId: 'owner@muitowork.com', role: 'admin', readOnly: false })
+  const view = new FaberLoomViewService(ctx, { ownerId: 'owner@muitowork.com', role: 'admin', readOnly: false, singleUserMode: false })
   return { view, catalog, query, shares, registry, persistence, emit, detachSession: workspaceEntity.detachSession }
 }
 
@@ -339,7 +339,7 @@ describe('FaberLoomViewService shared Sessions', () => {
     effect: (run: () => unknown) => { run(); return () => {} }, logger: { warn: vi.fn(), info: vi.fn() },
     get: () => undefined,
   } as unknown as Context
-  const view = new FaberLoomViewService(ctx, { ownerId: 'owner@muitowork.com', role: 'admin', readOnly: false })
+  const view = new FaberLoomViewService(ctx, { ownerId: 'owner@muitowork.com', role: 'admin', readOnly: false, singleUserMode: false })
   await expect(view.spaceSessions('sp-1')).rejects.toThrow('no está montado')
   })
 })

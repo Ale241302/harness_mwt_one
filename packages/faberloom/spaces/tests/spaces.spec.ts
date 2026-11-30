@@ -49,6 +49,8 @@ describe('FaberLoomSpaces', () => {
     const automatic = await spaces.setAgentPermission(SONDEL, space.id, 'agent-1', 'automatico')
     expect(automatic.agentPermissions).toEqual({ 'agent-1': 'automatico' })
     expect(await spaces.agentPermission(SONDEL, space.id, 'agent-1')).toBe('automatico')
+    expect(automatic.agentPermissionHistory.map(entry => entry.level)).toEqual(['supervisado', 'automatico'])
+    expect(automatic.agentPermissionHistory.every(entry => entry.by === SONDEL.id && entry.agentId === 'agent-1')).toBe(true)
     await expect(spaces.setAgentPermission(SONEPAR, space.id, 'agent-1', 'supervisado'))
       .rejects.toThrow('cannot manage this space')
   })

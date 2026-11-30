@@ -52,6 +52,18 @@ export interface SpaceActor {
 }
 
 /** One stored space: ownership, company scope, hierarchy, inheritance, audience, and context. */
+/** One recorded declaration of an agent's level in a Space. */
+export interface AgentPermissionHistoryEntry {
+  /** Agent whose level was declared. */
+  readonly agentId: string
+  /** Declared level. */
+  readonly level: FaberLoomAgentPermission
+  /** ISO-8601 instant of the declaration. */
+  readonly at: string
+  /** Identity that declared it. */
+  readonly by: string
+}
+
 export interface FaberLoomSpace {
   /** Stable record id (generated uuid). */
   readonly id: FaberLoomSpaceId
@@ -85,6 +97,8 @@ export interface FaberLoomSpace {
   readonly workspaceId: string | undefined
   /** Declared permission per agent id; an absent agent means `propone`. */
   readonly agentPermissions: SpaceAgentPermissions
+  /** Append-only history of declared levels, oldest first. */
+  readonly agentPermissionHistory: readonly AgentPermissionHistoryEntry[]
   /** Whether the space is archived (kept, out of the active list). */
   readonly archived: boolean
   /** ISO-8601 creation instant. */
