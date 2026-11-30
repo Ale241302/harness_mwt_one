@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: proposed · decisiones de producto resueltas (E1–E7); falta la firma del acta de W0.1
+status: proposed · decisiones de producto resueltas (E1–E7); W0.1 inventariada; Fase 0 espera decisión de permisos
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -934,6 +934,33 @@ Estas decisiones ya no se esperan al emitir las órdenes de E3, E5 y E4. Se regi
 | R-12 | Fechas | No inventadas | Se estiman después del inventario de cada entrega |
 | R-13 | Tokens y credenciales | Riesgo aceptado por el CEO; rotación pendiente | No se escriben en el repo; se usan en memoria y se registra la rotación |
 
+### 14.3 · Hallazgos de la verificación de contratos de Fase 0
+
+Auditoría completa: `docs/scratch/faberloom-daily-work/e1/contract-audit-w0.md`. Las siete olas tienen los 13 campos y el grafo de dependencias no tiene ciclos. **Lo que falta no es redacción: es permiso.**
+
+| Ola | Se ejecuta hoy | Qué falta | Dueño |
+|---|---|---|---|
+| W0.1 | Sí | Revisión independiente | `faberloom-reviewer` |
+| W0.2 | No | Alta de `faberloom-design` (`.opencode` denegado a todos) | CEO, fuera del loop |
+| W0.3 | No | Dueño con `edit` sobre `scripts/faberloom-daily/**`, `package.json` y `.github/workflows`; skills `eval-harness`, `verification-loop`, `ci-cd-and-automation` | CEO, fuera del loop |
+| W0.4 | Parcial | El guion se escribe; el ensayo necesita `docker` y `ssh`, denegados | CEO o una persona |
+| W0.5 | No | `external_directory` sobre el paquete fuente | CEO, fuera del loop |
+| W0.6 | Hecha | Revisión independiente | `faberloom-reviewer` |
+| W0.7 | Hecha | Revisión independiente | `faberloom-reviewer` |
+
+**Tres hechos que ordenan el arranque.**
+
+1. **W0.3 es la puerta de E1, no un formalismo.** El registro vigente (`requirements.json`) es de la serie O (O0–O11): ninguno de los IDs v2.2 existe todavía. Hasta que se cree `requirements.v22.json`, `check-closure.ts` no puede verificar ningún cierre de E1.
+2. **W0.6 y W0.7 ya se ejecutaron fuera del loop**, porque ningún agente puede escribir `lefthook.yml` ni `.agents/notes/**`. Es el precedente que hace viable la alternativa de abajo.
+3. **`faberloom-qa` no escribe código de arnés.** Su allowlist termina en `scripts/**/*.spec.ts`. Asignarle `check-plan.ts` es un contrato que no se puede cumplir.
+
+**Decisión que este hallazgo pide.** Una de dos:
+
+- **Autorizar los seis permisos acotados** del §8 de la auditoría (`faberloom-release` sobre `scripts/faberloom-daily/**`, `.github/workflows/ci.yml` y cinco skills; `faberloom-docs` sobre `.agents/notes/**`; lectura externa del paquete fuente; alta de `faberloom-design`), o
+- **Declarar la Fase 0 como trabajo fuera del loop**: la ejecuta la sesión principal con revisión humana, y el loop de agentes empieza en W1.1, cuando ya existe el registro v2.2.
+
+La segunda opción tiene menos superficie de riesgo y no retrasa E1. La primera deja las siete olas ejecutables por agentes.
+
 **Límites que este plan declara.**
 
 - No certifica la Consola, un IdP, MinIO desplegado, cuentas de hosts ni producción.
@@ -944,17 +971,18 @@ Estas decisiones ya no se esperan al emitir las órdenes de E3, E5 y E4. Se regi
 
 ## 15 · Arranque inmediato
 
-1. Las decisiones de arranque están resueltas (B, sí, 3). Se emite la orden de E1 y la firma se registra en el acta de W0.1.
-2. Corren en paralelo W0.1 (inventario), W0.2 (diseño nativo) y W0.3 (arnés), con dueños distintos.
-3. W0.6 restaura el pre-push que regenera Typert y se prueba con un `@Remote` nuevo y un `lib/` viejo.
-4. W0.7 deja verdes `verify-md-wrap` y `verify-agent-note-format`; las puertas documentales ajenas quedan con dueño y excepción escrita.
-5. W0.4 ensaya publicación y rollback en el laboratorio.
-6. Empieza E1 por la contención: W1.1, W1.2 y W1.3. Son las que evitan que algo salga sin permiso.
-7. Sigue W1.4a y W1.4b: el mínimo para aprobar y el contrato por operación.
-8. Sigue W1.5: aislamiento de espacios, con revisión Astra.
-9. Cierran W1.6 y W1.7: Mesa, archivar, incidente y «¿Dónde quedó?».
-10. W1.8 cierra E1 con pruebas, revisión y retroceso, y publica en el VPS.
-11. Se emiten las órdenes de E2 y E3; W0.5 debe estar cerrado antes de E3. Las decisiones de E3, E5 y E4 están resueltas en §14.2 y no son una espera.
+1. Las decisiones de arranque están resueltas (B, sí, 3). La orden de E1 se emite sobre ellas y la firma se registra en el acta de W0.1.
+2. **W0.1 está inventariada**: `e1/inventory-v22.md` y `e1/baseline-v22.json`, con 31 superficies (12 compatibles, 8 por ajustar, 6 por verificar, 5 por construir). Falta revisión independiente.
+3. **W0.2, W0.3 y W0.5 no arrancan sin una decisión de permisos** (§14.3): el agente que el plan nombra no puede escribir sus rutas. Se resuelve autorizando los seis permisos acotados del §8 de la auditoría, o declarando la Fase 0 fuera del loop.
+4. **W0.3 va antes que cualquier ola de E1.** Sin `requirements.v22.json`, el arnés no puede verificar un cierre: hoy el registro es de la serie O y ningún ID v2.2 existe.
+5. **W0.6 y W0.7 ya están hechas**; esperan revisión independiente, no ejecución.
+6. W0.4 ensaya publicación y rollback en el laboratorio; el ensayo con `docker` y `ssh` lo corre una persona o requiere permiso explícito.
+7. Empieza E1 por la contención: W1.1, W1.2 y W1.3. Son las que evitan que algo salga sin permiso.
+8. Sigue W1.4a y W1.4b: el mínimo para aprobar y el contrato por operación.
+9. Sigue W1.5: aislamiento de espacios, con revisión Astra.
+10. Cierran W1.6 y W1.7: Mesa, archivar, incidente y «¿Dónde quedó?».
+11. W1.8 cierra E1 con pruebas, revisión y retroceso, y publica en el VPS.
+12. Se emiten las órdenes de E2 y E3; W0.5 debe estar cerrado antes de E3. Las decisiones de E3, E5 y E4 están resueltas en §14.2 y no son una espera.
 
 **Lo que se puede mostrar al CEO al final de cada corte.** Una pantalla que se usa, una prueba que se repite, un comprobante que se lee y un rollback que se ensayó. Nada más.
 
