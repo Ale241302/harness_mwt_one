@@ -6,13 +6,11 @@
 
 ## W1.4a · Mínimo para aprobar, huella de piezas y lectura que decide
 
-- Superficies: `packages/faberloom/view/**` (aprobación), `packages/faberloom/board/**`, `packages/faberloom/effects-mail/**`, `packages/client/ui-faberloom/**`.
-- Agente: `faberloom-mail` + `faberloom-ui`. Skills: `api-and-interface-design`, `test-driven-development`, `faberloom-effect-gate`, `frontend-ui-engineering`.
-- Lo que ya existe: `board.approve` exige `expectedArtifactVersion` y `expectedArtifactHash`; `approveWithEdits` revalida contra la versión editada; `sendEmailDraft` exige `seenUpdatedAt` y `seenRevision`; las revisiones son versionadas.
-- Lo que falta: un modelo de lectura de aprobación que enumere etapa, versión, efectos planificados y quitables, destinatarios, si se deshace y «Queda escrito»; la operación que quita un efecto y crea N+1; la huella que cubre todas las piezas; la lectura que alimenta la pieza como bloqueo de Aprobar con motivo y salidas; la lectura de contexto que permite aprobar con el error a la vista.
-- Pruebas exigidas: `view/tests/approval-minimum.spec.ts` (S11.1 con tres efectos, S11.3, S18.2), `view/tests/piece-fingerprint.spec.ts`, `view/tests/decision-read.spec.ts`, regresión `approvals.spec.ts`.
-- Bloqueo actual: la superficie F01 es una UI y un read model que no existen en este árbol; el board no guarda efectos planificados antes de ejecutar. No se cierra con una prueba de servicio aislada.
-- Siguiente paso: diseñar el read model `approvalPreview(itemId)` y la operación `removeEffect(itemId, effectId, expectedVersion)` en board, con la ficha de pantalla antes de tocar la UI.
+- Estado: **CLOSED**.
+- Contrato: `contracts/W1.4a.md`. Evidencia: `evidence/W1.4a/approval.md`.
+- Implementado: `view/src/approval.ts`, los remotos `boardApprovalPreview`, `boardSetApprovalEffects`, `boardRemoveApprovalEffect` y `boardRecordDecisionRead`, y la guarda de `boardApprove`/`boardApproveWithEdits`.
+- Pruebas: `approval-minimum.spec.ts`, `piece-fingerprint.spec.ts`, `decision-read.spec.ts`, regresión `approvals.spec.ts`; 18 pruebas.
+- Pendiente de la entrega, no de la ola: la cáscara visual P13 (E3) consume este read model.
 
 ## W1.4b · Contrato por operación
 
