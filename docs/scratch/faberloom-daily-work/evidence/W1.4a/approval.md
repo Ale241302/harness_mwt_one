@@ -52,7 +52,7 @@ corepack pnpm exec vitest run \
   packages/faberloom/mcp-server/tests
 
 Test Files  7 passed (7)
-Tests       117 passed (117)
+Tests       120 passed (120)
 ```
 
 `tsc -b` de `board`, `view` y `mcp-server` terminó con código 0; `pnpm run typecheck` con Typert también.
