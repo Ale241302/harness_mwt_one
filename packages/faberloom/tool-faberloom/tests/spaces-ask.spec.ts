@@ -263,6 +263,29 @@ describe('faberloom_spaces_ask', () => {
       .rejects.toThrow('no hay una consulta continuable')
   })
 
+  it('revalidates a follow-up and denies without identity or with an inactive target', async () => {
+    const subs = fakeSubagents()
+    const runtime = { consultation: vi.fn(async () => ({ spaceId: 'space-formats', callerSessionId: 'sess-1', childSessionId: 'child-cont' })) }
+    const tools = harness(CONFIG, { subagents: subs.service, faberloomAgentRuntime: runtime })
+    await expect(tools.get('faberloom_spaces_followup')!.execute(
+      { spaceId: 'space-formats', question: 'y' } as never,
+      exec({ session: { header: {} } }) as never,
+    )).rejects.toThrow('no se pudo verificar el espacio')
+    expect(runtime.consultation).not.toHaveBeenCalled()
+    expect(subs.service.sendMessage).not.toHaveBeenCalled()
+
+    const inactive = harness(CONFIG, {
+      subagents: subs.service,
+      faberloomAgentRuntime: runtime,
+      faberloomAgents: { getAgent: vi.fn(async () => ({ ...TARGET, active: false })) },
+    })
+    await expect(inactive.get('faberloom_spaces_followup')!.execute(
+      { spaceId: 'space-formats', question: 'y' } as never,
+      exec() as never,
+    )).rejects.toThrow('inactivo')
+    expect(subs.service.sendMessage).not.toHaveBeenCalled()
+  })
+
   it('enforces the responsible agent capability plane on the child', async () => {
     const subs = fakeSubagents({ agentOptions: true, outputSchema: true, depthLimit: true, toolFilter: true, persona: true })
     const plane = {

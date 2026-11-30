@@ -284,6 +284,29 @@ describe('FaberLoomAgents', () => {
       .toMatchObject({ status: 'denied', reason: 'SUBAGENT_NOT_AUTHORIZED' })
   })
 
+  it('W1.1 · inactive parents and dangling links deny instead of acting', async () => {
+    const { agents } = await harness()
+    const models = await seedModels(agents)
+
+    const parent = await agents.createAgent({ name: 'InactiveParent', responsibility: 'r', policy: { primary: models.mid } })
+    await agents.updateAgent(parent.id, { tools: ['noop'] })
+    agents.registerExecutableTool('noop', () => 'ok')
+    await agents.deactivateAgent(parent.id)
+    await expect(agents.executeTool(parent.id, 'noop', {})).rejects.toThrow('inactive')
+    expect(await agents.runTemporarySubagent(parent.id, {
+      name: 'temp', responsibility: 'r', primary: models.mid, task: 't',
+    })).toMatchObject({ status: 'denied', reason: 'AGENT_INACTIVE' })
+    expect(await agents.delegate(parent.id, { subagent: 'review', task: 't' }))
+      .toMatchObject({ status: 'denied', reason: 'AGENT_INACTIVE' })
+
+    const live = await agents.createAgent({ name: 'LiveParent', responsibility: 'r', policy: { primary: models.mid } })
+    const child = await agents.createAgent({ name: 'RemovedChild', responsibility: 'r', policy: { primary: models.strong } })
+    await agents.updateAgent(live.id, { subagents: [{ name: 'ghost', agentId: child.id }] })
+    await agents.removeAgent(child.id)
+    expect(await agents.delegate(live.id, { subagent: 'ghost', task: 't' }))
+      .toMatchObject({ status: 'denied', reason: 'SUBAGENT_NOT_FOUND' })
+  })
+
   it('F29 · editing the policy bumps the version the resolver reads', async () => {
     const { agents } = await harness()
     const models = await seedModels(agents)

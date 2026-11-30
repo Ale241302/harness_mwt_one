@@ -53,13 +53,21 @@ export function resolveCallerAgentId(
 ): string | undefined {
   if (cwd === undefined) return undefined
   const wanted = canonicalPath(cwd)
-  const matched = workspaces.filter(entry => canonicalPath(entry.path) === wanted)
-  if (matched.length !== 1) return undefined
-  const workspace = matched[0]
+  const matching = workspaces.filter(entry => isInside(wanted, canonicalPath(entry.path)))
+  if (matching.length === 0) return undefined
+  const deepest = Math.max(...matching.map(entry => canonicalPath(entry.path).length))
+  const candidates = matching.filter(entry => canonicalPath(entry.path).length === deepest)
+  if (candidates.length !== 1) return undefined
+  const workspace = candidates[0]
   if (workspace === undefined) return undefined
   const mirrored = spaces.filter(space => space.workspaceId === workspace.id)
   if (mirrored.length !== 1) return undefined
   return mirrored[0]?.agentId
+}
+
+/** Whether a session path is the workspace root or a descendant of it. */
+function isInside(wanted: string, root: string): boolean {
+  return wanted === root || wanted.startsWith(root.endsWith('/') ? root : `${root}/`)
 }
 
 /** Compare paths with one trailing separator removed, case-insensitive on Windows. */

@@ -35,4 +35,18 @@ describe('W1.3 MCP containment', () => {
     expect(names.some(name => name.includes('share'))).toBe(false)
     expect(names).not.toContain('faberloom_create_routine_from_work')
   })
+
+  it('keeps a Space-scoped token inside its Space for agent mutations', async () => {
+    const deactivateAgent = vi.fn(async (id: string) => ({ id, active: false }))
+    const agents = { getAgent: vi.fn(async (id: string) => ({ id, spaceId: 'space-b' })), deactivateAgent }
+    const ctx = {
+      get: () => undefined,
+      faberloomAgents: agents,
+      faberloomBoard: { bulkApprovalOffered: () => false },
+    } as unknown as Context
+    const host = new FaberLoomToolHost(ctx, OWNER, null, undefined, 'space-a')
+    await expect(host.call('faberloom_agent_deactivate', { id: 'agent-b1' }))
+      .rejects.toThrow('scoped to another Space')
+    expect(deactivateAgent).not.toHaveBeenCalled()
+  })
 })

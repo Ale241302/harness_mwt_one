@@ -694,23 +694,28 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
-   * Refuse an operation unless the session proves it acts as the target agent.
-   * A Space session acts only as that Space's responsible agent; a session
-   * without a verified Space identity may touch only its owner's detached
-   * agents. The target is loaded before the decision, so an unknown id fails
-   * loud instead of authorizing.
+   * Refuse an operation unless the session proves it acts inside the target
+   * agent's scope. A Space session may operate on the agents of its own Space;
+   * a session without a verified Space identity may touch only detached agents
+   * it owns or the deployment's global (seeded) agents. Crossing a Space
+   * boundary is denied.
    */
-  async function requireActingAgent(exec: unknown, targetId: string): Promise<FaberLoomAgent> {
+  async function requireActingAgent(exec: unknown, targetId: string, authority = false): Promise<FaberLoomAgent> {
     const target = await agents(ctx).getAgent(targetId as FaberLoomAgentId)
     const callerId = await callingAgentId(exec)
     if (callerId !== undefined) {
-      if (callerId !== targetId) {
-        throw new Error(`faberloom: el agente ${callerId} no puede actuar como ${targetId}`)
+      if (authority) {
+        throw new Error('faberloom: un agente de un espacio no cambia la autoridad de un agente; hacelo desde la sesión del dueño')
+      }
+      const caller = await agents(ctx).getAgent(callerId as FaberLoomAgentId)
+      if (caller.spaceId === undefined || target.spaceId !== caller.spaceId) {
+        throw new Error(`faberloom: el agente ${callerId} no puede actuar sobre un agente de otro espacio`)
       }
       return target
     }
-    if (target.spaceId !== undefined || target.ownerId !== actor(config).id) {
-      throw new Error('faberloom: no se pudo verificar que el llamador sea el agente destino; la operación se deniega')
+    const owner = actor(config).id
+    if (target.spaceId !== undefined || (target.ownerId !== owner && target.ownerId !== '')) {
+      throw new Error('faberloom: no se pudo verificar que el llamador sea el dueño del agente destino; la operación se deniega')
     }
     return target
   }
@@ -2030,7 +2035,9 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Updated agent ${value.id} to v${String(value.version)}.` }],
     },
     execute: async (args, exec) => {
-      await requireActingAgent(exec, args.id)
+      const authority = args.tools !== undefined || args.webAccess !== undefined || args.mwtMcp !== undefined
+        || args.sicopMcp !== undefined || args.subagents !== undefined || policyFromArgs(args) !== undefined
+      await requireActingAgent(exec, args.id, authority)
       const policy = policyFromArgs(args)
       const agent = await agents(ctx).updateAgent(args.id as FaberLoomAgentId, {
         ...args.name === undefined ? {} : { name: args.name },

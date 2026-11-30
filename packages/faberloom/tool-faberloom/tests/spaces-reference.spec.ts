@@ -190,7 +190,13 @@ describe('faberloom spaces update and agent capability flags', () => {
   it('passes the capability-plane flags on agent create and update', async () => {
     const createAgent = vi.fn(async (_input: unknown) => ({ id: 'a-1', version: 1 }))
     const updateAgent = vi.fn(async (id: string, _patch: unknown) => ({ id, version: 2 }))
-    const tools = harness(CONFIG, { faberloomAgents: { createAgent, updateAgent } })
+    const tools = harness(CONFIG, {
+      faberloomAgents: {
+        createAgent,
+        updateAgent,
+        getAgent: vi.fn(async (id: string) => ({ id, spaceId: undefined, ownerId: 'compras2@sondelsa.com', active: true })),
+      },
+    })
     await tools.get('faberloom_agents_create')!.execute({ name: 'SICOP', responsibility: 'r', webAccess: false, mwtMcp: false, sicopMcp: true } as never)
     expect(createAgent).toHaveBeenCalledWith(expect.objectContaining({ webAccess: false, mwtMcp: false, sicopMcp: true }))
     await tools.get('faberloom_agents_update')!.execute({ id: 'a-1', mwtMcp: false } as never)

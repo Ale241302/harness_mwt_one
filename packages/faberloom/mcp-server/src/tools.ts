@@ -3320,6 +3320,40 @@ export class FaberLoomToolHost implements ToolHost {
   }
 
   /**
+   * Agent mutations a Space-scoped token may apply only inside its own Space.
+   * A token without a Space scope is the owner's and keeps the full surface.
+   */
+  private static readonly AGENT_MUTATIONS: ReadonlySet<string> = new Set([
+    'faberloom_agent_create', 'faberloom_agent_update', 'faberloom_agent_policy',
+    'faberloom_agent_duplicate', 'faberloom_agent_deactivate', 'faberloom_agent_purge',
+  ])
+
+  /**
+   * Keep a Space-scoped token inside its Space for agent mutations. Creating or
+   * duplicating an agent is forced into the token's Space; mutating one outside
+   * it is denied.
+   * @param name - tool being called.
+   * @param args - caller arguments; a create or duplicate is narrowed in place.
+   */
+  private async guardAgentScope(name: string, args: Record<string, unknown>): Promise<void> {
+    if (this.spaceId === undefined || !FaberLoomToolHost.AGENT_MUTATIONS.has(name)) return
+    if (name === 'faberloom_agent_create' || name === 'faberloom_agent_duplicate') {
+      if (args['spaceId'] !== undefined && args['spaceId'] !== this.spaceId) {
+        throw new Error('the token is scoped to another Space')
+      }
+      args['spaceId'] = this.spaceId
+      return
+    }
+    const id = args['id']
+    if (typeof id !== 'string') return
+    const fleet = (this.context as unknown as {
+      faberloomAgents: { getAgent(id: string): Promise<{ readonly spaceId?: string }> }
+    }).faberloomAgents
+    const agent = await fleet.getAgent(id)
+    if (agent.spaceId !== this.spaceId) throw new Error('the token is scoped to another Space')
+  }
+
+  /**
    * Run one tool.
    * @param name - tool name.
    * @param args - the caller's arguments.
@@ -3329,6 +3363,7 @@ export class FaberLoomToolHost implements ToolHost {
     if (this.scopes !== null && !this.scopes.includes(name)) {
       throw new Error(`the token in use is not scoped for ${name}`)
     }
+    await this.guardAgentScope(name, args)
     const entry = CATALOGUE.find(candidate => candidate.definition.name === name)
     if (entry === undefined || !this.offered(entry)) throw new Error(`unknown tool: ${name}`)
     return value(await entry.run(this.context, this.ownerId, args, this.companyId, this.spaceId, this.publication))

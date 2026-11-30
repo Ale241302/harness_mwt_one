@@ -1,12 +1,14 @@
 /**
- * W1.1: every consultation route denies on the server. The tool is the only
- * runtime consultation entry point, so a denial here covers UI, API, MCP,
- * flows, and routines that reach the same tool.
+ * W1.1: every consultation and agent-action route denies on the server. The
+ * consultation tools (`faberloom_spaces_ask`, `faberloom_spaces_followup`) and
+ * the agent action tools are the runtime entry points, so a denial here covers
+ * UI, API, MCP, flows, and routines that reach them.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { SubagentCapabilities } from '@deepseek-ai/dsh-subagent'
 import FaberLoomAgentPlane from '../../agent-plane/src/index.ts'
+import { resolveCallerAgentId } from '../src/plane.ts'
 import { apply, type Config } from '../src/index.ts'
 
 interface CapturedTool {
@@ -161,25 +163,31 @@ describe('W1.1 deny matrix', () => {
     expect(start).toHaveBeenCalledTimes(1)
   })
 
-  it('denies a session acting as another agent, and allows a personal session on its detached agent', async () => {
+  it('denies crossing a Space boundary and allows the same Space or a personal detached agent', async () => {
     const delegate = vi.fn(async () => ({ status: 'selected', modelId: 'm', reason: 'r' }))
-    const agents = {
+    const makeAgents = (targetSpace: string | undefined) => ({
       getAgent: vi.fn(async (id: string) => id === 'agent-caller' ? caller('space-a') : {
-        ...target('space-a'), ownerId: 'compras2@sondelsa.com',
+        ...target(targetSpace), ownerId: 'compras2@sondelsa.com',
       }),
       delegate,
-    }
-    const spaceServices = {
+    })
+    const services = {
       faberloomSpaces: { list: async () => [{ workspaceId: 'ws-a', agentId: 'agent-caller' }] },
-      faberloomAgents: agents,
       workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
     }
-    const inside = harness(CONFIG, spaceServices)
+    const inside = harness(CONFIG, { ...services, faberloomAgents: makeAgents('space-b') })
     await expect(inside.get('faberloom_agents_delegate')!.execute(
       { id: 'agent-target', subagent: 'Destino', task: 't' } as never,
       { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal } as never,
-    )).rejects.toThrow('no puede actuar como')
+    )).rejects.toThrow('no puede actuar sobre un agente de otro espacio')
     expect(delegate).not.toHaveBeenCalled()
+
+    const sameSpace = harness(CONFIG, { ...services, faberloomAgents: makeAgents('space-a') })
+    await expect(sameSpace.get('faberloom_agents_delegate')!.execute(
+      { id: 'agent-target', subagent: 'Destino', task: 't' } as never,
+      { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal } as never,
+    )).resolves.toMatchObject({ status: 'selected' })
+    expect(delegate).toHaveBeenCalledTimes(1)
 
     const detached = {
       getAgent: vi.fn(async () => ({
@@ -192,6 +200,40 @@ describe('W1.1 deny matrix', () => {
       { id: 'agent-target', subagent: 'Destino', task: 't' } as never,
       { agent: { id: 'p' }, signal: new AbortController().signal } as never,
     )).resolves.toMatchObject({ status: 'selected' })
-    expect(delegate).toHaveBeenCalledTimes(1)
+    expect(delegate).toHaveBeenCalledTimes(2)
+  })
+
+  it('denies a Space agent expanding its own authority fields', async () => {
+    const updateAgent = vi.fn()
+    const agents = {
+      getAgent: vi.fn(async (id: string) => id === 'agent-caller' ? caller('space-a') : {
+        ...target('space-a'), ownerId: 'compras2@sondelsa.com',
+      }),
+      updateAgent,
+    }
+    const tools = harness(CONFIG, {
+      faberloomAgents: agents,
+      faberloomSpaces: { list: async () => [{ workspaceId: 'ws-a', agentId: 'agent-caller' }] },
+      workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
+    })
+    await expect(tools.get('faberloom_agents_update')!.execute(
+      { id: 'agent-target', subagents: [{ name: 'Otro', agentId: 'agent-target' }] } as never,
+      { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal } as never,
+    )).rejects.toThrow('no cambia la autoridad')
+    expect(updateAgent).not.toHaveBeenCalled()
+  })
+
+  it('resolves only one unambiguous caller binding, including a subdirectory', () => {
+    const spaces = [{ workspaceId: 'ws-1', agentId: 'agent-caller' }]
+    expect(resolveCallerAgentId(spaces, [{ id: 'ws-1', path: '/home/space-a' }], '/home/space-a')).toBe('agent-caller')
+    expect(resolveCallerAgentId(spaces, [{ id: 'ws-1', path: '/home/space-a/' }], '/home/space-a')).toBe('agent-caller')
+    expect(resolveCallerAgentId(spaces, [{ id: 'ws-1', path: '/home/space-a' }], '/home/space-a/proyectos')).toBe('agent-caller')
+    expect(resolveCallerAgentId(spaces, [
+      { id: 'ws-1', path: '/home/space-a' }, { id: 'ws-2', path: '/home/space-a' },
+    ], '/home/space-a')).toBeUndefined()
+    expect(resolveCallerAgentId(spaces, [{ id: 'ws-1', path: '/home/space-a' }], '/home/space-b')).toBeUndefined()
+    expect(resolveCallerAgentId([
+      ...spaces, { workspaceId: 'ws-1', agentId: 'agent-2' },
+    ], [{ id: 'ws-1', path: '/home/space-a' }], '/home/space-a')).toBeUndefined()
   })
 })
