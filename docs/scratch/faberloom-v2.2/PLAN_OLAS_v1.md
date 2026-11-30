@@ -431,11 +431,11 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 | Superficies | `scripts/faberloom-daily/**`, `scripts/run-gates.ts`, `package.json`, `.github/workflows` |
 | Agente | `faberloom-qa` + `faberloom-evidence` |
 | Skills | `eval-harness`, `verification-loop`, `ci-cd-and-automation` |
-| Trabajo | Agregar `requirements.v22.json`; extender `check-plan.ts` y `check-closure.ts`; definir `run.json`, `results.json`, `comparison.json`, `review.md` y `closure.md`; agregar los controles HAR-V22-01 a 08; sumar el job de CI que corre el arnés |
+| Trabajo | Agregar `requirements.v22.json`; extender `check-plan.ts` y `check-closure.ts`; definir `run.json`, `results.json`, `comparison.json`, `review.md` y `closure.md`; agregar los controles HAR-V22-01 a 08; sumar el job de CI que corre el arnés. Registrar la deuda de línea base: gates que ya están rojos en la HEAD (`verify-md-wrap` en notas de `.agents`) y el orden build → typecheck, porque el `typecheck` del pre-push no regenera los artefactos typert y un `lib/` viejo falla con un error que no es del cambio |
 | Pruebas | `check-plan.spec.ts` y `check-closure.spec.ts` con casos nuevos; las ocho mutaciones deben fallar como se espera |
 | Casos | HAR-V22-01 a 08 |
-| Evidencia | Salida de las ocho mutaciones, con código de salida y mensaje; corrida del job en CI |
-| Aprueba si | El arnés detecta un ID ausente, cero pruebas, un skip, un byte cambiado y un SHA viejo; no hay un segundo motor de negocio |
+| Evidencia | Salida de las ocho mutaciones, con código de salida y mensaje; corrida del job en CI; lista de gates preexistentes con dueño |
+| Aprueba si | El arnés detecta un ID ausente, cero pruebas, un skip, un byte cambiado y un SHA viejo; distingue un fallo del cambio de uno preexistente y la deuda de línea base tiene dueño; no hay un segundo motor de negocio |
 | No cierra si | Una mutación pasa en verde o el arnés solo repite el código |
 | Retroceso | Revertir el commit; no hay migración |
 
@@ -647,7 +647,7 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 | Superficies | Todo el alcance de E1 |
 | Agente | `faberloom-qa` + `faberloom-reviewer` + `faberloom-security` + `faberloom-evidence` |
 | Skills | `verification-loop`, `delivery-gate`, `code-review-and-quality`, `faberloom-close-wave` |
-| Trabajo | Repetir A01–A07, A09–A10, A13–A15, A21 si aplica, A12 grave, A25 y A26; los casos CA-09, CA-10 y los tramos de E1; presupuesto de clics; `control.py` y `check4.py`; ensayo de retroceso; revisión independiente; revisión Astra de todo F1 |
+| Trabajo | Repetir A01–A07, A09–A10, A13–A15, A21 si aplica, A12 grave, A25 y A26; los casos CA-09, CA-10 y los tramos de E1; presupuesto de clics; `control.py` y `check4.py`; ensayo de retroceso; revisión independiente; revisión Astra de todo F1. Antes de exigir `doc-sync`, la deuda documental preexistente se corrige en un commit aparte, sin cambiar contenido |
 | Pruebas | La lista completa de E1, con controles positivos y negativos, sobre el commit integrado |
 | Casos | Los de E1 del Anexo B v2.2 |
 | Evidencia | `evidence/W1/CLOSE_E1.md` con run.json, results.json, comparison.json, review.md y closure.md; acta firmada; límites aceptados |
