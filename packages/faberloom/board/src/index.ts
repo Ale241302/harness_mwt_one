@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { buildApprovalPreview, type ApprovalItem } from './approval.ts'
+import { buildApprovalPreview, approvalItemOf, declaresApproval, type ApprovalItem } from './approval.ts'
 import {
   boardDomainSpec,
   boardItemRecord,
@@ -198,7 +198,7 @@ import type {
 export type * from './types.ts'
 export type * from './approval.ts'
 export {
-  APPROVAL_EFFECTS_KEY, DECISION_READS_KEY, approvalFingerprint, buildApprovalPreview, declaresApproval, effectsOf, readsOf,
+  APPROVAL_EFFECTS_KEY, DECISION_READS_KEY, approvalFingerprint, approvalItemOf, buildApprovalPreview, declaresApproval, effectsOf, readsOf,
 } from './approval.ts'
 export * from './router.ts'
 export * from './keys.ts'
@@ -2741,15 +2741,23 @@ export class FaberLoomBoard extends Service {
       readonly documentRef: string | null
     },
   ): ApprovalItem {
-    const last = record.revisions[record.revisions.length - 1]
-    return {
+    const base = approvalItemOf({
       id: String(id),
       state: stateOf(record),
-      version: edited?.version ?? record.version,
-      artifactHash: edited?.artifactHash ?? record.artifactHash,
-      documentRef: edited?.documentRef ?? last?.documentRef ?? null,
-      stale: edited === undefined ? record.stale : false,
-      content: edited?.content ?? this.contentOf(record),
+      version: record.version,
+      artifactHash: record.artifactHash,
+      stale: record.stale,
+      content: this.contentOf(record),
+      revisions: record.revisions,
+    })
+    if (edited === undefined) return base
+    return {
+      ...base,
+      version: edited.version,
+      artifactHash: edited.artifactHash,
+      content: edited.content,
+      documentRef: edited.documentRef,
+      stale: false,
     }
   }
 
@@ -6251,6 +6259,9 @@ export class FaberLoomBoard extends Service {
       const version = current.version + 1
       const evidence = requireEvidence(input.evidence)
       const content = input.content === undefined ? this.contentOf(current) : { ...input.content }
+      if (declaresApproval(this.contentOf(current)) && !declaresApproval(content)) {
+        throw new Error('faberloom: APPROVAL_DECLARATION_DROPPED — a declared piece cannot become legacy by submitting content without its effects and reads')
+      }
       const fieldOrigins = input.fieldOrigins === undefined
         ? mergeOrigins(current.fieldOrigins, input.content === undefined ? [] : Object.keys(input.content))
         : [...input.fieldOrigins]

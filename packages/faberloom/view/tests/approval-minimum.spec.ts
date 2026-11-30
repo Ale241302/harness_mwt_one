@@ -113,6 +113,22 @@ describe('W1.4a approval minimum', () => {
     )
   })
 
+  it('forwards the reviewed fingerprint through the edits boundary', async () => {
+    const approveWithEdits = vi.fn(async () => { throw new Error('STOP') })
+    const view = harness({ get: async () => item(), saveEdits: vi.fn(), approve: vi.fn(), approveWithEdits })
+    await expect(view.boardApproveWithEdits('item-1', {
+      expectedRowVersion: 1,
+      expectedArtifactVersion: 1,
+      expectedArtifactHash: 'hash-1',
+      expectedFingerprint: 'fp-review',
+      baseVersion: 1,
+      changes: { summary: 'otro' },
+    })).rejects.toThrow('STOP')
+    expect(approveWithEdits).toHaveBeenCalledWith(
+      expect.anything(), 'item-1', expect.objectContaining({ expectedFingerprint: 'fp-review' }),
+    )
+  })
+
   it('reads the preview and treats a missing item as undefined', async () => {
     const view = harness({ get: async () => item(), saveEdits: vi.fn(), approve: vi.fn() })
     await expect(view.boardApprovalPreview('item-1')).resolves.toMatchObject({ itemId: 'item-1', canApprove: true })

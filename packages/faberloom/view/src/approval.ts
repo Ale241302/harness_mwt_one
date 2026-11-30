@@ -14,6 +14,8 @@ import {
   readsOf as boardReads,
 } from '@deepseek-ai/dsh-faberloom-board'
 
+export { approvalItemOf } from '@deepseek-ai/dsh-faberloom-board'
+
 /** Reserved content key holding the piece's planned effects. */
 export const APPROVAL_EFFECTS_KEY = BOARD_EFFECTS_KEY
 /** Reserved content key holding the reads that fed or contextualized the piece. */

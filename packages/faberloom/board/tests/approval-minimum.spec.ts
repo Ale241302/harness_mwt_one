@@ -130,6 +130,29 @@ describe('W1.4a board approval minimum', () => {
     expect((await board.get(ACTOR, current.id)).approvedRevision).toBeNull()
   })
 
+  it('parses numeric ids and malformed effects without hiding them', () => {
+    const preview = buildApprovalPreview({
+      id: 'i', state: 'PENDIENTE_CRITERIO', version: 1, artifactHash: 'h', documentRef: null, stale: false,
+      content: {
+        [APPROVAL_EFFECTS_KEY]: [
+          { id: 5, label: 'Enviar', recipient: 'r@example.com', reversible: true, written: 'Queda escrito.' },
+          'basura',
+        ],
+      },
+    })
+    expect(preview.effects[0]?.id).toBe('5')
+    expect(preview.canApprove).toBe(false)
+    expect(preview.blockReason).toContain('«»')
+  })
+
+  it('refuses to drop the declaration by submitting content without the keys', async () => {
+    const { board, current, withSeverity } = await declared()
+    await expect(board.submitRevision(OWNER, current.id, {
+      summary: 'corrección', evidence: ['ev2'], content: { summary: 'corregido' },
+    })).rejects.toThrow('APPROVAL_DECLARATION_DROPPED')
+    expect((await board.get(ACTOR, current.id)).version).toBe(withSeverity.version)
+  })
+
   it('changes the fingerprint when the document reference changes', () => {
     expect(approvalFingerprint('hash', 'doc-a', EFFECTS, [])).not.toBe(approvalFingerprint('hash', 'doc-b', EFFECTS, []))
   })

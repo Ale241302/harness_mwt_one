@@ -14,7 +14,7 @@ import { classifyRoutine } from '@deepseek-ai/dsh-faberloom-routines'
 import type { FaberLoomTeachingId, TeachingScope } from '@deepseek-ai/dsh-faberloom-learning'
 import type { FaberLoomSpaceId, SpaceActor, SpaceSource } from '@deepseek-ai/dsh-faberloom-spaces'
 import type { FaberLoomAgentId, FaberLoomModelId } from '@deepseek-ai/dsh-faberloom-agents'
-import { buildApprovalPreview, type BoardStatus, type FaberLoomBoardItemId } from '@deepseek-ai/dsh-faberloom-board'
+import { buildApprovalPreview, approvalItemOf, type BoardStatus, type FaberLoomBoardItemId } from '@deepseek-ai/dsh-faberloom-board'
 import type { ConnectionKind } from '@deepseek-ai/dsh-faberloom-connections'
 import type {} from '@deepseek-ai/dsh-faberloom-access'
 import type {} from '@deepseek-ai/dsh-faberloom-backup'
@@ -1621,22 +1621,13 @@ const CATALOGUE: readonly CatalogueEntry[] = [
     },
     run: async (context, ownerId, args, companyId) => {
       const item = await context.faberloomBoard.get(boardActor(ownerId, companyId), required(args, 'id') as FaberLoomBoardItemId)
-      const last = item.revisions[item.revisions.length - 1]
-      return buildApprovalPreview({
-        id: String(item.id),
-        state: item.state,
-        version: item.version,
-        artifactHash: item.artifactHash,
-        documentRef: last?.documentRef ?? null,
-        stale: item.stale,
-        content: item.content,
-      })
+      return buildApprovalPreview(approvalItemOf(item))
     },
   },
   {
     definition: {
       name: 'faberloom_board_approve',
-      description: 'Aprueba la versión y el hash exactos. Aprobar no envía nada.',
+      description: 'Aprueba la versión y el hash exactos. Aprobar no envía nada. Para una pieza declarada, enviá la huella de faberloom_board_approval_preview.',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
@@ -1646,7 +1637,7 @@ const CATALOGUE: readonly CatalogueEntry[] = [
           rowVersion: { type: 'number' },
           artifactVersion: { type: 'number' },
           artifactHash: { type: 'string' },
-          expectedFingerprint: { type: 'string' },
+          expectedFingerprint: { type: 'string', description: 'Huella de la pieza; obligatoria para una pieza declarada. Se obtiene con faberloom_board_approval_preview.' },
         },
       },
     },
@@ -1686,7 +1677,7 @@ const CATALOGUE: readonly CatalogueEntry[] = [
                 rowVersion: { type: 'number' },
                 artifactVersion: { type: 'number' },
                 artifactHash: { type: 'string' },
-                expectedFingerprint: { type: 'string' },
+                expectedFingerprint: { type: 'string', description: 'Huella de la pieza; obligatoria para una pieza declarada. Se obtiene con faberloom_board_approval_preview.' },
                 confirmations: { type: 'array', description: 'Controles confirmados para este ítem.', items: { type: 'string' } },
               },
             },
@@ -1855,7 +1846,7 @@ const CATALOGUE: readonly CatalogueEntry[] = [
           baseVersion: { type: 'number' },
           artifactVersion: { type: 'number' },
           artifactHash: { type: 'string' },
-          expectedFingerprint: { type: 'string' },
+          expectedFingerprint: { type: 'string', description: 'Huella de la pieza; obligatoria para una pieza declarada. Se obtiene con faberloom_board_approval_preview.' },
           changes: { type: 'object' },
         },
       },
@@ -2025,7 +2016,7 @@ const CATALOGUE: readonly CatalogueEntry[] = [
           rowVersion: { type: 'number' },
           artifactVersion: { type: 'number' },
           artifactHash: { type: 'string' },
-          expectedFingerprint: { type: 'string' },
+          expectedFingerprint: { type: 'string', description: 'Huella de la pieza; obligatoria para una pieza declarada. Se obtiene con faberloom_board_approval_preview.' },
           executionId: { type: 'string' },
           actionType: { type: 'string' },
           destination: { type: 'string' },

@@ -44,11 +44,12 @@
 ```text
 corepack pnpm exec vitest run \
   packages/faberloom/board/tests/approval-minimum.spec.ts \
+  packages/faberloom/board/tests/board.spec.ts \
   packages/faberloom/view/tests/approval-minimum.spec.ts \
   packages/faberloom/view/tests/piece-fingerprint.spec.ts \
   packages/faberloom/view/tests/decision-read.spec.ts \
   packages/faberloom/view/tests/approvals.spec.ts \
-  packages/faberloom/board/tests/board.spec.ts
+  packages/faberloom/mcp-server/tests
 
 Test Files  7 passed (7)
 Tests       117 passed (117)
@@ -69,9 +70,14 @@ Las operaciones que aprueban son `board.approve`, `board.approveWithEdits`, `boa
 - `remote-adapter.approve` conserva la firma del llamador y no se usa; deuda.
 - La región generada `docs/subsystems/faberloom.md` no refleja las remotos nuevas porque `gen-cordis-catalog` sigue bloqueado. Dueño: mantenimiento del catálogo.
 - `approveWithEdits` sobre una pieza declarada exige guardar, previsualizar y aprobar; el panel actual que edita y aprueba en un gesto debe cambiar en E3 o recibir un preview con ediciones.
-- El dibujo de la superficie (panel «Decidir», resumen fijo, detalle en `⋯`) es la ola de UI; este cambio entrega el read model y la denegación de servidor.
+- El panel actual (`packages/client/ui-faberloom`) reconstruye el payload sin `expectedFingerprint`; el borde Typert ya lo transporta, pero el panel debe cablear `boardApprovalPreview` → aprobar en E3. Es un límite de la ola de UI, no del servicio.
+- En E15 quedan dos cruces que el acta debe aceptar: el despacho no compara `reservation.artifactHash` con la revisión vigente, y `reopen` no rechaza `EJECUCION_PENDIENTE`/`DELEGADO_EN_VENTANA`; un mensaje viejo podría despachar una revisión nueva. No aprueban bytes no revisados, pero son de E15.
+- MCP acepta la huella para que el agente la muestre, pero un actor no humano sigue rechazado por `HUMAN_ACTION_REQUIRED`; MCP no es el camino de aprobación.
+- La prueba del borde es del servicio, no del decode real del gateway; el artefacto Typert generado muestra los tres métodos con el campo. Falta una prueba de composición Typert, declarada como control pendiente.
+- `_decisionReads` escalar (no arreglo) se ignora; solo las entradas inválidas de un arreglo bloquean. Es consistente con la declaración del autor, pero el acta lo registra.
 
 ## 6 · Revisión
 
 - Primera ronda de código y seguridad: `NEEDS_WORK`. Hallazgos corregidos: la guarda se movió al board; `approveWithEdits` valida el resultado; `approveWithExecution`, el lote y las tools MCP quedan cubiertos; las escrituras del caparazón exigen identidad escribible; las lecturas inválidas bloquean; la huella incluye `documentRef`; editar después de aprobar se rechaza.
-- Segunda ronda: `NEEDS_WORK` por el borde de la vista (la huella no viajaba) y por ramas sin prueba. Corregido: `expectedFingerprint` en `FaberLoomBoardApproveInput`; la ejecución lo reenvía; `submitRevision` no corrige en ejecución; `approvalEvidence` en la aprobación de ejecución; `faberloom_board_approval_preview`; pruebas de borde, preview, huella y ramas inválidas. Tercera ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.
+- Segunda ronda: `NEEDS_WORK` por el borde de la vista (la huella no viajaba) y por ramas sin prueba. Corregido: `expectedFingerprint` en `FaberLoomBoardApproveInput`; la ejecución lo reenvía; `submitRevision` no corrige en ejecución; `approvalEvidence` en la aprobación de ejecución; `faberloom_board_approval_preview`; pruebas de borde, preview, huella y ramas inválidas.
+- Tercera ronda de seguridad: **PASS** en la transición de aprobación, con los límites de E15/opt-in/lecturas/huella/MCP declarados. Tercera ronda de código: `NEEDS_WORK` solo por cuatro ramas de cobertura; se agregaron las pruebas de `text(number)`, efecto no-objeto y `label || id` vacío, más el reenvío de `boardApproveWithEdits`. Cuarta ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.

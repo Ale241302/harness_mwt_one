@@ -5,8 +5,8 @@
  * argument, so a panel cannot ask for another owner's rows.
  */
 import { randomUUID } from 'node:crypto'
-import { buildApprovalPreview, effectsOf, readsOf, APPROVAL_EFFECTS_KEY, DECISION_READS_KEY } from './approval.ts'
-import type { ApprovalEffect, ApprovalItem, ApprovalPreview, DecisionRead } from './approval.ts'
+import { buildApprovalPreview, approvalItemOf, effectsOf, readsOf, APPROVAL_EFFECTS_KEY, DECISION_READS_KEY } from './approval.ts'
+import type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.ts'
 export type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.ts'
 import { fetchEmailImage } from './email-image.ts'
 import { MailAgentSessions, restrictDraftAgentTools } from './mail-agent.ts'
@@ -9401,21 +9401,7 @@ export class FaberLoomViewService extends TypertRemoteService {
   @Remote('boardApprovalPreview')
   async boardApprovalPreview(id: string): Promise<ApprovalPreview | undefined> {
     const item = await this.ctx.faberloomBoard.get(this.actor(), id as FaberLoomBoardItemId).catch(() => undefined)
-    return item === undefined ? undefined : buildApprovalPreview(this.approvalItemOf(item))
-  }
-
-  /** Project one board item into the fields the approval minimum reads. */
-  private approvalItemOf(item: FaberLoomBoardItem): ApprovalItem {
-    const last = item.revisions[item.revisions.length - 1]
-    return {
-      id: String(item.id),
-      state: item.state,
-      version: item.version,
-      artifactHash: item.artifactHash,
-      documentRef: last?.documentRef ?? null,
-      stale: item.stale,
-      content: item.content,
-    }
+    return item === undefined ? undefined : buildApprovalPreview(approvalItemOf(item))
   }
 
   /**
@@ -9503,7 +9489,7 @@ export class FaberLoomViewService extends TypertRemoteService {
       baseVersion: expectedVersion,
       changes,
     })
-    return buildApprovalPreview(this.approvalItemOf(saved))
+    return buildApprovalPreview(approvalItemOf(saved))
   }
 
   /**

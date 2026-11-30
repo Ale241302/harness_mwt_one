@@ -102,6 +102,43 @@ export interface ApprovalItem {
   readonly content: Readonly<Record<string, unknown>>
 }
 
+/** The item fields a projection needs to build the approval view. */
+export interface ApprovalItemSource {
+  /** Board item id. */
+  readonly id: string
+  /** Persisted state. */
+  readonly state: string
+  /** Artifact version. */
+  readonly version: number
+  /** Artifact hash, or null. */
+  readonly artifactHash: string | null
+  /** Whether the board marked the item stale. */
+  readonly stale: boolean
+  /** Content of the reviewed revision. */
+  readonly content: Readonly<Record<string, unknown>>
+  /** Revisions of the item, oldest first. */
+  readonly revisions: readonly { readonly documentRef: string | null }[]
+}
+
+/**
+ * Project one board item into the approval view. The document reference comes
+ * from the last revision, so the preview and the board hash read the same field.
+ * @param item - the board item.
+ * @returns the approval item.
+ */
+export function approvalItemOf(item: ApprovalItemSource): ApprovalItem {
+  const last = item.revisions[item.revisions.length - 1]
+  return {
+    id: item.id,
+    state: item.state,
+    version: item.version,
+    artifactHash: item.artifactHash,
+    documentRef: last?.documentRef ?? null,
+    stale: item.stale,
+    content: item.content,
+  }
+}
+
 /** Read one string field, or the empty string. */
 function text(value: unknown): string {
   return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
