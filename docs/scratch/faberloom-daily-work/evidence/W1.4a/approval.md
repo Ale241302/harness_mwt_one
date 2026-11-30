@@ -51,7 +51,7 @@ corepack pnpm exec vitest run \
   packages/faberloom/view/tests/approvals.spec.ts \
   packages/faberloom/mcp-server/tests
 
-Test Files  7 passed (7)
+Test Files  15 passed (15)
 Tests       120 passed (120)
 ```
 
@@ -64,7 +64,7 @@ Las operaciones que aprueban son `board.approve`, `board.approveWithEdits`, `boa
 ## 5 · Límites
 
 - El destino de ejecución (`actionType`/`destination`) lo teclea el diálogo de E15 y no se compara con `_approvalEffects[].recipient`; la huella cubre el artefacto, no el input de ejecución. Decisión de E15.
-- La declaración es opt-in: una pieza sin las claves conserva el camino legado, y `submitRevision`/`resolveCandidate`/`applyIteration` pueden cambiar el contenido sin ellas. Es una decisión de migración, no una garantía sobre toda pieza.
+- La declaración es opt-in: una pieza sin las claves conserva el camino legado. `submitRevision` rechaza `APPROVAL_DECLARATION_DROPPED` si intenta quitar las claves; `resolveCandidate` y `applyIteration` todavía pueden dejarla legada al adoptar un candidato, y esa decisión pertenece a la ola de iteración.
 - Las lecturas son atestación del autor de la pieza, no evidencia del sistema de origen; una identidad escribible puede reenviar una lectura con el mismo id.
 - La huella no liga ítem ni versión por sí sola; el board sigue exigiendo `expectedArtifactVersion` y hash. El documento se cubre por `documentRef`, no por los bytes si el archivo se reescribe en la misma ruta.
 - `remote-adapter.approve` conserva la firma del llamador y no se usa; deuda.
@@ -80,4 +80,6 @@ Las operaciones que aprueban son `board.approve`, `board.approveWithEdits`, `boa
 
 - Primera ronda de código y seguridad: `NEEDS_WORK`. Hallazgos corregidos: la guarda se movió al board; `approveWithEdits` valida el resultado; `approveWithExecution`, el lote y las tools MCP quedan cubiertos; las escrituras del caparazón exigen identidad escribible; las lecturas inválidas bloquean; la huella incluye `documentRef`; editar después de aprobar se rechaza.
 - Segunda ronda: `NEEDS_WORK` por el borde de la vista (la huella no viajaba) y por ramas sin prueba. Corregido: `expectedFingerprint` en `FaberLoomBoardApproveInput`; la ejecución lo reenvía; `submitRevision` no corrige en ejecución; `approvalEvidence` en la aprobación de ejecución; `faberloom_board_approval_preview`; pruebas de borde, preview, huella y ramas inválidas.
-- Tercera ronda de seguridad: **PASS** en la transición de aprobación, con los límites de E15/opt-in/lecturas/huella/MCP declarados. Tercera ronda de código: `NEEDS_WORK` solo por cuatro ramas de cobertura; se agregaron las pruebas de `text(number)`, efecto no-objeto y `label || id` vacío, más el reenvío de `boardApproveWithEdits`. Cuarta ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.
+- Tercera ronda de seguridad: **PASS** en la transición de aprobación, con los límites de E15/opt-in/lecturas/huella/MCP declarados.
+- Tercera ronda de código: `NEEDS_WORK` solo por cuatro ramas de cobertura; se agregaron las pruebas de `text(number)`, efecto no-objeto y `label || id` vacío, más el reenvío de `boardApproveWithEdits`.
+- Cuarta ronda de código: **PASS**. Cobertura medida al 100 % en `board/src/approval.ts` y `view/src/approval.ts`; `boardApprovalPreview` y los tres reenvíos de huella tienen prueba; 15 archivos y 120 pruebas verdes. La firma del acta es del CEO; el autor no firma su propio cierre.
