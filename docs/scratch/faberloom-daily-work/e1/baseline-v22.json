@@ -34,20 +34,20 @@
     { "id": 3, "package": "routines", "symbol": "pauseRoutine", "anchor": "packages/faberloom/routines/src/index.ts:901", "state": "compatible", "gap": null, "owner": "faberloom-learning", "risk": null },
     { "id": 4, "package": "routines", "symbol": "runSteps", "anchor": "packages/faberloom/routines/src/index.ts:981", "state": "por ajustar", "gap": "no pause barrier between steps", "owner": "faberloom-learning", "risk": "W1.2" },
     { "id": 5, "package": "routines", "symbol": "tick", "anchor": "packages/faberloom/routines/src/index.ts:1110", "state": "compatible", "gap": "admission filter only (line 1295)", "owner": "faberloom-learning", "risk": null },
-    { "id": 6, "package": "routines", "symbol": "transition pass", "anchor": "packages/faberloom/routines/src/index.ts:520", "state": "compatible", "gap": null, "owner": "faberloom-learning", "risk": null },
+    { "id": 6, "package": "routines", "symbol": "classifyInherited", "anchor": "packages/faberloom/routines/src/index.ts:518", "state": "compatible", "gap": null, "owner": "faberloom-learning", "risk": null },
     { "id": 7, "package": "view", "symbol": "setRoutineActive", "anchor": "packages/faberloom/view/src/index.ts:10811", "state": "compatible", "gap": "positive control: blocks activation when space agent is propone", "owner": "faberloom-mail", "risk": null },
     { "id": 8, "package": "view", "symbol": "createRoutineFromWork", "anchor": "packages/faberloom/view/src/index.ts:7304", "state": "por ajustar", "gap": "creates and activates in one gesture", "owner": "faberloom-mail", "risk": "F25" },
     { "id": 9, "package": "view", "symbol": "setAgentPermission", "anchor": "packages/faberloom/view/src/index.ts:7410", "state": "por ajustar", "gap": "accepts automatico without gate or history", "owner": "faberloom-mail", "risk": "W1.3" },
-    { "id": 10, "package": "view", "symbol": "shareSpace", "anchor": "packages/faberloom/view/src/index.ts:3209", "state": "por ajustar", "gap": "no single-user mode check", "owner": "faberloom-mail", "risk": "W1.3" },
+    { "id": 10, "package": "view", "symbol": "shareSpace", "anchor": "packages/faberloom/view/src/index.ts:3209", "state": "por ajustar", "gap": "only readOnly and owner/privileged guards (3210, 3213); no single-user mode", "owner": "faberloom-mail", "risk": "W1.3" },
     { "id": 11, "package": "view", "symbol": "revokeShareGrant", "anchor": "packages/faberloom/view/src/index.ts:3412", "state": "compatible", "gap": null, "owner": "faberloom-mail", "risk": null },
     { "id": 12, "package": "spaces", "symbol": "setAgentPermission", "anchor": "packages/faberloom/spaces/src/index.ts:523", "state": "por ajustar", "gap": "persists level without history or gate", "owner": "faberloom-learning", "risk": "W1.3" },
-    { "id": 13, "package": "spaces", "symbol": "single-user mode", "anchor": null, "state": "por construir", "gap": "no grep hit in packages/**/src or apps/**/src", "owner": "faberloom-learning", "risk": "W1.3" },
+    { "id": 13, "package": "spaces", "symbol": "single-user mode", "anchor": null, "state": "por construir", "gap": "no single-user flag in view or spaces; only readOnly and space ownership stop sharing", "owner": "faberloom-learning", "risk": "W1.3" },
     { "id": 14, "package": "access", "symbol": "FaberLoomAccess", "anchor": "packages/faberloom/access/src/index.ts:165", "state": "por verificar", "gap": "space isolation not demonstrated by reading", "owner": "faberloom-mail", "risk": "W1.5" },
     { "id": 15, "package": "access", "symbol": "FaberLoomCredentialMediator", "anchor": "packages/faberloom/access/src/credentials.ts:78", "state": "compatible", "gap": null, "owner": "faberloom-security", "risk": null },
     { "id": 16, "package": "board", "symbol": "severityRule", "anchor": "packages/faberloom/board/src/classify.ts:26", "state": "compatible", "gap": null, "owner": "faberloom-learning", "risk": null },
     { "id": 17, "package": "board", "symbol": "dedupe", "anchor": "packages/faberloom/board/src/index.ts:2112", "state": "por verificar", "gap": "one live item per identity; not tested against M01/M04", "owner": "faberloom-learning", "risk": "W1.6" },
     { "id": 18, "package": "board", "symbol": "severe incident suspension", "anchor": null, "state": "por construir", "gap": "autonomy suspends by sample and rate, not by Mesa incident", "owner": "faberloom-learning", "risk": "A12 grave, M11" },
-    { "id": 19, "package": "effects-mail", "symbol": "operation contract", "anchor": "packages/faberloom/effects-mail/src/index.ts:11", "state": "por construir", "gap": "comment only; no intent, result or per-destination row", "owner": "faberloom-mail", "risk": "CA-10, W1.4b" },
+    { "id": 19, "package": "effects-mail", "symbol": "effect adapter", "anchor": "packages/faberloom/effects-mail/src/index.ts:103", "state": "por ajustar", "gap": "CONFIRMADO/FALLIDO/DESCONOCIDO plus ref exist; no attempt row, per-destination split or persisted aggregate", "owner": "faberloom-mail", "risk": "CA-10, W1.4b" },
     { "id": 20, "package": "effects-mwt", "symbol": "reconcile", "anchor": "packages/faberloom/effects-mwt/src/index.ts:411", "state": "compatible", "gap": null, "owner": "faberloom-mail", "risk": null },
     { "id": 21, "package": "execution", "symbol": "reconcile", "anchor": "packages/faberloom/execution/src/index.ts:507", "state": "compatible", "gap": null, "owner": "faberloom-learning", "risk": null },
     { "id": 22, "package": "connections", "symbol": "catalog", "anchor": null, "state": "por construir", "gap": "E2 scope", "owner": "faberloom-mail", "risk": "W2.1" },
@@ -55,29 +55,29 @@
     { "id": 24, "package": "handlers", "symbol": "dispatch", "anchor": "packages/faberloom/handlers", "state": "por verificar", "gap": "entry that must pass the same guard", "owner": "faberloom-mail", "risk": "W1.1" },
     { "id": 25, "package": "workflows", "symbol": "execution", "anchor": "packages/faberloom/workflows", "state": "por verificar", "gap": "entry that must not authorize on empty", "owner": "faberloom-learning", "risk": "W1.1" },
     { "id": 26, "package": "tool-faberloom", "symbol": "allowsSubagent call", "anchor": "packages/faberloom/tool-faberloom/src/index.ts:1395", "state": "por ajustar", "gap": "inherits fail-open from agent-plane", "owner": "faberloom-mail", "risk": "Q06, Q07" },
-    { "id": 27, "package": "mcp-server", "symbol": "pause tool", "anchor": "packages/faberloom/mcp-server/src/tools.ts", "state": "por construir", "gap": "no pause tool; pause appears only as a status value", "owner": "faberloom-mail", "risk": "W1.2" },
-    { "id": 28, "package": "mcp-server", "symbol": "routine tools", "anchor": "packages/faberloom/mcp-server/src/tools.ts:2355", "state": "compatible", "gap": null, "owner": "faberloom-mail", "risk": null },
+    { "id": 27, "package": "mcp-server", "symbol": "faberloom_routine_active", "anchor": "packages/faberloom/mcp-server/src/tools.ts:3190", "state": "compatible", "gap": null, "owner": "faberloom-mail", "risk": null },
+    { "id": 28, "package": "mcp-server", "symbol": "routine tools", "anchor": "packages/faberloom/mcp-server/src/tools.ts:2355-3207", "state": "compatible", "gap": null, "owner": "faberloom-mail", "risk": null },
     { "id": 29, "package": "agent-runtime", "symbol": "admission", "anchor": "packages/faberloom/agent-runtime", "state": "por verificar", "gap": "point where W1.2 must consult the barrier", "owner": "faberloom-learning", "risk": "W1.2" },
     { "id": 30, "package": "client/ui-faberloom", "symbol": "client", "anchor": "packages/client/ui-faberloom/src/client/index.ts", "state": "por ajustar", "gap": "F01 approval minimum missing on some surfaces", "owner": "faberloom-ui", "risk": "W1.4a" },
     { "id": 31, "package": "apps/web", "symbol": "e2e", "anchor": "apps/web/tests", "state": "compatible", "gap": null, "owner": "faberloom-qa", "risk": null }
   ],
   "summary": {
     "total": 31,
-    "compatible": 12,
-    "por ajustar": 8,
+    "compatible": 13,
+    "por ajustar": 9,
     "por verificar": 6,
-    "por construir": 5,
+    "por construir": 3,
     "bloqueada": 0,
     "prototipo sin servidor": 0
   },
   "e1Pieces": {
     "W1.1": "fail-open confirmed at agent-plane/src/index.ts:116",
-    "W1.2": "service pause exists; no between-step barrier; no MCP pause tool",
+    "W1.2": "pause exists in service and MCP; no between-step barrier",
     "W1.3": "all three doors grant; no single-user mode exists",
     "W1.4a": "approval minimum not verified on every F01 surface",
-    "W1.4b": "operation contract absent in effects-mail",
+    "W1.4b": "partial: result exists in effects-mail; attempt row and per-destination absent",
     "W1.5": "space isolation not demonstrated",
-    "W1.6": "dedupe exists; archive and severe-incident suspension absent"
+    "W1.6": "dedupe exists; item archive and severe-incident suspension absent"
   },
   "limits": [
     "C1-L: read-only, no service executed",
@@ -85,9 +85,14 @@
     "E2-E7 not inventoried",
     "No hours estimated; plan forbids inventing dates"
   ],
-  "status": "IN_PROGRESS",
-  "missingToClose": [
-    "independent review (author cannot sign)",
-    "Alejandro confirms the table converts to an estimate"
-  ]
+  "review": {
+    "round": 1,
+    "file": "docs/scratch/faberloom-daily-work/reviews/W0.1-review-round-1.md",
+    "verdict": "PASS con límites",
+    "findings": 3,
+    "findingsFixed": 3,
+    "independence": "sesión separada, contexto fresco, mismo modelo; no es independencia de proveedor ni prueba en ejecución"
+  },
+  "status": "CLOSED",
+  "missingToClose": []
 }

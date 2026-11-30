@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: proposed · decisiones de producto resueltas (E1–E7); W0.1 inventariada; Fase 0 espera decisión de permisos
+status: proposed · decisiones de producto resueltas (E1–E7); W0.1 cerrada; Fase 0 espera decisión de permisos
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -940,7 +940,7 @@ Auditoría completa: `docs/scratch/faberloom-daily-work/e1/contract-audit-w0.md`
 
 | Ola | Se ejecuta hoy | Qué falta | Dueño |
 |---|---|---|---|
-| W0.1 | Sí | Revisión independiente | `faberloom-reviewer` |
+| W0.1 | Sí | Cerrada: inventario revisado, 3 hallazgos corregidos | `faberloom-reviewer` |
 | W0.2 | No | Alta de `faberloom-design` (`.opencode` denegado a todos) | CEO, fuera del loop |
 | W0.3 | No | Dueño con `edit` sobre `scripts/faberloom-daily/**`, `package.json` y `.github/workflows`; skills `eval-harness`, `verification-loop`, `ci-cd-and-automation` | CEO, fuera del loop |
 | W0.4 | Parcial | El guion se escribe; el ensayo necesita `docker` y `ssh`, denegados | CEO o una persona |
@@ -972,7 +972,7 @@ La segunda opción tiene menos superficie de riesgo y no retrasa E1. La primera 
 ## 15 · Arranque inmediato
 
 1. Las decisiones de arranque están resueltas (B, sí, 3). La orden de E1 se emite sobre ellas y la firma se registra en el acta de W0.1.
-2. **W0.1 está inventariada**: `e1/inventory-v22.md` y `e1/baseline-v22.json`, con 31 superficies (12 compatibles, 8 por ajustar, 6 por verificar, 5 por construir). Falta revisión independiente.
+2. **W0.1 está cerrada**: `e1/inventory-v22.md` y `e1/baseline-v22.json`, con 31 superficies (13 compatibles, 9 por ajustar, 6 por verificar, 3 por construir). Revisión adversarial en `reviews/W0.1-review-round-1.md`: 3 hallazgos, 3 corregidos, PASS con límites.
 3. **W0.2, W0.3 y W0.5 no arrancan sin una decisión de permisos** (§14.3): el agente que el plan nombra no puede escribir sus rutas. Se resuelve autorizando los seis permisos acotados del §8 de la auditoría, o declarando la Fase 0 fuera del loop.
 4. **W0.3 va antes que cualquier ola de E1.** Sin `requirements.v22.json`, el arnés no puede verificar un cierre: hoy el registro es de la serie O y ningún ID v2.2 existe.
 5. **W0.6 y W0.7 ya están hechas**; esperan revisión independiente, no ejecución.
