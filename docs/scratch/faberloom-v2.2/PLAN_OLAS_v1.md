@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: proposed · requiere aprobación de Álvaro antes de emitir la orden de E1
+status: proposed · decisiones de arranque resueltas (B, sí, 3); falta la firma del acta de W0.1
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -21,13 +21,13 @@ scope: deepseek-harness · docs/scratch y packages/faberloom
 
 **Estado real del punto de partida.** El repositorio está en `7c19c31f`, la HEAD que cita el plan v2.2. Ya existen los paquetes `packages/faberloom/*`, la configuración `.opencode` con 11 agentes, 7 comandos y 10 skills, y el arnés `scripts/faberloom-daily`. Las olas O3 y O4 de la etapa E1 anterior cerraron autoridad y lectura; **no cierran E1 de la v2.2**: la pausa, las tres puertas abiertas, el mínimo para aprobar, el contrato por operación y el aislamiento de espacios siguen abiertos. Este plan no rehace lo cerrado: lo usa como base y lo verifica de nuevo sobre el commit integrado.
 
-**Qué falta para arrancar.** Álvaro decide R2-D1 (recomendación B), R2-D3 (recomendación sí) y D5 (recomendación 3 clics). Sin esas tres decisiones no se emite la orden de E1. Mientras tanto se pueden adelantar W0.1 (inventario), W0.2 (contrato de diseño) y W0.3 (arnés), que no tocan producto.
+**Decisiones de arranque.** Resueltas: R2-D1 = B, R2-D3 = sí y D5 = 3. El fundamento y lo que cambia están en §14.1. La orden de E1 se emite sobre estas decisiones; la firma de Álvaro se registra en el acta de W0.1. Si cambia una, se reabre antes de la orden.
 
 ## 1 · Jerarquía de fuentes y estado de cada una
 
 | Fuente | Qué manda | Estado | Cómo se usa |
 |---|---|---|---|
-| `00_plan_v2.2/PLAN_IMPLEMENTACION_v2.2.md` y Anexos A/B | Alcance, entregas, puertas, pruebas y criterios de cierre | Vigente; falta aprobación de Álvaro | Autoridad principal. Si algo no coincide, manda el plan |
+| `00_plan_v2.2/PLAN_IMPLEMENTACION_v2.2.md` y Anexos A/B | Alcance, entregas, puertas, pruebas y criterios de cierre | Vigente; la fuente sigue en DRAFT, pero las tres decisiones de arranque están resueltas en §14.1 de este plan | Autoridad principal. Si algo no coincide, manda el plan |
 | `04_P13_y_contratos/ANATOMIA_DETALLE_SOLUCION.md` §9.1–§9.5 | Contratos de aprobación, piezas, operación, conversación y rutina | Escrito y aprobado el 28-nov-2026 | Obligatorio en todo efecto externo desde E1 |
 | `04_P13_y_contratos/PATRONES.md` v3.6 | Los 12 patrones, los tres niveles de marca, la regla de referencias | Aprobado | Obligatorio en toda pantalla |
 | `04_P13_y_contratos/DECISION_APROBACION.md` | Se aprueba por etapa | Decidido | Forma de aprobación de P13 |
@@ -704,7 +704,7 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 | Pruebas | La lista completa de E1, con controles positivos y negativos, sobre el commit integrado |
 | Casos | Los de E1 del Anexo B v2.2 |
 | Evidencia | `evidence/W1/CLOSE_E1.md` con run.json, results.json, comparison.json, review.md y closure.md; acta firmada; límites aceptados |
-| Aprueba si | Todo el alcance está acreditado en el commit integrado; las pruebas se reproducen; el retroceso se ensayó; Astra firmó; Álvaro aprobó el recorrido visual |
+| Aprueba si | Todo el alcance está acreditado en el commit integrado; las pruebas se reproducen; el presupuesto de clics se midió con el método de §7 y sus excepciones están registradas; el retroceso se ensayó; Astra firmó; Álvaro aprobó el recorrido visual |
 | No cierra si | Una capacidad requerida sigue bloqueada sin cambio de alcance aprobado; hay un hallazgo abierto de seguridad; falta una prueba o su negativo |
 | Retroceso | `update-harness.sh --rollback` en el laboratorio; no se reviven permisos |
 
@@ -892,13 +892,25 @@ La publicación es por entrega, no por ola. El orden es:
 
 **El VPS actual.** El contenedor `mwt-one-harness-gateway` corre el build de `7c19c31f` y el manifiesto lo declara. La próxima publicación debe volver a verificar el SHA, no confiar en el manifiesto anterior. `deploy-vps.sh` reconstruye desde `vendor/deepseek-harness-src.tgz`; `update-harness.sh` conserva `:prev` y revierte solo si `/healthz` falla.
 
-## 14 · Riesgos, decisiones abiertas y límites
+## 14 · Riesgos, decisiones y límites
+
+### 14.1 · Decisiones de arranque resueltas
+
+Estas tres decisiones ya no bloquean la orden de E1. Se registran con su resolución, el fundamento y lo que cambia; si Álvaro cambia una, se reabre antes de emitir la orden.
+
+| # | Decisión | Resolución | Fundamento | Qué cambia |
+|---|---|---|---|---|
+| R2-D1 | Pantalla P13: toda en E1 o contrato y mínimo en E1 | **B**: mínimo y contrato en E1; pantalla completa en E3 | Lo que protege es el contrato, no la pantalla. E1 contiene primero; P13 viste el mismo control en E3 sin adelantar autoridad | W1.4a y W1.4b construyen el mínimo en toda entrada de F01; W3.5 construye P13; E1 no se retrasa por Stitch ni por Astra |
+| R2-D3 | ¿El presupuesto de clics es criterio de cierre? | **Sí**, con el método de §7 y excepciones por ID | Es objetivo, barato y protege la regla de una acción principal; evita aceptar una pantalla que funciona pero agota | W1.8 y el cierre de E3 miden los recorridos; C13 exige el conteo y la excepción registrada; no aplica a olas sin UI |
+| D5 | Descartar en 3 clics | **Mantener 3**: menú → motivo → confirmar | Descartar no se deshace y alimenta el log; el tercer gesto compra intención y motivo. No es el camino diario: aprobar y revisar siguen en 1 | Se conserva la excepción de 3 clics; no cambia el tope de 1 para resolver; el control muestra «no se deshace» antes de confirmar |
+
+**Qué no se decide acá.** B11, D6, D7, D8 y la ventana de la regla del 10 % siguen abiertas y se resuelven antes de las órdenes de E3, E5 y E4, respectivamente. No bloquean E1.
 
 | # | Riesgo o decisión | Estado | Qué se hace |
 |---|---|---|---|
-| R-01 | R2-D1: P13 toda en E1 o contrato y mínimo en E1 | Abierta; recomendación B | Si es B, E1 lleva el mínimo y P13 completa va a E3. Si es A, E1 crece y se replanifica |
-| R-02 | R2-D3: presupuesto de clics como criterio de cierre | Abierta; recomendación sí | Se fija el método de §7 del plan antes de W1.8 |
-| R-03 | D5: descartar en 3 clics | Abierta; recomendación mantener 3 | Se decide antes de cerrar E1 |
+| R-01 | R2-D1: P13 toda en E1 o contrato y mínimo en E1 | Resuelta · §14.1 | B: E1 lleva el mínimo; P13 completa va a E3 |
+| R-02 | R2-D3: presupuesto de clics como criterio de cierre | Resuelta · §14.1 | Sí, con el método de §7 y excepciones por ID |
+| R-03 | D5: descartar en 3 clics | Resuelta · §14.1 | 3 clics: menú → motivo → confirmar; sin Deshacer |
 | R-04 | B11: reasignar agente | Abierta; recomendación sí, 2 gestos | Si entra, W3.4 lo implementa; si no, el menú no lo muestra |
 | R-05 | D6, D7, D8 | Abiertas; recomendación sí | Condicionan E5; se deciden antes de su orden |
 | R-06 | Ventana de la regla del 10 % | Abierta; recomendación B | W4.2 prueba los cuatro cálculos sin activar; la promoción sigue bloqueada |
@@ -920,7 +932,7 @@ La publicación es por entrega, no por ola. El orden es:
 
 ## 15 · Arranque inmediato
 
-1. Álvaro confirma R2-D1 = B, R2-D3 = sí y D5 = 3. Sin eso, E1 no se emite.
+1. Las decisiones de arranque están resueltas (B, sí, 3). Se emite la orden de E1 y la firma se registra en el acta de W0.1.
 2. Corren en paralelo W0.1 (inventario), W0.2 (diseño nativo) y W0.3 (arnés), con dueños distintos.
 3. W0.6 restaura el pre-push que regenera Typert y se prueba con un `@Remote` nuevo y un `lib/` viejo.
 4. W0.7 deja verdes `verify-md-wrap` y `verify-agent-note-format`; las puertas documentales ajenas quedan con dueño y excepción escrita.
