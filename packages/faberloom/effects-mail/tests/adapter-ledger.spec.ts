@@ -73,4 +73,20 @@ describe('W1.4b mail adapter operation contract', () => {
     expect(rows.every(row => row.status === 'PENDIENTE_DE_RECONCILIAR')).toBe(true)
     expect(sendMail).toHaveBeenCalledTimes(2)
   })
+
+  it('deduplicates repeated recipients before planning', async () => {
+    const { ledger, sendMail, adapter } = harness()
+    const result = await adapter.send({ ...DISPATCH, destination: 'a@eguisa.com, a@eguisa.com' }, { signal: new AbortController().signal })
+    expect(result.status).toBe('CONFIRMADO')
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(await ledger.list('item-1')).toHaveLength(1)
+  })
+
+  it('fails closed when the board does not expose the ledger', async () => {
+    const sendMail = vi.fn(async () => ({ messageId: '<mail-1@eguisa>' }))
+    const adapter = mailEffectAdapter({ get: async () => ITEM }, { sendMail }, 'mail.send')
+    await expect(adapter.send(DISPATCH, { signal: new AbortController().signal }))
+      .resolves.toMatchObject({ status: 'FALLIDO', detail: expect.stringContaining('OPERATION_LEDGER_UNAVAILABLE') as string })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
 })

@@ -10,7 +10,10 @@
 - `board/src/operations.ts` define el ledger por operación: identidad por ítem, etapa, versión aprobada, pieza y destinatario; siete estados; intento antes del efecto; resultado con hora y prueba; reconciliación sin reenvío; cancelación solo de lo no ejecutado; agregado persistido.
 - El ledger vive en su propio dominio (`faberloom_operations`, versión 1) y el board lo expone como `operationLedger()`.
 - El adaptador de correo (`effects-mail`) crea una operación por destinatario cuando el board expone el ledger; el adaptador de MWT.ONE (`effects-mwt`) hace lo mismo en `mwt.write`.
-- La vista expone `boardOperations(itemId)` con las operaciones y los agregados; no recalcula.
+- La vista expone `boardOperations(itemId)` con las operaciones y los agregados; resuelve el ítem con la autoridad del actor antes de leer el ledger.
+- `boardReconcileOperation` permite verificar o reconciliar una operación con un resultado, sin volver a llamar al proveedor.
+- Los adaptadores fallan cerrado si el board no expone el ledger; `begin`, `record`, `reconcile` y `cancel` usan `update` atómico; `plan` comprueba el dueño y reabre una operación `FALLIDA` para el reintento explícito.
+- El adaptador de correo deduplica destinatarios antes de planificar.
 
 ## 2 · Los cinco escenarios de §9.3
 
@@ -22,6 +25,9 @@
 | Dos de tres confirman, la tercera incierta | Resultados `CONFIRMADA, CONFIRMADA, POR_VERIFICAR`; agregado `total: 3, confirmed: 2, toVerify: 1`; el proveedor se llama tres veces, no cinco |
 | Cancelar compite con un envío | La confirmada queda `CONFIRMADA`; la otra `CANCELADA` con motivo; agregado `confirmed: 1, cancelled: 1`; no se reenvía la confirmada |
 | Reintentar una operación confirmada | La misma clave devuelve `CONFIRMADA` con su prueba; el proveedor se llama una sola vez |
+| Reintentar una operación fallida | `plan` reabre `FALLIDA` a `POR_EJECUTAR`; el proveedor se llama de nuevo y la fila termina `CONFIRMADA` |
+| Leer el ledger de un ítem ajeno | La vista resuelve el ítem con el actor; `NO_ACCESS` y el ledger no se lee |
+| Board sin ledger | El adaptador devuelve `FALLIDO` con `OPERATION_LEDGER_UNAVAILABLE`; el proveedor no se llama |
 
 ## 3 · Pruebas
 
@@ -33,7 +39,7 @@ corepack pnpm exec vitest run \
   packages/faberloom/board/tests/operations.spec.ts
 
 Test Files  9 passed (9)
-Tests       47 passed (47)
+Tests       54 passed (54)
 ```
 
 Además, `board/tests/operations.spec.ts` prueba que el ledger sobrevive a un reinicio con el mismo pool y que una clave repetida devuelve la operación existente y no la reinicia.
@@ -53,9 +59,13 @@ Además, `board/tests/operations.spec.ts` prueba que el ledger sobrevive a un re
 - El despacho de una reserva vieja en E15 no compara `artifactHash` con la revisión vigente y `reopen` no rechaza ejecución; son límites de E15, registrados en W1.4a.
 - La pantalla de operaciones (detalle por destinatario, «Reconciliar», «Verificar») es E3; esta ola entrega el motor y el read model.
 - El modo remoto/espejo no se ejercita en estas pruebas; la durabilidad se midió sobre el dominio en memoria del arnés.
-- La reconciliación en memoria no sobrevive a un reinicio: si el proceso cae antes de `reconcile`, la operación queda `EN_CURSO` y el resultado confirmado debe recuperarse del proveedor o del outbox en E2. No se reenvía solo.
-- El agregado agrupa por ítem, etapa y versión; en el camino del adaptador la etapa y la versión salen de la revisión aprobada del ítem (`approvedRevision`/`version`).
+- La reconciliación en memoria no sobrevive a un reinicio: si el proceso cae antes de `reconcile`, la operación queda `EN_CURSO` y el resultado confirmado debe recuperarse del proveedor o del outbox en E2. `boardReconcileOperation` permite cerrarla con el resultado sin reenviar; no hay barrido automático.
+- El agregado agrupa por ítem, etapa y versión; en el camino del adaptador la etapa es `EJECUCION` y la versión es la revisión aprobada. La escritura del agregado se serializa en el proceso, no entre procesos; un fallo del agregado se registra en el logger y la siguiente transición lo reescribe.
+- La operación atribuye el intento al dueño del ítem (`ownerId`), no al actor humano que aprobó; el actor humano queda en `approvalEvidence` y en el log de la sesión.
+- Una confirmación sin prueba se acepta para proveedores que no devuelven un identificador; el detalle de la operación es la evidencia disponible.
+- La deduplicación del adaptador es exacta; el board normaliza el destino de correo en producción. Los campos de texto no tienen cota de longitud; la cáscara de E3 los renderiza como texto.
 
 ## 6 · Revisión
 
-Pendiente de la revisión independiente de esta ola. El autor no firma su propio cierre; la firma del acta es del CEO.
+- Primera ronda de código y seguridad: `NEEDS_WORK`. Hallazgos corregidos: `boardOperations` autoriza el ítem con el actor; los adaptadores fallan cerrado sin ledger; `begin`/`record`/`cancel` usan `update` atómico; `plan` comprueba el dueño y reabre `FALLIDA` para el reintento; MWT consulta el ledger antes de la propuesta y falla cerrado si no puede leer el ítem; `boardReconcileOperation` cierra una operación en curso o pendiente sin reenviar; el adaptador deduplica destinatarios; el agregado se serializa y su fallo se registra.
+- Segunda ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.

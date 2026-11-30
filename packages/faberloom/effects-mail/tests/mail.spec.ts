@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import type { BoardEffectAdapter, BoardEffectDispatch, FaberLoomBoardItem } from '@deepseek-ai/dsh-faberloom-board'
+import { MemoryOperationStore, OperationLedger, type BoardEffectAdapter, type BoardEffectDispatch, type FaberLoomBoardItem } from '@deepseek-ai/dsh-faberloom-board'
 import { apply, approvedMailBody, mailEffectAdapter } from '../src/index.ts'
 
 /** The approved item one dispatch reads. */
@@ -31,11 +31,13 @@ const DISPATCH: BoardEffectDispatch = {
 function services(item: FaberLoomBoardItem = ITEM) {
   const get = vi.fn(async () => item)
   const sendMail = vi.fn(async () => ({ messageId: '<mail-1@eguisa>' }))
+  const ledger = new OperationLedger(new MemoryOperationStore())
   return {
-    board: { get },
+    board: { get, operationLedger: async () => ledger },
     connections: { sendMail },
     get,
     sendMail,
+    ledger,
   }
 }
 
@@ -48,8 +50,14 @@ describe('mail effect adapter', () => {
 
     expect(result).toEqual({ status: 'CONFIRMADO', ref: '<mail-1@eguisa>', detail: 'sent to A@Eguisa.com, b@eguisa.com' })
     expect(get).toHaveBeenCalledWith({ id: 'owner@test', companyId: 'co-sonepart' }, 'item-1')
+    expect(sendMail).toHaveBeenCalledTimes(2)
     expect(sendMail).toHaveBeenCalledWith('owner@test', {
-      to: ['A@Eguisa.com', 'b@eguisa.com'],
+      to: ['A@Eguisa.com'],
+      subject: 'Proforma PF 2520-2026',
+      text: 'Proforma aprobada\n\nEvidencia:\n- oc:505288\n- expediente:PF 2520-2026\nDocumento: artifact:9f2c',
+    })
+    expect(sendMail).toHaveBeenCalledWith('owner@test', {
+      to: ['b@eguisa.com'],
       subject: 'Proforma PF 2520-2026',
       text: 'Proforma aprobada\n\nEvidencia:\n- oc:505288\n- expediente:PF 2520-2026\nDocumento: artifact:9f2c',
     })
@@ -73,10 +81,12 @@ describe('mail effect adapter', () => {
   })
 
   it('lets a provider failure reach the board as a throw, never as sent', async () => {
-    const { board, connections, sendMail } = services()
+    const { board, connections, sendMail, ledger } = services()
     sendMail.mockRejectedValueOnce(new Error('smtp down'))
     const adapter = mailEffectAdapter(board, connections, 'mail.send')
-    await expect(adapter.send(DISPATCH, { signal: new AbortController().signal })).rejects.toThrow('smtp down')
+    await expect(adapter.send(DISPATCH, { signal: new AbortController().signal })).rejects.toThrow('EFFECT_UNCERTAIN')
+    const rows = await ledger.list('item-1')
+    expect(rows.map(row => row.status).sort()).toEqual(['CONFIRMADA', 'POR_VERIFICAR'])
   })
 
   it('builds a body from evidence the revision may not have', () => {

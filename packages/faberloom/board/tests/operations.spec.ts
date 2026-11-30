@@ -7,7 +7,7 @@ import { Context } from '@deepseek-ai/cordis'
 import Storage from '@deepseek-ai/dsh-storage'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import { MemoryMediaPool, MemoryStorageBackend } from '../../../storage/storage-domain/tests/helpers/memory-backend.ts'
-import FaberLoomBoard from '../src/index.ts'
+import FaberLoomBoard, { MemoryOperationStore, OperationLedger } from '../src/index.ts'
 
 const OWNER = 'compras2@sondelsa.com'
 const INPUT = {
@@ -56,5 +56,44 @@ describe('W1.4b durable operation ledger', () => {
     expect(again.id).toBe(first.id)
     expect(again.status).toBe('CONFIRMADA')
     await expect(ledger.begin(OWNER, first.id, 'again')).rejects.toThrow('OPERATION_ALREADY_STARTED')
+  })
+
+  it('refuses another owner, an unwritten attempt, a record before running, and cancel after running', async () => {
+    const store = new MemoryOperationStore()
+    const ledger = new OperationLedger(store)
+    const operation = await ledger.plan(OWNER, INPUT)
+    await expect(ledger.begin('otro@test', operation.id, 'x')).rejects.toThrow('OPERATION_NOT_OWNER')
+    await expect(ledger.record(OWNER, operation.id, { status: 'CONFIRMADA' })).rejects.toThrow('OPERATION_NOT_RUNNING')
+
+    store.failWrites = 'disk unavailable'
+    await expect(ledger.begin(OWNER, operation.id, 'x')).rejects.toThrow('OPERATION_ATTEMPT_NOT_WRITTEN')
+    store.failWrites = null
+
+    await ledger.begin(OWNER, operation.id, 'mail.send to a@example.com')
+    await ledger.record(OWNER, operation.id, { status: 'CONFIRMADA', proof: 'm-1' })
+    const cancelled = await ledger.cancel(OWNER, operation.id, 'late')
+    expect(cancelled.status).toBe('CONFIRMADA')
+  })
+
+  it('reopens a failed operation for exactly one retry', async () => {
+    const ledger = new OperationLedger(new MemoryOperationStore())
+    const operation = await ledger.plan(OWNER, INPUT)
+    await ledger.begin(OWNER, operation.id, 'first')
+    await ledger.record(OWNER, operation.id, { status: 'FALLIDA', detail: 'refused' })
+    const reopened = await ledger.plan(OWNER, INPUT)
+    expect(reopened.status).toBe('POR_EJECUTAR')
+    await ledger.begin(OWNER, reopened.id, 'second')
+    const confirmed = await ledger.record(OWNER, reopened.id, { status: 'CONFIRMADA', proof: 'm-2' })
+    expect(confirmed.status).toBe('CONFIRMADA')
+  })
+
+  it('reconciles an in-flight row with a verified result and lists only its item', async () => {
+    const ledger = new OperationLedger(new MemoryOperationStore())
+    const operation = await ledger.plan(OWNER, INPUT)
+    await ledger.begin(OWNER, operation.id, 'mail.send to a@example.com')
+    const verified = await ledger.reconcile(OWNER, operation.id, { status: 'POR_VERIFICAR', detail: 'crash' })
+    expect(verified.status).toBe('POR_VERIFICAR')
+    expect((await ledger.list('item-1')).map(row => row.id)).toEqual([operation.id])
+    expect(await ledger.list('other')).toEqual([])
   })
 })

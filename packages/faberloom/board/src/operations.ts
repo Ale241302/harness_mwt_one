@@ -1,5 +1,5 @@
-/**
- * The per-operation contract of ANATOMIA §9.3: identity by stage, version, and
+﻿/**
+ * The per-operation contract of ANATOMIA Â§9.3: identity by stage, version, and
  * piece; an attempt row written before the effect; a result row with status,
  * time, and proof; seven states per recipient; a persisted stage aggregate; and
  * cancel that only stops what has not run. A confirmed result is never resent.
@@ -108,6 +108,8 @@ export interface OperationStore {
   get(key: string): Promise<OperationRecord | undefined>
   /** Write one operation. */
   put(key: string, record: OperationRecord): Promise<void>
+  /** Atomically replace one operation from its current row. */
+  update(key: string, mutate: (current: OperationRecord) => OperationRecord): Promise<OperationRecord>
   /** Read every operation. */
   entries(): Promise<readonly (readonly [string, OperationRecord])[]>
   /** Read one aggregate. */
@@ -125,7 +127,7 @@ export class OperationError extends Error {
    * @param message - human-readable detail.
    */
   constructor(readonly code: string, message: string) {
-    super(`faberloom: ${code} — ${message}`)
+    super(`faberloom: ${code} â€” ${message}`)
     this.name = 'OperationError'
   }
 }
@@ -185,6 +187,7 @@ export function aggregateKey(itemId: string, stage: string, itemVersion: number)
 /** The operation ledger: attempt before effect, result after, never resend a confirmation. */
 export class OperationLedger {
   private readonly pending = new Map<string, OperationRecord>()
+  private aggregateChain: Promise<void> = Promise.resolve()
 
   /**
    * @param store - durable storage port.
@@ -195,7 +198,13 @@ export class OperationLedger {
     private readonly store: OperationStore,
     private readonly now: () => string = () => new Date().toISOString(),
     private readonly id: () => string = randomUUID,
+    private readonly onError?: (message: string) => void,
   ) {}
+
+  /** Report a derived aggregate that could not be written, without failing the operation. */
+  private warnAggregate(error: unknown): void {
+    this.onError?.(`faberloom: operation aggregate not persisted: ${error instanceof Error ? error.message : String(error)}`)
+  }
 
   /**
    * Plan one operation per recipient. A repeated key returns the existing row,
@@ -207,7 +216,20 @@ export class OperationLedger {
   async plan(ownerId: string, input: PlanOperationInput): Promise<OperationRecord> {
     const key = operationKey(input)
     const existing = await this.store.get(key)
-    if (existing !== undefined) return existing
+    if (existing !== undefined) {
+      if (existing.ownerId !== ownerId) {
+        throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can plan this operation')
+      }
+      // A deterministic failure may be retried by the board's explicit retry.
+      // The confirmed state is never reopened; only FALLIDA is.
+      if (existing.status !== 'FALLIDA') return existing
+      const reopened = await this.store.update(key, (current) => {
+        if (current.status !== 'FALLIDA') return current
+        return { ...current, status: 'POR_EJECUTAR', reason: null, updatedAt: this.now() }
+      })
+      await this.writeAggregate(reopened).catch(error => this.warnAggregate(error))
+      return reopened
+    }
     const at = this.now()
     const record: OperationRecord = {
       id: key,
@@ -231,7 +253,7 @@ export class OperationLedger {
     } catch (error: unknown) {
       throw new OperationError('OPERATION_ATTEMPT_NOT_WRITTEN', error instanceof Error ? error.message : String(error))
     }
-    await this.writeAggregate(record).catch(() => undefined)
+    await this.writeAggregate(record).catch(error => this.warnAggregate(error))
     return record
   }
 
@@ -244,23 +266,25 @@ export class OperationLedger {
    * @returns the operation in `EN_CURSO`.
    */
   async begin(ownerId: string, key: string, detail: string): Promise<OperationRecord> {
-    const record = await this.require(key)
-    if (record.ownerId !== ownerId) throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can run this operation')
-    if (record.status !== 'POR_EJECUTAR') {
-      throw new OperationError('OPERATION_ALREADY_STARTED', `${key} is ${record.status}`)
-    }
-    const next: OperationRecord = {
-      ...record,
-      status: 'EN_CURSO',
-      attempt: { at: this.now(), by: ownerId, detail },
-      updatedAt: this.now(),
-    }
+    let next: OperationRecord
     try {
-      await this.store.put(key, next)
+      next = await this.store.update(key, (current) => {
+        if (current.ownerId !== ownerId) throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can run this operation')
+        if (current.status !== 'POR_EJECUTAR') {
+          throw new OperationError('OPERATION_ALREADY_STARTED', `${key} is ${current.status}`)
+        }
+        return {
+          ...current,
+          status: 'EN_CURSO',
+          attempt: { at: this.now(), by: ownerId, detail },
+          updatedAt: this.now(),
+        }
+      })
     } catch (error: unknown) {
+      if (error instanceof OperationError) throw error
       throw new OperationError('OPERATION_ATTEMPT_NOT_WRITTEN', error instanceof Error ? error.message : String(error))
     }
-    await this.writeAggregate(next).catch(() => undefined)
+    await this.writeAggregate(next).catch(error => this.warnAggregate(error))
     return next
   }
 
@@ -292,11 +316,16 @@ export class OperationLedger {
       updatedAt: this.now(),
     }
     try {
-      await this.store.put(key, next)
+      const persisted = await this.store.update(key, (current) => {
+        if (current.ownerId !== ownerId) throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can record this operation')
+        if (current.status !== 'EN_CURSO') throw new OperationError('OPERATION_NOT_RUNNING', `${key} is ${current.status}`)
+        return next
+      })
       this.pending.delete(key)
-      await this.writeAggregate(next).catch(() => undefined)
-      return next
+      await this.writeAggregate(persisted).catch(error => this.warnAggregate(error))
+      return persisted
     } catch (error: unknown) {
+      if (error instanceof OperationError) throw error
       this.pending.set(key, next)
       throw new OperationError('OPERATION_RESULT_NOT_PERSISTED', error instanceof Error ? error.message : String(error))
     }
@@ -309,19 +338,40 @@ export class OperationLedger {
    * @param key - operation key.
    * @returns the reconciled operation.
    */
-  async reconcile(ownerId: string, key: string): Promise<OperationRecord> {
+  async reconcile(ownerId: string, key: string, result?: RecordOperationResult): Promise<OperationRecord> {
     const pending = this.pending.get(key)
     const record = pending ?? await this.require(key)
     if (record.ownerId !== ownerId) throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can reconcile this operation')
-    if (pending === undefined) return record
-    try {
-      await this.store.put(key, pending)
-      this.pending.delete(key)
-      await this.writeAggregate(pending).catch(() => undefined)
-      return pending
-    } catch (error: unknown) {
-      throw new OperationError('OPERATION_RESULT_NOT_PERSISTED', error instanceof Error ? error.message : String(error))
+    if (pending !== undefined) {
+      try {
+        const persisted = await this.store.update(key, current => current.status === 'EN_CURSO' ? pending : current)
+        this.pending.delete(key)
+        await this.writeAggregate(persisted).catch(error => this.warnAggregate(error))
+        return persisted
+      } catch (error: unknown) {
+        throw new OperationError('OPERATION_RESULT_NOT_PERSISTED', error instanceof Error ? error.message : String(error))
+      }
     }
+    if (result === undefined) return record
+    if (record.status !== 'EN_CURSO' && record.status !== 'PENDIENTE_DE_RECONCILIAR') {
+      throw new OperationError('OPERATION_NOT_RUNNING', `${key} is ${record.status}`)
+    }
+    const next: OperationRecord = {
+      ...record,
+      status: result.status,
+      result: {
+        at: this.now(),
+        status: result.status,
+        proof: result.proof ?? null,
+        detail: result.detail ?? null,
+        system: result.system ?? null,
+      },
+      updatedAt: this.now(),
+    }
+    const persisted = await this.store.update(key, current => current.status === 'EN_CURSO' ? next : current)
+    this.pending.delete(key)
+    await this.writeAggregate(persisted).catch(error => this.warnAggregate(error))
+    return persisted
   }
 
   /**
@@ -333,12 +383,13 @@ export class OperationLedger {
    * @returns the cancelled operation, or the unchanged one.
    */
   async cancel(ownerId: string, key: string, reason: string): Promise<OperationRecord> {
-    const record = await this.require(key)
-    if (record.ownerId !== ownerId) throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can cancel this operation')
-    if (record.status !== 'POR_EJECUTAR') return record
-    const next: OperationRecord = { ...record, status: 'CANCELADA', reason, updatedAt: this.now() }
-    await this.store.put(key, next)
-    await this.writeAggregate(next).catch(() => undefined)
+    const next = await this.store.update(key, (current) => {
+      if (current.ownerId !== ownerId) throw new OperationError('OPERATION_NOT_OWNER', 'only the owner can cancel this operation')
+      if (current.status !== 'POR_EJECUTAR') return current
+      return { ...current, status: 'CANCELADA', reason, updatedAt: this.now() }
+    })
+    if (next.status !== 'CANCELADA') return next
+    await this.writeAggregate(next).catch(error => this.warnAggregate(error))
     return next
   }
 
@@ -393,8 +444,14 @@ export class OperationLedger {
     return record
   }
 
-  /** Recompute and persist one aggregate from the durable rows. */
-  private async writeAggregate(record: OperationRecord): Promise<void> {
+  /** Recompute and persist one aggregate from the durable rows, serialized in-process. */
+  private writeAggregate(record: OperationRecord): Promise<void> {
+    this.aggregateChain = this.aggregateChain.catch(() => undefined).then(() => this.persistAggregate(record))
+    return this.aggregateChain
+  }
+
+  /** Persist one aggregate after the previous one in this process. */
+  private async persistAggregate(record: OperationRecord): Promise<void> {
     const key = aggregateKey(record.itemId, record.stage, record.itemVersion)
     const rows = (await this.store.entries())
       .map(([, entry]) => entry)
@@ -432,6 +489,15 @@ export class MemoryOperationStore implements OperationStore {
   async put(key: string, record: OperationRecord): Promise<void> {
     if (this.failWrites !== null) throw new Error(this.failWrites)
     this.rows.set(key, record)
+  }
+
+  async update(key: string, mutate: (current: OperationRecord) => OperationRecord): Promise<OperationRecord> {
+    if (this.failWrites !== null) throw new Error(this.failWrites)
+    const current = this.rows.get(key)
+    if (current === undefined) throw new Error(`OPERATION_NOT_FOUND: ${key}`)
+    const next = mutate(current)
+    this.rows.set(key, next)
+    return next
   }
 
   async entries(): Promise<readonly (readonly [string, OperationRecord])[]> {
@@ -521,6 +587,10 @@ export class DurableOperationStore implements OperationStore {
     await this.operations.put(key, record)
   }
 
+  async update(key: string, mutate: (current: OperationRecord) => OperationRecord): Promise<OperationRecord> {
+    return await this.operations.update(key, mutate)
+  }
+
   async entries(): Promise<readonly (readonly [string, OperationRecord])[]> {
     return [...this.operations.entries()]
   }
@@ -573,7 +643,6 @@ export async function sendWithOperation(
     const proof = operation.result?.proof
     return { operationId: operation.id, status: 'CONFIRMADA', ...proof === null || proof === undefined ? {} : { proof } }
   }
-  if (operation.status === 'FALLIDA') return { operationId: operation.id, status: 'FALLIDA' }
   if (operation.status === 'POR_VERIFICAR' || operation.status === 'PENDIENTE_DE_RECONCILIAR' || operation.status === 'EN_CURSO') {
     return { operationId: operation.id, status: 'POR_VERIFICAR' }
   }

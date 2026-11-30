@@ -9416,8 +9416,38 @@ export class FaberLoomViewService extends TypertRemoteService {
     readonly operations: readonly OperationRecord[]
     readonly aggregates: readonly OperationAggregate[]
   }> {
+    // Resolve the item with the caller's authority before reading its ledger.
+    await this.ctx.faberloomBoard.get(this.actor(), itemId as FaberLoomBoardItemId)
     const ledger = await this.ctx.faberloomBoard.operationLedger()
     return { operations: await ledger.list(itemId), aggregates: await ledger.aggregates(itemId) }
+  }
+
+  /**
+   * Record the verification of one uncertain operation, or retry the write of a
+   * confirmed result. It never calls the provider.
+   * @param itemId - board item id.
+   * @param operationId - operation key.
+   * @param status - confirmed, failed, or pending verification.
+   * @param proof - provider reference or system reading, when known.
+   * @returns the refreshed operations and aggregates.
+   */
+  @Remote('boardReconcileOperation')
+  async boardReconcileOperation(
+    itemId: string,
+    operationId: string,
+    status: 'CONFIRMADA' | 'FALLIDA' | 'POR_VERIFICAR',
+    proof?: string,
+  ): Promise<{
+    readonly operations: readonly OperationRecord[]
+    readonly aggregates: readonly OperationAggregate[]
+  }> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot reconcile operations')
+    await this.ctx.faberloomBoard.get(this.actor(), itemId as FaberLoomBoardItemId)
+    const ledger = await this.ctx.faberloomBoard.operationLedger()
+    await ledger.reconcile(this.actor().id, operationId, {
+      status, ...proof === undefined ? {} : { proof },
+    })
+    return await this.boardOperations(itemId)
   }
 
   /**

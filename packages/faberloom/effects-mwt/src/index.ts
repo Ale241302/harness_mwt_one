@@ -15,7 +15,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { Domain, KvTable } from '@deepseek-ai/dsh-storage-domain'
-import type { BoardEffectResult, FaberLoomBoardItemId } from '@deepseek-ai/dsh-faberloom-board'
+import { operationKey, type BoardEffectResult, type FaberLoomBoardItemId } from '@deepseek-ai/dsh-faberloom-board'
 import { writeMwtOperation } from './operation.ts'
 import type {} from '@deepseek-ai/dsh-tools'
 import { mwtDomainSpec, type AuthorizationRecord, type ProposalRecord } from './spec.ts'
@@ -145,6 +145,28 @@ export default class FaberLoomMwt extends Service {
         idempotent: false,
         send: async (dispatch): Promise<BoardEffectResult> => {
           const actor: MwtActor = { id: dispatch.ownerId, companyId: dispatch.companyId ?? undefined }
+          if (board.operationLedger === undefined) {
+            return { status: 'FALLIDO', detail: 'OPERATION_LEDGER_UNAVAILABLE: the board does not expose the operation ledger' }
+          }
+          const item = await board.get(
+            { id: dispatch.ownerId, ...dispatch.companyId === null ? {} : { companyId: dispatch.companyId } },
+            dispatch.itemId as FaberLoomBoardItemId,
+          ).catch(() => undefined)
+          if (item === undefined) {
+            return { status: 'DESCONOCIDO', detail: 'no se pudo leer el ítem para identificar la operación; no se ejecutó' }
+          }
+          const ledger = await board.operationLedger()
+          const stage = 'EJECUCION'
+          const itemVersion = item.approvedRevision ?? item.version
+          const key = operationKey({
+            itemId: dispatch.itemId, stage, itemVersion, pieceId: dispatch.effectKey, recipient: dispatch.destination,
+            actionType: dispatch.actionType,
+          })
+          const existing = (await ledger.list(dispatch.itemId)).find(operation => operation.id === key)
+          if (existing?.status === 'CONFIRMADA') {
+            const proof = existing.result?.proof
+            return { status: 'CONFIRMADO', ...proof === null || proof === undefined ? {} : { ref: proof } }
+          }
           const proposals = await this.list(actor, dispatch.itemId)
           const proposal = proposals.find(entry => entry.status === 'proposed' && entry.ambiguities.length === 0)
           if (proposal === undefined) {
@@ -155,47 +177,31 @@ export default class FaberLoomMwt extends Service {
           if (authorization === undefined) {
             return { status: 'FALLIDO', detail: 'falta AUTH-MWT-WRITE para esta propuesta' }
           }
-          if (board.operationLedger !== undefined) {
-            const ledger = await board.operationLedger()
-            const item = await board.get(
-              { id: dispatch.ownerId, ...dispatch.companyId === null ? {} : { companyId: dispatch.companyId } },
-              dispatch.itemId as FaberLoomBoardItemId,
-            ).catch(() => undefined)
-            const outcome = await writeMwtOperation({
-              ledger,
-              ownerId: dispatch.ownerId,
-              itemId: dispatch.itemId,
-              stage: item?.state ?? 'EJECUCION',
-              itemVersion: item?.approvedRevision ?? item?.version ?? 0,
-              pieceId: dispatch.effectKey,
-              recipient: proposal.target.expedienteId,
-              write: async () => {
-                try {
-                  const done = await this.execute(actor, proposal.id, authorization.id)
-                  return { ref: done.ref ?? '' }
-                } catch (error) {
-                  if (error instanceof FaberLoomMwtRefusal && error.code === 'RESULT_UNKNOWN') throw error
-                  return { error: error instanceof Error ? error.message : String(error) }
-                }
-              },
-            })
-            if (outcome.status === 'CONFIRMADA') {
-              return { status: 'CONFIRMADO', ...outcome.proof === undefined ? {} : { ref: outcome.proof } }
-            }
-            if (outcome.status === 'FALLIDA') {
-              return { status: 'FALLIDO', detail: outcome.reason ?? 'the destination reported a failure' }
-            }
-            return { status: 'DESCONOCIDO', detail: outcome.reason ?? outcome.status }
+          const outcome = await writeMwtOperation({
+            ledger,
+            ownerId: dispatch.ownerId,
+            itemId: dispatch.itemId,
+            stage,
+            itemVersion,
+            pieceId: dispatch.effectKey,
+            recipient: dispatch.destination,
+            write: async () => {
+              try {
+                const done = await this.execute(actor, proposal.id, authorization.id)
+                return { ref: done.ref ?? '' }
+              } catch (error) {
+                if (error instanceof FaberLoomMwtRefusal && error.code === 'RESULT_UNKNOWN') throw error
+                return { error: error instanceof Error ? error.message : String(error) }
+              }
+            },
+          })
+          if (outcome.status === 'CONFIRMADA') {
+            return { status: 'CONFIRMADO', ...outcome.proof === undefined ? {} : { ref: outcome.proof } }
           }
-          try {
-            const done = await this.execute(actor, proposal.id, authorization.id)
-            return done.ref === null ? { status: 'CONFIRMADO' } : { status: 'CONFIRMADO', ref: done.ref }
-          } catch (error) {
-            if (error instanceof FaberLoomMwtRefusal && error.code === 'RESULT_UNKNOWN') {
-              return { status: 'DESCONOCIDO', detail: error.message }
-            }
-            return { status: 'FALLIDO', detail: error instanceof Error ? error.message : String(error) }
+          if (outcome.status === 'FALLIDA') {
+            return { status: 'FALLIDO', detail: outcome.reason ?? 'the destination reported a failure' }
           }
+          return { status: 'DESCONOCIDO', detail: outcome.reason ?? outcome.status }
         },
       }), 'faberloom.mwtBoardAdapter')
     })

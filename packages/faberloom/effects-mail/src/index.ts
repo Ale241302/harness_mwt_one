@@ -88,7 +88,7 @@ export function mailEffectAdapter(
       if (dispatch.actionType !== actionType) {
         return { status: 'FALLIDO', detail: `EFFECT_ACTION_MISMATCH: ${dispatch.actionType} is not ${actionType}` }
       }
-      const to = dispatch.destination.split(/[,;\s]+/u).map(entry => entry.trim()).filter(entry => entry.length > 0)
+      const to = [...new Set(dispatch.destination.split(/[,;\s]+/u).map(entry => entry.trim()).filter(entry => entry.length > 0))]
       if (to.length === 0) return { status: 'FALLIDO', detail: 'EFFECT_DESTINATION_EMPTY' }
       if (connections.smtp !== undefined && await connections.smtp(dispatch.ownerId) === undefined) {
         return { status: 'FALLIDO', detail: 'EFFECT_SMTP_UNCONFIGURED: the owner has no SMTP connection' }
@@ -105,13 +105,16 @@ export function mailEffectAdapter(
         return { status: 'FALLIDO', detail: error instanceof Error ? error.message : String(error) }
       }
       if (body.text.trim().length === 0) return { status: 'FALLIDO', detail: 'EFFECT_BODY_EMPTY' }
-      if (board.operationLedger !== undefined) {
+      if (board.operationLedger === undefined) {
+        return { status: 'FALLIDO', detail: 'OPERATION_LEDGER_UNAVAILABLE: the board does not expose the operation ledger' }
+      }
+      {
         const ledger = await board.operationLedger()
         const outcomes = await sendMailOperations({
           ledger,
           ownerId: dispatch.ownerId,
           itemId: dispatch.itemId,
-          stage: item.state,
+          stage: 'EJECUCION',
           itemVersion: item.approvedRevision ?? item.version,
           pieceId: dispatch.effectKey,
           recipients: to,
@@ -131,8 +134,6 @@ export function mailEffectAdapter(
         }
         return { status: 'FALLIDO', detail: outcomes.map(outcome => `${outcome.operationId}:${outcome.status}`).join(', ') }
       }
-      const sent = await connections.sendMail(dispatch.ownerId, { to, subject: body.subject, text: body.text })
-      return { status: 'CONFIRMADO', ref: sent.messageId, detail: `sent to ${to.join(', ')}` }
     },
   }
 }
