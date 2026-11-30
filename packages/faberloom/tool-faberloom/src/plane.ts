@@ -19,15 +19,25 @@ interface PlaneStartFields {
 }
 
 /** One Space as the caller-identity chain reads it. */
-interface CallerSpace {
+export interface CallerSpace {
+  /** Space id, when the list exposes it. */
+  readonly id?: string
   /** Mirrored workspace id, or `undefined`. */
   readonly workspaceId: string | undefined
   /** Responsible agent id, or `undefined`. */
   readonly agentId: string | undefined
 }
 
+/** One resolved caller: the catalog agent and the Space that binds it. */
+export interface CallerBinding {
+  /** Catalog agent responsible for the caller's Space. */
+  readonly agentId: string
+  /** Space id that binds the caller, when the list exposes it. */
+  readonly spaceId: string | undefined
+}
+
 /** One registered workspace as the caller-identity chain reads it. */
-interface CallerWorkspace {
+export interface CallerWorkspace {
   /** Workspace id. */
   readonly id: string
   /** Filesystem path the session runs in. */
@@ -51,6 +61,23 @@ export function resolveCallerAgentId(
   workspaces: readonly CallerWorkspace[],
   cwd: string | undefined,
 ): string | undefined {
+  return resolveCallerBinding(spaces, workspaces, cwd)?.agentId
+}
+
+/**
+ * Resolve the caller's catalog agent and the Space that binds it. The binding
+ * carries the Space id so a caller whose agent record is detached (a seeded or
+ * global agent assigned to a Space) still enforces the Space boundary.
+ * @param spaces - the caller's readable spaces.
+ * @param workspaces - the registered workspaces.
+ * @param cwd - the caller session's working directory, when known.
+ * @returns the binding, or `undefined` when it is missing or ambiguous.
+ */
+export function resolveCallerBinding(
+  spaces: readonly CallerSpace[],
+  workspaces: readonly CallerWorkspace[],
+  cwd: string | undefined,
+): CallerBinding | undefined {
   if (cwd === undefined) return undefined
   const wanted = canonicalPath(cwd)
   const matching = workspaces.filter(entry => isInside(wanted, canonicalPath(entry.path)))
@@ -62,7 +89,9 @@ export function resolveCallerAgentId(
   if (workspace === undefined) return undefined
   const mirrored = spaces.filter(space => space.workspaceId === workspace.id)
   if (mirrored.length !== 1) return undefined
-  return mirrored[0]?.agentId
+  const space = mirrored[0]
+  if (space?.agentId === undefined) return undefined
+  return { agentId: space.agentId, spaceId: space.id }
 }
 
 /** Whether a session path is the workspace root or a descendant of it. */

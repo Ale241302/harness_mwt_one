@@ -50,6 +50,20 @@ describe('W1.3 MCP containment', () => {
     expect(deactivateAgent).not.toHaveBeenCalled()
   })
 
+  it('denies authority fields to a Space-scoped token', async () => {
+    const updateAgent = vi.fn()
+    const agents = { getAgent: vi.fn(async (id: string) => ({ id, spaceId: 'space-a' })), updateAgent }
+    const ctx = {
+      get: () => undefined,
+      faberloomAgents: agents,
+      faberloomBoard: { bulkApprovalOffered: () => false },
+    } as unknown as Context
+    const host = new FaberLoomToolHost(ctx, OWNER, null, 'co-1', 'space-a')
+    await expect(host.call('faberloom_agent_update', { id: 'agent-a1', webAccess: true }))
+      .rejects.toThrow('cannot change agent authority')
+    expect(updateAgent).not.toHaveBeenCalled()
+  })
+
   it('keeps a Space-scoped session inside its workspace', async () => {
     const create = vi.fn(async () => ({ sessionId: 's1' }))
     const list = vi.fn(async () => ({ items: [{ sessionId: 's1', cwd: '/home/space-a/proyectos', updatedAt: 1, running: false, blank: false }] }))

@@ -3391,7 +3391,15 @@ export class FaberLoomToolHost implements ToolHost {
    */
   private async guardAgentScope(name: string, args: Record<string, unknown>): Promise<void> {
     if (this.spaceId === undefined || !FaberLoomToolHost.AGENT_MUTATIONS.has(name)) return
-    if (name === 'faberloom_agent_create' || name === 'faberloom_agent_duplicate') {
+    const authorityKeys = ['tools', 'webAccess', 'mwtMcp', 'sicopMcp', 'subagents', 'policy', 'primary', 'exclusive', 'fallbacks', 'escalation', 'budget']
+    if (name === 'faberloom_agent_duplicate') {
+      throw new Error('a Space-scoped token cannot duplicate an agent with its credentials')
+    }
+    if (name !== 'faberloom_agent_deactivate' && name !== 'faberloom_agent_purge'
+      && authorityKeys.some(key => args[key] !== undefined)) {
+      throw new Error('a Space-scoped token cannot change agent authority')
+    }
+    if (name === 'faberloom_agent_create') {
       if (args['spaceId'] !== undefined && args['spaceId'] !== this.spaceId) {
         throw new Error('the token is scoped to another Space')
       }

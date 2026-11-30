@@ -16,7 +16,7 @@ import { registerContextTools } from './context.ts'
 import { registerWorkspaceTools } from './workspace.ts'
 import { registerEmailDraftTools, mcpMessageArgs, mcpMessageAttachments, mcpMessageText, mcpOriginInvalid, mcpRegistry, parseMcpOrigin } from './drafts.ts'
 import { registerMcpTools } from './mcp.ts'
-import { planeStartFields, resolveCallerAgentId, toolSourcesOf } from './plane.ts'
+import { planeStartFields, resolveCallerBinding, toolSourcesOf } from './plane.ts'
 // Type-only: resolves the ctx.faberloomSpaces declaration used through ctx.get.
 import type { FaberLoomSpaceId, FaberLoomSpaces, SpaceActor, SpaceContext, SpaceReference, SpaceSource } from '@deepseek-ai/dsh-faberloom-spaces'
 // Type-only: resolves ctx.faberloomView so a created space materializes its folder.
@@ -683,15 +683,17 @@ export function apply(ctx: Context, config: Config): void {
 
   registerEmailDraftTools(ctx, config)
 
-  /** The catalog agent a calling session acts as, when its Space is mirrored. */
-  async function callingAgentId(exec: unknown): Promise<string | undefined> {
+  /** The catalog agent and Space a calling session acts as, when mirrored. */
+  async function callingBinding(exec: unknown): Promise<{ agentId: string; spaceId: string | undefined } | undefined> {
     const cwd = (exec as { agent?: { session?: { header?: { cwd?: string } } } } | undefined)?.agent?.session?.header?.cwd
     if (cwd === undefined) return undefined
     const registry = ctx.get('workspaceRegistry') as { list(): readonly { readonly id: string; readonly path: string }[] } | undefined
     const spaceService = ctx.get('faberloomSpaces')
     if (registry === undefined || spaceService === undefined) return undefined
-    return resolveCallerAgentId(await spaceService.list(actor(config)), registry.list(), cwd)
+    return resolveCallerBinding(await spaceService.list(actor(config)), registry.list(), cwd)
   }
+
+  /** The catalog agent a calling session acts as, when its Space is mirrored. */
 
   /**
    * Refuse an operation unless the session proves it acts inside the target
@@ -702,14 +704,15 @@ export function apply(ctx: Context, config: Config): void {
    */
   async function requireActingAgent(exec: unknown, targetId: string, authority = false): Promise<FaberLoomAgent> {
     const target = await agents(ctx).getAgent(targetId as FaberLoomAgentId)
-    const callerId = await callingAgentId(exec)
-    if (callerId !== undefined) {
+    const binding = await callingBinding(exec)
+    if (binding !== undefined) {
       if (authority) {
         throw new Error('faberloom: un agente de un espacio no cambia la autoridad de un agente; hacelo desde la sesión del dueño')
       }
-      const caller = await agents(ctx).getAgent(callerId as FaberLoomAgentId)
-      if (caller.spaceId === undefined || target.spaceId !== caller.spaceId) {
-        throw new Error(`faberloom: el agente ${callerId} no puede actuar sobre un agente de otro espacio`)
+      const caller = await agents(ctx).getAgent(binding.agentId as FaberLoomAgentId)
+      const callerSpace = binding.spaceId ?? caller.spaceId
+      if (callerSpace === undefined || target.spaceId !== callerSpace) {
+        throw new Error(`faberloom: el agente ${binding.agentId} no puede actuar sobre un agente de otro espacio`)
       }
       return target
     }
@@ -721,6 +724,51 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
+   * Refuse reassigning a Space's responsible agent from outside that Space, and
+   * refuse a responsible agent that belongs to another Space. A global or
+   * detached agent may be assigned by the owner.
+   */
+  async function requireSpaceAssignment(exec: unknown, spaceId: string, agentId: string): Promise<void> {
+    const binding = await callingBinding(exec)
+    if (binding !== undefined && binding.spaceId !== spaceId) {
+      throw new Error('faberloom: el agente no puede cambiar el responsable de otro espacio')
+    }
+    if (agentId.trim().length === 0) return
+    const target = await agents(ctx).getAgent(agentId as FaberLoomAgentId)
+    if (target.spaceId !== undefined && target.spaceId !== spaceId) {
+      throw new Error('faberloom: el agente indicado pertenece a otro espacio')
+    }
+  }
+
+  /**
+   * Confine agent creation from a Space session: it stays in its own Space and
+   * cannot grant authority fields. The owner session keeps the full surface.
+   * @returns the Space the new agent must belong to, when the caller has one.
+   */
+  async function requireAgentCreation(exec: unknown, args: {
+    readonly spaceId?: string
+    readonly tools?: readonly string[]
+    readonly webAccess?: boolean
+    readonly mwtMcp?: boolean
+    readonly sicopMcp?: boolean
+  } & Parameters<typeof policyFromArgs>[0]): Promise<{ spaceId?: string }> {
+    const binding = await callingBinding(exec)
+    if (binding === undefined) return args.spaceId === undefined ? {} : { spaceId: args.spaceId }
+    if (args.spaceId !== undefined && args.spaceId !== binding.spaceId) {
+      throw new Error('faberloom: el agente no puede crear agentes en otro espacio')
+    }
+    const authority = args.tools !== undefined || args.webAccess !== undefined || args.mwtMcp !== undefined
+      || args.sicopMcp !== undefined || policyFromArgs(args) !== undefined
+    if (authority) {
+      throw new Error('faberloom: un agente de un espacio no crea agentes con autoridad; hacelo desde la sesión del dueño')
+    }
+    if (binding.spaceId === undefined) {
+      throw new Error('faberloom: no se pudo verificar el espacio del llamador; la creación se deniega')
+    }
+    return { spaceId: binding.spaceId }
+  }
+
+  /**
    * Refuse a consultation unless the caller is the target Space agent itself or
    * holds an explicit, in-scope grant. A caller whose Space cannot be verified
    * is denied rather than treated as authorized.
@@ -729,14 +777,14 @@ export function apply(ctx: Context, config: Config): void {
     if (!target.active) {
       throw new Error('faberloom: el agente destino está inactivo; la consulta se deniega')
     }
-    const callerId = await callingAgentId(exec)
-    if (callerId === undefined) {
+    const binding = await callingBinding(exec)
+    if (binding === undefined) {
       throw new Error('faberloom: no se pudo verificar el espacio del llamador; la consulta se deniega')
     }
-    if (callerId === target.id) return
+    if (binding.agentId === target.id) return
     let caller: FaberLoomAgent
     try {
-      caller = await agents(ctx).getAgent(callerId as FaberLoomAgentId)
+      caller = await agents(ctx).getAgent(binding.agentId as FaberLoomAgentId)
     } catch (error: unknown) {
       // The Space points at an agent that no longer exists: deny with a reason
       // instead of surfacing an internal not-found as the authorization result.
@@ -747,7 +795,8 @@ export function apply(ctx: Context, config: Config): void {
     if (plane === undefined) {
       throw new Error('faberloom: no se pudo verificar la autoridad del llamador; la consulta se deniega')
     }
-    if (!plane.allowsSubagent(caller, target.id) || !subagentGranted(caller, target.id, target)) {
+    const callerSpace = binding.spaceId ?? caller.spaceId
+    if (!plane.allowsSubagent(caller, target.id) || !subagentGranted(caller, target.id, target, callerSpace)) {
       throw new Error(`faberloom: el agente ${caller.name} no tiene permitido consultar a ${target.id}`)
     }
   }
@@ -992,7 +1041,8 @@ export function apply(ctx: Context, config: Config): void {
       },
       render: (_args, value) => [{ type: 'text', text: `Updated space ${value.id} to version ${String(value.version)}.` }],
     },
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      if (args.agentId !== undefined) await requireSpaceAssignment(exec, args.id, args.agentId)
       const patch: {
         title?: string
         parentId?: FaberLoomSpaceId | null
@@ -1452,6 +1502,9 @@ export function apply(ctx: Context, config: Config): void {
       // Authority is decided before the target's context is read: a caller that
       // cannot prove its Space, or lacks an explicit in-scope grant, is denied.
       await requireConsultation(exec, agent)
+      if (args.agentId !== undefined && targetSpace.agentId !== undefined && args.agentId !== targetSpace.agentId) {
+        throw new Error('faberloom: no se puede sustituir el agente responsable de un Space que ya lo tiene')
+      }
       const reference = await spaceService.reference(actor(config), args.spaceId as FaberLoomSpaceId)
       const plane = ctx.get('faberloomAgentPlane')
       // The responsible agent's capability plane is enforced on the child: a
@@ -1946,13 +1999,14 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Created agent ${value.id} (v${String(value.version)}).` }],
     },
     /* jscpd:ignore-end */
-    execute: async (args) => {
+    execute: async (args, exec) => {
+      const scoped = await requireAgentCreation(exec, args)
       const policy = policyFromArgs(args)
       const agent = await agents(ctx).createAgent({
         name: args.name,
         responsibility: args.responsibility,
         ...args.origin === undefined ? {} : { origin: args.origin },
-        ...args.spaceId === undefined ? {} : { spaceId: args.spaceId },
+        ...scoped.spaceId === undefined ? {} : { spaceId: scoped.spaceId },
         ...args.skills === undefined ? {} : { skills: args.skills },
         ...args.tools === undefined ? {} : { tools: args.tools },
         ...args.webAccess === undefined ? {} : { webAccess: args.webAccess },

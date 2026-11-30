@@ -180,7 +180,10 @@ describe('faberloom spaces reference tools', () => {
 describe('faberloom spaces update and agent capability flags', () => {
   it('assigns and clears the responsible agent through spaces update', async () => {
     const update = vi.fn(async (_actor: unknown, id: string, _patch: unknown) => ({ id, version: 3 }))
-    const tools = harness(CONFIG, { faberloomSpaces: { update } })
+    const tools = harness(CONFIG, {
+      faberloomSpaces: { update },
+      faberloomAgents: { getAgent: vi.fn(async (id: string) => ({ id, spaceId: undefined, ownerId: 'compras2@sondelsa.com', active: true })) },
+    })
     await tools.get('faberloom_spaces_update')!.execute({ id: 'sp-1', agentId: 'agent-9' } as never)
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ id: 'compras2@sondelsa.com' }), 'sp-1', { agentId: 'agent-9' })
     await tools.get('faberloom_spaces_update')!.execute({ id: 'sp-1', agentId: '' } as never)

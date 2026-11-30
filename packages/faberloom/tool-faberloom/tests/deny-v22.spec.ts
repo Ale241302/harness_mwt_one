@@ -236,4 +236,72 @@ describe('W1.1 deny matrix', () => {
       ...spaces, { workspaceId: 'ws-1', agentId: 'agent-2' },
     ], [{ id: 'ws-1', path: '/home/space-a' }], '/home/space-a')).toBeUndefined()
   })
+
+  it('denies reassigning another Space\'s responsible agent', async () => {
+    const update = vi.fn()
+    const spaces = {
+      get: vi.fn(async () => ({ id: 'space-b', agentId: 'agent-b1' })),
+      update,
+      list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-a', agentId: 'agent-caller' }]),
+    }
+    const agents = { getAgent: vi.fn(async (id: string) => ({ ...target('space-b'), id })) }
+    const tools = harness(CONFIG, {
+      faberloomSpaces: spaces,
+      faberloomAgents: agents,
+      workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
+    })
+    await expect(tools.get('faberloom_spaces_update')!.execute(
+      { id: 'space-b', agentId: 'agent-b1' } as never,
+      { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal } as never,
+    )).rejects.toThrow('no puede cambiar el responsable de otro espacio')
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('denies creating an agent with authority or in another Space', async () => {
+    const createAgent = vi.fn()
+    const agents = { getAgent: vi.fn(async () => caller('space-a')), createAgent }
+    const spaces = {
+      list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-a', agentId: 'agent-caller' }]),
+    }
+    const tools = harness(CONFIG, {
+      faberloomAgents: agents,
+      faberloomSpaces: spaces,
+      workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
+    })
+    const exec = { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal }
+    await expect(tools.get('faberloom_agents_create')!.execute(
+      { name: 'Nuevo', responsibility: 'r', spaceId: 'space-b' } as never, exec as never,
+    )).rejects.toThrow('no puede crear agentes en otro espacio')
+    await expect(tools.get('faberloom_agents_create')!.execute(
+      { name: 'Nuevo', responsibility: 'r', webAccess: true } as never, exec as never,
+    )).rejects.toThrow('no crea agentes con autoridad')
+    expect(createAgent).not.toHaveBeenCalled()
+  })
+
+  it('denies a detached caller assigned to Space A consulting Space B', async () => {
+    const plane = new FaberLoomAgentPlane(new Context())
+    const subs = fakeSubagents()
+    const agents = {
+      getAgent: vi.fn(async (id: string) => id === 'agent-caller'
+        ? { ...caller(undefined), subagents: [{ name: 'Destino', agentId: 'agent-target' }] }
+        : target('space-b')),
+    }
+    const spaces = {
+      get: vi.fn(async () => ({ id: 'space-a', agentId: 'agent-target' })),
+      reference: vi.fn(async () => reference('agent-target')),
+      list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-a', agentId: 'agent-caller' }]),
+    }
+    const tools = harness(CONFIG, {
+      faberloomSpaces: spaces,
+      faberloomAgents: agents,
+      subagents: subs.service,
+      faberloomAgentPlane: plane,
+      workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
+    })
+    await expect(tools.get('faberloom_spaces_ask')!.execute(
+      { spaceId: 'space-a', question: 'x' } as never,
+      { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal } as never,
+    )).rejects.toThrow('no tiene permitido consultar')
+    expect(subs.start).not.toHaveBeenCalled()
+  })
 })

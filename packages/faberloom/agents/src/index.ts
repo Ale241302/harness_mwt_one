@@ -63,12 +63,17 @@ import type {
  * @param target - the resolved target, when the route has it.
  * @returns `true` only for an explicit, in-scope grant.
  */
-export function subagentGranted(caller: FaberLoomAgent, targetAgentId: string, target?: FaberLoomAgent): boolean {
+export function subagentGranted(
+  caller: FaberLoomAgent,
+  targetAgentId: string,
+  target?: FaberLoomAgent,
+  callerSpaceId: string | undefined = caller.spaceId,
+): boolean {
   if (caller.subagents.length === 0) return false
   if (!caller.subagents.some(entry => entry.agentId === targetAgentId)) return false
   if (target === undefined) return true
   if (target.id !== targetAgentId || !target.active) return false
-  if (caller.spaceId !== undefined && target.spaceId !== caller.spaceId) return false
+  if (callerSpaceId !== undefined && target.spaceId !== callerSpaceId) return false
   return true
 }
 
