@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: proposed · Fase 0: 6 de 7 cerradas; W0.4 espera el objetivo de retroceso
+status: proposed · Fase 0 cerrada (7 de 7); E1 arranca por W1.1
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -943,7 +943,7 @@ Auditoría completa: `docs/scratch/faberloom-daily-work/e1/contract-audit-w0.md`
 | W0.1 | Sí | Cerrada: inventario revisado, 3 hallazgos corregidos | `faberloom-reviewer` |
 | W0.2 | Sí | Cerrada: `DISENO_NATIVO.md` con tokens reales y dirección de Álvaro | Álvaro |
 | W0.3 | Sí | Cerrada: registro, validador, 11 pruebas y paso de CI | `faberloom-qa` |
-| W0.4 | Parcial | Ensayado en aislado; el rollback no se puede probar: no hay imagen `:prev` | `faberloom-release` |
+| W0.4 | Sí | Cerrada: ensayo aislado, `:prev` creado e intercambio probado | `faberloom-release` |
 | W0.5 | Sí | Cerrada con excepción: trece hallazgos con dueño y destino, sin ronda 4 de Astra | Alejandro |
 | W0.6 | Sí | Cerrada: revisada, con el diff adjunto | `faberloom-reviewer` |
 | W0.7 | Sí | Cerrada: revisada, word-diff adjunto | `faberloom-reviewer` |
@@ -973,13 +973,7 @@ La segunda opción tiene menos superficie de riesgo y no retrasa E1. La primera 
 
 **Qué no cambia.** La revisión independiente sigue siendo obligatoria y el autor no firma su propio trabajo. Las puertas humanas de `authorizations.md` siguen intactas.
 
-**Lo que falta para cerrar la Fase 0 completa**, con su gate externo:
-
-| Ola | Gate externo | Quién |
-|---|---|---|
-| W0.4 | Crear el objetivo de retroceso (`:prev`) o ensayar el intercambio con una imagen distinta | Alejandro o `faberloom-release` |
-
-Ninguna de las tres restantes es una decisión de producto ni un permiso de agente: son verificaciones que no se pueden simular desde una sesión de código. W0.2 y W0.5 ya se cerraron; solo queda el retroceso de W0.4.
+**No queda ningún gate externo abierto en la Fase 0.** W0.4 cerró al crear el objetivo de retroceso y ensayar el intercambio con etiquetas de laboratorio, sin reiniciar producción.
 
 **Límites que este plan declara.**
 
@@ -996,7 +990,7 @@ Ninguna de las tres restantes es una decisión de producto ni un permiso de agen
 3. **Decisión de permisos tomada** (§14.4): la Fase 0 se ejecuta fuera del loop; el loop de agentes empieza en W1.1.
 4. **W0.3 cerrada**: registro v2.2 con 40 requisitos de E1, validador, 11 pruebas y paso en el carril `node-24`. Es la puerta de E1: sin ella, un cierre no se puede verificar.
 5. **W0.6 y W0.7 cerradas** tras revisión adversarial, con el diff del hook y el word-diff de las notas adjuntos.
-6. **W0.2 y W0.5 están cerradas**: `DISENO_NATIVO.md` con la dirección de Álvaro y el triaje de capas con excepción del CEO. **W0.4 queda en un paso**: crear el objetivo de retroceso o ensayar el intercambio con una imagen distinta.
+6. **W0.2, W0.4 y W0.5 están cerradas**: contrato de diseño firmado, ensayo de despliegue con `:prev` creado e intercambio probado, y triaje de capas con excepción del CEO. La Fase 0 queda completa y E1 arranca por W1.1.
 7. Empieza E1 por la contención: W1.1, W1.2 y W1.3. Son las que evitan que algo salga sin permiso.
 8. Sigue W1.4a y W1.4b: el mínimo para aprobar y el contrato por operación.
 9. Sigue W1.5: aislamiento de espacios, con revisión Astra.
