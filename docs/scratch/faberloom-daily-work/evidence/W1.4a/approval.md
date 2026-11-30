@@ -12,7 +12,9 @@
 - `board.approve`, `board.approveWithEdits`, `board.approveWithExecution` y el lote exigen el mínimo y la huella revisada cuando la pieza declara el contrato; una pieza legada conserva su camino.
 - `approveWithEdits` valida el **resultado editado**, no la versión leída: cambiar el contenido con la huella anterior falla.
 - La vista expone `boardApprovalPreview`, `boardSetApprovalEffects`, `boardRemoveApprovalEffect` y `boardRecordDecisionRead`; las tres escrituras exigen identidad escribible. Quitar un efecto o registrar una lectura crea N+1.
-- Las tools MCP de aprobación, lote, edición y ejecución aceptan `expectedFingerprint`; sin él, una pieza declarada falla cerrada.
+- Las tools MCP de aprobación, lote, edición y ejecución aceptan `expectedFingerprint`; `faberloom_board_approval_preview` permite obtenerlo. Sin él, una pieza declarada falla cerrada; con un actor no humano, el board sigue exigiendo un humano.
+- La huella viaja por el tipo público de la vista (`FaberLoomBoardApproveInput.expectedFingerprint`) y por el borde Typert; la ejecución la reenvía.
+- `submitRevision` no corrige un ítem en ejecución; la aprobación de ejecución escribe `approvalEvidence`.
 - Las lecturas con `role`/`status` desconocidos se marcan `invalid` y bloquean. La huella incluye `documentRef`. Editar un ítem ya aprobado o en ejecución se rechaza.
 
 ## 2 · Matriz de aceptación
@@ -48,24 +50,28 @@ corepack pnpm exec vitest run \
   packages/faberloom/view/tests/approvals.spec.ts \
   packages/faberloom/board/tests/board.spec.ts
 
-Test Files  6 passed (6)
-Tests       45 passed (45)
+Test Files  7 passed (7)
+Tests       117 passed (117)
 ```
 
-`tsc -b` de `board`, `view` y `mcp-server` terminó con código 0.
+`tsc -b` de `board`, `view` y `mcp-server` terminó con código 0; `pnpm run typecheck` con Typert también.
 
 ## 4 · Superficies de F01
 
-Las operaciones que aprueban son `board.approve`, `board.approveWithEdits`, `board.approveWithExecution` y `board.approveBulk` (que delega en `approve`). Las cuatro llaman a `requireApprovalPreview` para una pieza declarada. La vista y las tools MCP llaman a esas operaciones; no hay una fachada que pueda aprobar por fuera. La cáscara visual P13 (E3) consume `boardApprovalPreview`; no cambia la autoridad.
+Las operaciones que aprueban son `board.approve`, `board.approveWithEdits`, `board.approveWithExecution` y `board.approveBulk` (que delega en `approve`). Las cuatro llaman a `requireApprovalPreview` para una pieza declarada. La vista reenvía la huella por `boardApprove`, `boardApproveWithEdits` y `boardApproveWithExecution`; el borde Typert la conserva. Las tools MCP aceptan la huella y `faberloom_board_approval_preview` la devuelve; un actor MCP no humano sigue rechazado por `HUMAN_ACTION_REQUIRED`, así que MCP no es el camino de aprobación del producto. La cáscara visual P13 (E3) consume `boardApprovalPreview`; no cambia la autoridad.
 
 ## 5 · Límites
 
-- La región generada `docs/subsystems/faberloom.md` no refleja aún las cuatro remotos nuevas porque `gen-cordis-catalog` sigue fallando por deuda de tipos ajena. Dueño: mantenimiento del catálogo.
+- El destino de ejecución (`actionType`/`destination`) lo teclea el diálogo de E15 y no se compara con `_approvalEffects[].recipient`; la huella cubre el artefacto, no el input de ejecución. Decisión de E15.
+- La declaración es opt-in: una pieza sin las claves conserva el camino legado, y `submitRevision`/`resolveCandidate`/`applyIteration` pueden cambiar el contenido sin ellas. Es una decisión de migración, no una garantía sobre toda pieza.
+- Las lecturas son atestación del autor de la pieza, no evidencia del sistema de origen; una identidad escribible puede reenviar una lectura con el mismo id.
+- La huella no liga ítem ni versión por sí sola; el board sigue exigiendo `expectedArtifactVersion` y hash. El documento se cubre por `documentRef`, no por los bytes si el archivo se reescribe en la misma ruta.
+- `remote-adapter.approve` conserva la firma del llamador y no se usa; deuda.
+- La región generada `docs/subsystems/faberloom.md` no refleja las remotos nuevas porque `gen-cordis-catalog` sigue bloqueado. Dueño: mantenimiento del catálogo.
+- `approveWithEdits` sobre una pieza declarada exige guardar, previsualizar y aprobar; el panel actual que edita y aprueba en un gesto debe cambiar en E3 o recibir un preview con ediciones.
 - El dibujo de la superficie (panel «Decidir», resumen fijo, detalle en `⋯`) es la ola de UI; este cambio entrega el read model y la denegación de servidor.
-- Los efectos y lecturas se guardan en el contenido de la revisión para no migrar el esquema del board; el costo es que el contenido incluye las claves reservadas `_approvalEffects` y `_decisionReads`.
-- La prueba de la vista usa un board stub para el guard y la escritura N+1; la creación de N+1 por `saveEdits` y la guarda de aprobación están cubiertas por la suite del board.
 
 ## 6 · Revisión
 
 - Primera ronda de código y seguridad: `NEEDS_WORK`. Hallazgos corregidos: la guarda se movió al board; `approveWithEdits` valida el resultado; `approveWithExecution`, el lote y las tools MCP quedan cubiertos; las escrituras del caparazón exigen identidad escribible; las lecturas inválidas bloquean; la huella incluye `documentRef`; editar después de aprobar se rechaza.
-- Segunda ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.
+- Segunda ronda: `NEEDS_WORK` por el borde de la vista (la huella no viajaba) y por ramas sin prueba. Corregido: `expectedFingerprint` en `FaberLoomBoardApproveInput`; la ejecución lo reenvía; `submitRevision` no corrige en ejecución; `approvalEvidence` en la aprobación de ejecución; `faberloom_board_approval_preview`; pruebas de borde, preview, huella y ramas inválidas. Tercera ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.

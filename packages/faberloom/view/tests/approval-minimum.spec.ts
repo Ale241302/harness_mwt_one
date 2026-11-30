@@ -4,8 +4,8 @@
  * `board/tests/approval-minimum.spec.ts`).
  */
 import { describe, expect, it, vi } from 'vitest'
-import { buildApprovalPreview } from '../src/approval.ts'
-import { EFFECTS, harness, item } from './approval-fixtures.ts'
+import { approvalFingerprint, buildApprovalPreview } from '../src/approval.ts'
+import { approveInput, EFFECTS, harness, item } from './approval-fixtures.ts'
 
 describe('W1.4a approval minimum', () => {
   it('shows stage, version, three effects, recipients, undo, and what stays written', () => {
@@ -85,5 +85,45 @@ describe('W1.4a approval minimum', () => {
     expect(preview.declared).toBe(true)
     expect(preview.canApprove).toBe(false)
     expect(preview.blockReason).toContain('no declara ningún efecto')
+  })
+
+  it('forwards the reviewed fingerprint through the view boundary', async () => {
+    const current = item()
+    const approve = vi.fn(async () => { throw new Error('STOP') })
+    const view = harness({ get: async () => current, saveEdits: vi.fn(), approve })
+    const input = approveInput(current, 'fp-review')
+    await expect(view.boardApprove('item-1', input)).rejects.toThrow('STOP')
+    expect(approve).toHaveBeenCalledWith(expect.anything(), 'item-1', expect.objectContaining({ expectedFingerprint: 'fp-review' }))
+  })
+
+  it('forwards the reviewed fingerprint through the execution boundary', async () => {
+    const approveWithExecution = vi.fn(async () => { throw new Error('STOP') })
+    const view = harness({ get: async () => item(), saveEdits: vi.fn(), approve: vi.fn(), approveWithExecution })
+    await expect(view.boardApproveWithExecution('item-1', {
+      expectedRowVersion: 1,
+      expectedArtifactVersion: 1,
+      expectedArtifactHash: 'hash-1',
+      expectedFingerprint: 'fp-review',
+      executionId: 'exec-1',
+      actionType: 'mail.send',
+      destination: 'compras@serra.example',
+    })).rejects.toThrow('STOP')
+    expect(approveWithExecution).toHaveBeenCalledWith(
+      expect.anything(), 'item-1', expect.objectContaining({ expectedFingerprint: 'fp-review' }),
+    )
+  })
+
+  it('reads the preview and treats a missing item as undefined', async () => {
+    const view = harness({ get: async () => item(), saveEdits: vi.fn(), approve: vi.fn() })
+    await expect(view.boardApprovalPreview('item-1')).resolves.toMatchObject({ itemId: 'item-1', canApprove: true })
+    const missing = harness({ get: async () => { throw new Error('not found') }, saveEdits: vi.fn(), approve: vi.fn() })
+    await expect(missing.boardApprovalPreview('missing')).resolves.toBeUndefined()
+  })
+
+  it('exposes the fingerprint helper with the same value as the preview', () => {
+    const value = item()
+    const preview = buildApprovalPreview(value)
+    expect(approvalFingerprint(value.artifactHash, value.documentRef, preview.effects, preview.reads))
+      .toBe(preview.fingerprint)
   })
 })

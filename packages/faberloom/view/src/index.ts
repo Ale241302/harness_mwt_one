@@ -10524,6 +10524,7 @@ export class FaberLoomViewService extends TypertRemoteService {
       expectedRowVersion: input.expectedRowVersion,
       expectedArtifactVersion: input.expectedArtifactVersion,
       expectedArtifactHash: input.expectedArtifactHash,
+      ...input.expectedFingerprint === undefined ? {} : { expectedFingerprint: input.expectedFingerprint },
       ...input.confirmations === undefined ? {} : { confirmations: input.confirmations },
       executionId: input.executionId,
       actionType: input.actionType,

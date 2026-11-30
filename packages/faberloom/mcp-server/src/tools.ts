@@ -14,7 +14,7 @@ import { classifyRoutine } from '@deepseek-ai/dsh-faberloom-routines'
 import type { FaberLoomTeachingId, TeachingScope } from '@deepseek-ai/dsh-faberloom-learning'
 import type { FaberLoomSpaceId, SpaceActor, SpaceSource } from '@deepseek-ai/dsh-faberloom-spaces'
 import type { FaberLoomAgentId, FaberLoomModelId } from '@deepseek-ai/dsh-faberloom-agents'
-import type { BoardStatus, FaberLoomBoardItemId } from '@deepseek-ai/dsh-faberloom-board'
+import { buildApprovalPreview, type BoardStatus, type FaberLoomBoardItemId } from '@deepseek-ai/dsh-faberloom-board'
 import type { ConnectionKind } from '@deepseek-ai/dsh-faberloom-connections'
 import type {} from '@deepseek-ai/dsh-faberloom-access'
 import type {} from '@deepseek-ai/dsh-faberloom-backup'
@@ -1604,6 +1604,33 @@ const CATALOGUE: readonly CatalogueEntry[] = [
         },
       )
       return { id: String(item.id), version: item.version, rowVersion: item.rowVersion, artifactHash: item.artifactHash }
+    },
+  },
+  {
+    definition: {
+      name: 'faberloom_board_approval_preview',
+      description: 'Lee el mínimo de aprobación de una pieza F01: etapa, versión, efectos con destinatario, si se deshace, qué queda escrito, lecturas, huella, motivo de bloqueo y salidas. La huella es la que se envía al aprobar.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string' },
+        },
+      },
+    },
+    run: async (context, ownerId, args, companyId) => {
+      const item = await context.faberloomBoard.get(boardActor(ownerId, companyId), required(args, 'id') as FaberLoomBoardItemId)
+      const last = item.revisions[item.revisions.length - 1]
+      return buildApprovalPreview({
+        id: String(item.id),
+        state: item.state,
+        version: item.version,
+        artifactHash: item.artifactHash,
+        documentRef: last?.documentRef ?? null,
+        stale: item.stale,
+        content: item.content,
+      })
     },
   },
   {

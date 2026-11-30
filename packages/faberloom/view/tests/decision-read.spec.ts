@@ -28,6 +28,14 @@ describe('W1.4a decision reads', () => {
     const preview = buildApprovalPreview(item({ reads: [invalid] }))
     expect(preview.canApprove).toBe(false)
     expect(preview.blockReason).toContain('rol o estado válido')
+    const badStatus = { ...FEEDING_FAILURE, status: 'otro' as never }
+    expect(buildApprovalPreview(item({ reads: [badStatus] })).canApprove).toBe(false)
+  })
+
+  it('marks a non-object read as invalid instead of reading it as a success', () => {
+    const preview = buildApprovalPreview(item({ content: { _approvalEffects: [], _decisionReads: ['basura', null] } }))
+    expect(preview.reads.every(read => read.role === 'invalid' && read.status === 'invalid')).toBe(true)
+    expect(preview.canApprove).toBe(false)
   })
 
   it('records a read as the next version', async () => {

@@ -1451,6 +1451,8 @@ export interface FaberLoomBoardApproveInput {
   readonly expectedArtifactVersion: number
   /** Expected artifact hash. */
   readonly expectedArtifactHash: string
+  /** Fingerprint over the artifact, document, effects, and reads; required for a declared piece. */
+  readonly expectedFingerprint?: string
   /** Ids of failed confirmation controls the human explicitly accepted. */
   readonly confirmations?: readonly string[]
 }

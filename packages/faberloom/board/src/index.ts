@@ -4626,6 +4626,7 @@ export class FaberLoomBoard extends Service {
             state: deadline === null ? 'EJECUCION_PENDIENTE' : 'DELEGADO_EN_VENTANA',
             status: 'in_progress',
             approvedRevision: record.version,
+            approvalEvidence: approvalEvidence(this.actorOf(writer).id, record.version, input.expectedArtifactHash),
             stale: false,
             staleReason: null,
             executionId: identity.executionId,
@@ -6243,6 +6244,9 @@ export class FaberLoomBoard extends Service {
       // not correcting the artifact, is what resolves DESCONOCIDO.
       if (stateOf(current) === 'DESCONOCIDO') {
         throw new Error('faberloom: NO_ACCESS — the item result is unknown and cannot be corrected')
+      }
+      if (stateOf(current) === 'EJECUCION_PENDIENTE' || stateOf(current) === 'DELEGADO_EN_VENTANA') {
+        throw new Error('faberloom: NO_ACCESS — the item is already approved and cannot be corrected')
       }
       const version = current.version + 1
       const evidence = requireEvidence(input.evidence)

@@ -93,6 +93,7 @@ export function harness(board: {
   get(id: string): Promise<StubItem>
   saveEdits(id: string, input: { expectedRowVersion: number; baseVersion: number; changes: Record<string, unknown> }): Promise<StubItem>
   approve(id: string, input: unknown): Promise<unknown>
+  approveWithExecution?(id: string, input: unknown): Promise<unknown>
 }, options: { readonly readOnly?: boolean } = {}) {
   const ctx = {
     faberloomBoard: board,
