@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: proposed · decisiones de producto resueltas (E1–E7); W0.1 cerrada; Fase 0 espera decisión de permisos
+status: proposed · Fase 0: 4 de 7 cerradas (W0.1, W0.3, W0.6, W0.7); W0.2/W0.4/W0.5 esperan gate externo
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -942,11 +942,11 @@ Auditoría completa: `docs/scratch/faberloom-daily-work/e1/contract-audit-w0.md`
 |---|---|---|---|
 | W0.1 | Sí | Cerrada: inventario revisado, 3 hallazgos corregidos | `faberloom-reviewer` |
 | W0.2 | No | Alta de `faberloom-design` (`.opencode` denegado a todos) | CEO, fuera del loop |
-| W0.3 | No | Dueño con `edit` sobre `scripts/faberloom-daily/**`, `package.json` y `.github/workflows`; skills `eval-harness`, `verification-loop`, `ci-cd-and-automation` | CEO, fuera del loop |
+| W0.3 | Sí | Cerrada: registro, validador, 11 pruebas y paso de CI | `faberloom-qa` |
 | W0.4 | Parcial | El guion se escribe; el ensayo necesita `docker` y `ssh`, denegados | CEO o una persona |
 | W0.5 | No | `external_directory` sobre el paquete fuente | CEO, fuera del loop |
-| W0.6 | Hecha | Revisión independiente | `faberloom-reviewer` |
-| W0.7 | Hecha | Revisión independiente | `faberloom-reviewer` |
+| W0.6 | Sí | Cerrada: revisada, con el diff adjunto | `faberloom-reviewer` |
+| W0.7 | Sí | Cerrada: revisada, word-diff adjunto | `faberloom-reviewer` |
 
 **Tres hechos que ordenan el arranque.**
 
@@ -961,6 +961,28 @@ Auditoría completa: `docs/scratch/faberloom-daily-work/e1/contract-audit-w0.md`
 
 La segunda opción tiene menos superficie de riesgo y no retrasa E1. La primera deja las siete olas ejecutables por agentes.
 
+### 14.4 · Decisión de permisos: Fase 0 fuera del loop
+
+**Resuelta el 30-nov-2026.** Se elige la segunda opción.
+
+**Qué se decide.** La Fase 0 la ejecuta la sesión principal con revisión del CEO. El loop de agentes empieza en W1.1, cuando ya existe `requirements.v22.json`. No se amplía `.opencode` para que un agente escriba `lefthook.yml`, `.agents/notes/**` o el código del arnés.
+
+**Fundamento.** Un permiso nuevo queda como precedente y sobrevive a la ola que lo pidió. Y un job de CI sin probar, agregado a `all-checks-passed`, puede bloquear todos los PR del repositorio. Las dos cosas se evitan ejecutando la preparación donde el cambio se puede revisar de punta a punta.
+
+**Qué cambia.** W0.2, W0.4 y W0.5 no se asignan a agentes: se ejecutan por la sesión principal cuando su gate externo esté disponible. W0.1, W0.3, W0.6 y W0.7 quedan cerradas.
+
+**Qué no cambia.** La revisión independiente sigue siendo obligatoria y el autor no firma su propio trabajo. Las puertas humanas de `authorizations.md` siguen intactas.
+
+**Lo que falta para cerrar la Fase 0 completa**, con su gate externo:
+
+| Ola | Gate externo | Quién |
+|---|---|---|
+| W0.2 | «Álvaro acepta la dirección» del contrato de diseño | Álvaro |
+| W0.4 | Un entorno con `docker` y `ssh` para ensayar build, salud y rollback | Alejandro o el laboratorio |
+| W0.5 | Veredicto de Astra sobre las correcciones de capas v0.6 | Astra |
+
+Ninguna de las tres es una decisión de producto ni un permiso de agente: son verificaciones que no se pueden simular desde una sesión de código.
+
 **Límites que este plan declara.**
 
 - No certifica la Consola, un IdP, MinIO desplegado, cuentas de hosts ni producción.
@@ -973,10 +995,10 @@ La segunda opción tiene menos superficie de riesgo y no retrasa E1. La primera 
 
 1. Las decisiones de arranque están resueltas (B, sí, 3). La orden de E1 se emite sobre ellas y la firma se registra en el acta de W0.1.
 2. **W0.1 está cerrada**: `e1/inventory-v22.md` y `e1/baseline-v22.json`, con 31 superficies (13 compatibles, 9 por ajustar, 6 por verificar, 3 por construir). Revisión adversarial en `reviews/W0.1-review-round-1.md`: 3 hallazgos, 3 corregidos, PASS con límites.
-3. **W0.2, W0.3 y W0.5 no arrancan sin una decisión de permisos** (§14.3): el agente que el plan nombra no puede escribir sus rutas. Se resuelve autorizando los seis permisos acotados del §8 de la auditoría, o declarando la Fase 0 fuera del loop.
-4. **W0.3 va antes que cualquier ola de E1.** Sin `requirements.v22.json`, el arnés no puede verificar un cierre: hoy el registro es de la serie O y ningún ID v2.2 existe.
-5. **W0.6 y W0.7 ya están hechas**; esperan revisión independiente, no ejecución.
-6. W0.4 ensaya publicación y rollback en el laboratorio; el ensayo con `docker` y `ssh` lo corre una persona o requiere permiso explícito.
+3. **Decisión de permisos tomada** (§14.4): la Fase 0 se ejecuta fuera del loop; el loop de agentes empieza en W1.1.
+4. **W0.3 cerrada**: registro v2.2 con 40 requisitos de E1, validador, 11 pruebas y paso en el carril `node-24`. Es la puerta de E1: sin ella, un cierre no se puede verificar.
+5. **W0.6 y W0.7 cerradas** tras revisión adversarial, con el diff del hook y el word-diff de las notas adjuntos.
+6. **W0.2, W0.4 y W0.5 siguen abiertas por un gate externo**, no por permisos: aceptación de Álvaro, un entorno con `docker` y `ssh`, y el veredicto de Astra.
 7. Empieza E1 por la contención: W1.1, W1.2 y W1.3. Son las que evitan que algo salga sin permiso.
 8. Sigue W1.4a y W1.4b: el mínimo para aprobar y el contrato por operación.
 9. Sigue W1.5: aislamiento de espacios, con revisión Astra.

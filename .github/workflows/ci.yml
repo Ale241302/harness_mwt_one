@@ -106,6 +106,9 @@ jobs:
           DSH_ARCHIVE_BASE_REF: ${{ github.event.pull_request.base.sha }}
         run: pnpm run check:ci:static
 
+      - name: Check FaberLoom v2.2 harness
+        run: pnpm run check:faberloom-v22
+
   node-24-coverage:
     if: github.event_name == 'pull_request'
     runs-on: >-
