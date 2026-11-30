@@ -47,6 +47,7 @@ function fakeSpaces() {
     listMemory: vi.fn(async () => [
       { id: 'm-a', text: 'memoria A', spaceIds: ['sp-a'] },
       { id: 'm-b', text: 'memoria B', spaceIds: ['sp-b'] },
+      { id: 'm-g', text: 'memoria global', spaceIds: [] },
     ]),
     remember: vi.fn(async () => ({ id: 'm-new', text: 'x' })),
     forgetMemory: vi.fn(async () => true),
@@ -116,7 +117,10 @@ describe('W1.5 Space read isolation in product tools', () => {
     expect(await tools.get('faberloom_spaces_find')!.execute({ query: 'space' } as never, exec as never))
       .toMatchObject({ matches: [{ id: 'sp-a' }] })
     expect(await tools.get('faberloom_spaces_memory_list')!.execute({} as never, exec as never))
-      .toEqual({ entries: [{ id: 'm-a', text: 'memoria A', spaceIds: ['sp-a'] }] })
+      .toEqual({ entries: [
+        { id: 'm-a', text: 'memoria A', spaceIds: ['sp-a'] },
+        { id: 'm-g', text: 'memoria global', spaceIds: [] },
+      ] })
   })
 
   it('refuses memory of another Space and keeps the owner surface outside a Space', async () => {
@@ -185,6 +189,34 @@ describe('W1.5 Space read isolation in product tools', () => {
     expect(spaces.archive).not.toHaveBeenCalled()
     expect(spaces.update).not.toHaveBeenCalled()
     expect(spaces.remember).not.toHaveBeenCalled()
+  })
+
+  it('denies owner-wide writes from a session bound to a Space', async () => {
+    const spaces = fakeSpaces()
+    const memory = fakeMemory()
+    const tools = harness({ faberloomSpaces: spaces, faberloomMemory: memory, faberloomSessionAgent: session })
+    await expect(tools.get('faberloom_spaces_forget')!.execute({ memoryId: 'm-g' } as never, exec as never))
+      .rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_memory_teach')!.execute({
+      scope: 'global', text: 'x', source: 'user',
+    } as never, exec as never)).rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_memory_revoke')!.execute({ id: 't-g' } as never, exec as never))
+      .rejects.toThrow(/dueño/u)
+    await expect(tools.get('faberloom_spaces_update')!.execute({ id: 'sp-a', members: ['x@y.z'] } as never, exec as never))
+      .rejects.toThrow(/dueño/u)
+    expect(spaces.forgetMemory).not.toHaveBeenCalled()
+    expect(spaces.update).not.toHaveBeenCalled()
+  })
+
+  it('denies writes from a mixed build without the writable scope', async () => {
+    const spaces = fakeSpaces()
+    const tools = harness({
+      faberloomSpaces: spaces,
+      faberloomSessionAgent: { readableSpaceIds: async () => new Set(['sp-a']) },
+    })
+    await expect(tools.get('faberloom_spaces_archive')!.execute({ id: 'sp-a' } as never, exec as never))
+      .rejects.toThrow(/escribir|otro espacio/u)
+    expect(spaces.archive).not.toHaveBeenCalled()
   })
 
   it('denies another Space teaching and filters the unscoped list', async () => {

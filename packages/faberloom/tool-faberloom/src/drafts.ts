@@ -657,6 +657,9 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
       }
       | undefined
     if (agent === undefined || service?.readableSpaceIds === undefined) return
+    if (mode === 'write' && service.writableSpaceIds === undefined) {
+      throw new Error('faberloom: no se pudo verificar el ámbito de escritura; la operación se deniega')
+    }
     const ids = mode === 'read'
       ? await service.readableSpaceIds(agent)
       : await service.writableSpaceIds?.(agent)

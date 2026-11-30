@@ -364,6 +364,18 @@ describe('faberloom draft agent tools', () => {
     expect(connections.updateCalls).toHaveLength(0)
   })
 
+  it('denies writing a draft from a mixed build without the writable scope', async () => {
+    const connections = new FakeConnections()
+    const draft = await connections.seed(OWNER, { spaceId: 'space-b' })
+    const tools = toolsFor(connections, {}, CONFIG, {
+      faberloomSessionAgent: { readableSpaceIds: async () => new Set(['space-b']) },
+    })
+    await expect(execute(tools.get('faberloom_email_draft_update')!, {
+      draftId: draft.id, expectedRevision: draft.revision, instruction: 'edit',
+    }, { agent: { session: { id: 's' } } })).rejects.toThrow(/verificar/u)
+    expect(connections.updateCalls).toHaveLength(0)
+  })
+
   it('reads a draft with no Space on the owner-wide surface', async () => {
     const connections = new FakeConnections()
     const draft = await connections.seed(OWNER, { spaceId: null })

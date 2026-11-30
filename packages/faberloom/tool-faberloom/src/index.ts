@@ -754,9 +754,18 @@ export function apply(ctx: Context, config: Config): void {
   async function writableSpaceIds(exec: unknown): Promise<ReadonlySet<string> | undefined> {
     const agent = (exec as { agent?: unknown } | undefined)?.agent
     const service = ctx.get('faberloomSessionAgent') as
-      | { writableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined> }
+      | {
+        readableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined>
+        writableSpaceIds?(agent: unknown): Promise<ReadonlySet<string> | undefined>
+      }
       | undefined
-    if (agent === undefined || service?.writableSpaceIds === undefined) return undefined
+    if (agent === undefined || service?.readableSpaceIds === undefined) return undefined
+    if (service.writableSpaceIds === undefined) {
+      // A mixed build whose session service predates the split: a bound session
+      // must not fall back to the owner surface for writes.
+      const readable = await service.readableSpaceIds(agent)
+      return readable === undefined ? undefined : new Set()
+    }
     return await service.writableSpaceIds(agent)
   }
 
@@ -765,6 +774,18 @@ export function apply(ctx: Context, config: Config): void {
     const ids = await writableSpaceIds(exec)
     if (ids !== undefined && !ids.has(spaceId)) {
       throw new Error('faberloom: el agente no puede escribir datos de otro espacio')
+    }
+  }
+
+  /**
+   * Refuse an owner-wide write from a session bound to a Space: a global memory
+   * entry or teaching reaches every Space, so it belongs to the owner session,
+   * like the personal curated context.
+   */
+  async function requireOwnerSurface(exec: unknown, what: string): Promise<void> {
+    const ids = await writableSpaceIds(exec)
+    if (ids !== undefined) {
+      throw new Error(`faberloom: ${what} solo se escribe desde la sesión del dueño`)
     }
   }
 
@@ -1133,6 +1154,7 @@ export function apply(ctx: Context, config: Config): void {
     execute: async (args, exec) => {
       await requireSpaceWrite(exec, args.id)
       await requireSpaceUpdate(exec, args.id)
+      if (args.members !== undefined) await requireOwnerSurface(exec, 'la membresía de un Space')
       if (args.parentId !== undefined && args.parentId.trim().length > 0) {
         await requireSpaceWrite(exec, args.parentId)
         const binding = await callingBinding(exec)
@@ -1842,6 +1864,7 @@ export function apply(ctx: Context, config: Config): void {
       execute: async (args, exec) => {
         const entry = (await spaces(ctx).listMemory(actor(config))).find(candidate => candidate.id === args.memoryId)
         if (entry !== undefined) {
+          if (entry.spaceIds.length === 0) await requireOwnerSurface(exec, 'la memoria sin Space')
           for (const spaceId of entry.spaceIds) await requireSpaceWrite(exec, String(spaceId))
         }
         const removed = await spaces(ctx).forgetMemory(actor(config), args.memoryId)
@@ -1918,7 +1941,8 @@ export function apply(ctx: Context, config: Config): void {
         render: (_args, value) => [{ type: 'text', text: `Teaching ${value.id} (${value.status}, v${String(value.version)}).` }],
       },
       execute: async (args, exec) => {
-        if (args.spaceId !== undefined) await requireSpaceWrite(exec, args.spaceId)
+        if (args.spaceId === undefined) await requireOwnerSurface(exec, 'una enseñanza global')
+        else await requireSpaceWrite(exec, args.spaceId)
         // The route cannot activate, and an old client that still sends the
         // switch fails loud instead of believing it approved the lesson.
         if ((args as { active?: unknown }).active === true) {
@@ -1962,6 +1986,7 @@ export function apply(ctx: Context, config: Config): void {
           throw new Error('faberloom: only the owner can revoke this teaching')
         }
         if (teaching.spaceId !== null) await requireSpaceWrite(exec, teaching.spaceId)
+        else await requireOwnerSurface(exec, 'una enseñanza global')
         const revoked = await memory(ctx).revokeTeaching(actor(config).id, args.id as FaberLoomTeachingId)
         return { id: revoked.id, status: revoked.status }
       },
