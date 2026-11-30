@@ -17,3 +17,7 @@ A catalog agent with no named subagents can no longer consult another Space's ag
 ## Alternatives considered
 
 Keeping the empty list as "unrestricted" was the status quo and the source of the defect; it makes the absence of a grant indistinguishable from a broad grant. Checking only in the UI was rejected because the MCP and routine routes reach the same tool without a rendered panel. Adding a required third parameter to the public `allowsSubagent` signature was rejected because the generated Cordis API catalog is freshness-gated and its generator is already failing on unrelated type-link debt; the shared rule lives in `subagentGranted` instead.
+
+## Known limits
+
+The Space data surface (`context_*`, `spaces_remember`, `spaces_attach_file`, `spaces_archive`, and reparenting through `spaces_create`/`spaces_update`) has no caller-binding guard, so a Space session can still write or inherit another Space's data. That is data-plane isolation, not delegation authority, and W1.5 owns it together with the strong session binding.
