@@ -102,7 +102,7 @@ const SPACES = {
     return SPACE_RECORD
   }),
   reference: vi.fn(async () => fakeReference('agent-formatos')),
-  list: vi.fn(async () => [{ workspaceId: 'ws-1', agentId: 'agent-caller' }]),
+  list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-1', agentId: 'agent-caller' }]),
 }
 
 const AGENTS = {

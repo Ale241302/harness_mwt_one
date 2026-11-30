@@ -709,9 +709,11 @@ export function apply(ctx: Context, config: Config): void {
       if (authority) {
         throw new Error('faberloom: un agente de un espacio no cambia la autoridad de un agente; hacelo desde la sesión del dueño')
       }
-      const caller = await agents(ctx).getAgent(binding.agentId as FaberLoomAgentId)
-      const callerSpace = binding.spaceId ?? caller.spaceId
-      if (callerSpace === undefined || target.spaceId !== callerSpace) {
+      if (binding.spaceId === undefined) {
+        throw new Error('faberloom: no se pudo verificar el espacio del llamador; la operación se deniega')
+      }
+      if (binding.agentId === targetId) return target
+      if (target.spaceId !== binding.spaceId) {
         throw new Error(`faberloom: el agente ${binding.agentId} no puede actuar sobre un agente de otro espacio`)
       }
       return target
@@ -721,6 +723,18 @@ export function apply(ctx: Context, config: Config): void {
       throw new Error('faberloom: no se pudo verificar que el llamador sea el dueño del agente destino; la operación se deniega')
     }
     return target
+  }
+
+  /**
+   * Refuse editing a Space outside the caller's own when the caller acts as a
+   * Space agent. Content, parents, members, and sources follow the same rule as
+   * the responsible agent; the owner session keeps the full surface.
+   */
+  async function requireSpaceUpdate(exec: unknown, spaceId: string): Promise<void> {
+    const binding = await callingBinding(exec)
+    if (binding !== undefined && binding.spaceId !== spaceId) {
+      throw new Error('faberloom: el agente no puede modificar otro espacio')
+    }
   }
 
   /**
@@ -795,7 +809,10 @@ export function apply(ctx: Context, config: Config): void {
     if (plane === undefined) {
       throw new Error('faberloom: no se pudo verificar la autoridad del llamador; la consulta se deniega')
     }
-    const callerSpace = binding.spaceId ?? caller.spaceId
+    const callerSpace = binding.spaceId
+    if (callerSpace === undefined) {
+      throw new Error('faberloom: no se pudo verificar el espacio del llamador; la consulta se deniega')
+    }
     if (!plane.allowsSubagent(caller, target.id) || !subagentGranted(caller, target.id, target, callerSpace)) {
       throw new Error(`faberloom: el agente ${caller.name} no tiene permitido consultar a ${target.id}`)
     }
@@ -1042,6 +1059,7 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => [{ type: 'text', text: `Updated space ${value.id} to version ${String(value.version)}.` }],
     },
     execute: async (args, exec) => {
+      await requireSpaceUpdate(exec, args.id)
       if (args.agentId !== undefined) await requireSpaceAssignment(exec, args.id, args.agentId)
       const patch: {
         title?: string
@@ -2131,9 +2149,19 @@ export function apply(ctx: Context, config: Config): void {
     },
     execute: async (args, exec) => {
       await requireActingAgent(exec, args.id)
+      const binding = await callingBinding(exec)
+      if (binding !== undefined) {
+        if (args.spaceId !== undefined && args.spaceId !== binding.spaceId) {
+          throw new Error('faberloom: el agente no puede duplicar en otro espacio')
+        }
+        if (binding.spaceId === undefined) {
+          throw new Error('faberloom: no se pudo verificar el espacio del llamador; la duplicación se deniega')
+        }
+      }
+      const spaceId = binding?.spaceId ?? args.spaceId
       const copy = await agents(ctx).duplicateAgent(args.id as FaberLoomAgentId, {
         name: args.name,
-        ...args.spaceId === undefined ? {} : { spaceId: args.spaceId },
+        ...spaceId === undefined ? {} : { spaceId },
         ...args.lessons === undefined ? {} : { lessons: args.lessons },
       })
       return { id: copy.id }

@@ -113,7 +113,7 @@ async function withPlane(options: {
     faberloomSpaces: {
       get: vi.fn(async () => ({ id: 'space-a', title: 'Espacio propio', agentId: targetAgentId, ownerId: 'compras2@sondelsa.com' })),
       reference: vi.fn(async () => reference(targetAgentId)),
-      list: vi.fn(async () => [{ workspaceId: 'ws-a', agentId: options.spacesAgentId ?? 'agent-caller' }]),
+      list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-a', agentId: options.spacesAgentId ?? 'agent-caller' }]),
     },
     faberloomAgents: agents,
     subagents: subs.service,
@@ -172,7 +172,7 @@ describe('W1.1 deny matrix', () => {
       delegate,
     })
     const services = {
-      faberloomSpaces: { list: async () => [{ workspaceId: 'ws-a', agentId: 'agent-caller' }] },
+      faberloomSpaces: { list: async () => [{ id: 'space-a', workspaceId: 'ws-a', agentId: 'agent-caller' }] },
       workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
     }
     const inside = harness(CONFIG, { ...services, faberloomAgents: makeAgents('space-b') })
@@ -213,7 +213,7 @@ describe('W1.1 deny matrix', () => {
     }
     const tools = harness(CONFIG, {
       faberloomAgents: agents,
-      faberloomSpaces: { list: async () => [{ workspaceId: 'ws-a', agentId: 'agent-caller' }] },
+      faberloomSpaces: { list: async () => [{ id: 'space-a', workspaceId: 'ws-a', agentId: 'agent-caller' }] },
       workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
     })
     await expect(tools.get('faberloom_agents_update')!.execute(
@@ -221,6 +221,43 @@ describe('W1.1 deny matrix', () => {
       { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal } as never,
     )).rejects.toThrow('no cambia la autoridad')
     expect(updateAgent).not.toHaveBeenCalled()
+  })
+
+  it('denies duplicating into another Space and pins a same-Space copy', async () => {
+    const duplicateAgent = vi.fn(async () => ({ id: 'copy' }))
+    const agents = {
+      getAgent: vi.fn(async (id: string) => id === 'agent-caller' ? caller('space-a') : target('space-a')),
+      duplicateAgent,
+    }
+    const tools = harness(CONFIG, {
+      faberloomAgents: agents,
+      faberloomSpaces: { list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-a', agentId: 'agent-caller' }]) },
+      workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
+    })
+    const exec = { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal }
+    await expect(tools.get('faberloom_agents_duplicate')!.execute(
+      { id: 'agent-target', name: 'copia', spaceId: 'space-b' } as never, exec as never,
+    )).rejects.toThrow('no puede duplicar en otro espacio')
+    await expect(tools.get('faberloom_agents_duplicate')!.execute(
+      { id: 'agent-target', name: 'copia' } as never, exec as never,
+    )).resolves.toMatchObject({ id: 'copy' })
+    expect(duplicateAgent).toHaveBeenCalledWith('agent-target', expect.objectContaining({ spaceId: 'space-a' }))
+  })
+
+  it('denies editing another Space content, not just its responsible agent', async () => {
+    const update = vi.fn()
+    const tools = harness(CONFIG, {
+      faberloomSpaces: {
+        update,
+        list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-a', agentId: 'agent-caller' }]),
+      },
+      workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
+    })
+    await expect(tools.get('faberloom_spaces_update')!.execute(
+      { id: 'space-b', title: 'otro' } as never,
+      { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal } as never,
+    )).rejects.toThrow('no puede modificar otro espacio')
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('resolves only one unambiguous caller binding, including a subdirectory', () => {
@@ -237,10 +274,10 @@ describe('W1.1 deny matrix', () => {
     ], [{ id: 'ws-1', path: '/home/space-a' }], '/home/space-a')).toBeUndefined()
   })
 
-  it('denies reassigning another Space\'s responsible agent', async () => {
+  it('denies reassigning a responsible agent that belongs to another Space', async () => {
     const update = vi.fn()
     const spaces = {
-      get: vi.fn(async () => ({ id: 'space-b', agentId: 'agent-b1' })),
+      get: vi.fn(async () => ({ id: 'space-a', agentId: 'agent-a1' })),
       update,
       list: vi.fn(async () => [{ id: 'space-a', workspaceId: 'ws-a', agentId: 'agent-caller' }]),
     }
@@ -251,9 +288,9 @@ describe('W1.1 deny matrix', () => {
       workspaceRegistry: { list: () => [{ id: 'ws-a', path: CWD }] },
     })
     await expect(tools.get('faberloom_spaces_update')!.execute(
-      { id: 'space-b', agentId: 'agent-b1' } as never,
+      { id: 'space-a', agentId: 'agent-b1' } as never,
       { agent: { id: 'p', session: { header: { cwd: CWD } } }, signal: new AbortController().signal } as never,
-    )).rejects.toThrow('no puede cambiar el responsable de otro espacio')
+    )).rejects.toThrow('el agente indicado pertenece a otro espacio')
     expect(update).not.toHaveBeenCalled()
   })
 

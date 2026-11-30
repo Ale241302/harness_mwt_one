@@ -11,7 +11,8 @@
 - `allowsSubagent` responde solo la pregunta de lista; las rutas runtime pasan el destino resuelto.
 - `faberloom_spaces_ask` y `faberloom_spaces_followup` resuelven el agente destino antes de leer su contexto y deniegan si no pueden verificar el Space del llamador.
 - Las tools de acción (`agents_delegate`, `_execute_tool`, `_run_subagent`, `_update`, `_duplicate`, `_deactivate`) confinan al llamador a su Space; un agente de Space no cambia campos de autoridad ni crea agentes con autoridad o en otro Space.
-- `faberloom_spaces_update` no reasigna el agente responsable de otro Space ni acepta un agente que pertenece a otro Space.
+- `faberloom_spaces_update` no reasigna el agente responsable de otro Space ni acepta un agente que pertenece a otro Space; tampoco edita contenido (`title`, `context`, `sources`, `parentId`, `members`, `excluded`) de otro Space desde una sesión de Space.
+- `faberloom_agents_duplicate` no escribe en otro Space: la copia queda en el Space del llamador.
 - La consulta resuelve el Space del llamador aunque su agente sea detached (sembrado o global asignado al Space); no basta con que el destino esté en su lista.
 - `spaces_ask` no sustituye el agente responsable de un Space que ya lo tiene.
 - `resolveCallerAgentId` exige un único workspace (o el más profundo) y un único Space; normaliza separador final y mayúsculas en Windows.
@@ -30,10 +31,13 @@
 | Sesión sin `cwd` o con `cwd` fuera de un área | Consultar cualquier agente | Tool / flujo / rutina | `no se pudo verificar el espacio del llamador` |
 | Despliegue con Spaces y sin plano | Consultar | Tool | `no se pudo verificar la autoridad del llamador` |
 | Agente del Space A | Mutar un agente del Space B | Tool | `no puede actuar sobre un agente de otro espacio` |
-| Agente del Space A | Reasignar el responsable del Space B | Tool | `no puede cambiar el responsable de otro espacio` |
+| Agente del Space A | Reasignar el responsable del Space B | Tool | `no puede modificar otro espacio` |
+| Agente del Space A | Asignar al Space A un agente del Space B | Tool | `el agente indicado pertenece a otro espacio` |
 | Agente del Space A | Crear un agente en B o con `webAccess`/`tools`/`policy` | Tool | `no puede crear agentes en otro espacio` / `no crea agentes con autoridad` |
 | Agente detached asignado al Space A | Consultar un agente del Space B | Tool | `no tiene permitido consultar` |
 | Agente de Space | Sustituir el responsable de un Space que ya lo tiene | Tool | `no se puede sustituir el agente responsable` |
+| Agente del Space A | Duplicar un agente del Space A hacia el Space B | Tool | `no puede duplicar en otro espacio` |
+| Agente del Space A | Editar título, contexto o padre del Space B | Tool | `no puede modificar otro espacio` |
 | Agente de Space | Cambiar `tools`/`webAccess`/`mcp`/`subagents`/`policy` | Tool | `no cambia la autoridad de un agente` |
 | Token MCP del Space A | Desactivar un agente del Space B | MCP | `the token is scoped to another Space` |
 | Personal (sin Space) | Mutar un agente detached propio o global | Tool | Permitido |
