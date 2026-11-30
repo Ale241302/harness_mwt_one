@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto'
 import { buildApprovalPreview, approvalItemOf, effectsOf, readsOf, APPROVAL_EFFECTS_KEY, DECISION_READS_KEY } from './approval.ts'
 import type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.ts'
-import type { OperationAggregate, OperationRecord } from '@deepseek-ai/dsh-faberloom-board'
+import type { OperationAggregate, OperationRecord } from './operations.ts'
 export type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.ts'
 import { fetchEmailImage } from './email-image.ts'
 import { MailAgentSessions, restrictDraftAgentTools } from './mail-agent.ts'

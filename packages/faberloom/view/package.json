@@ -34,6 +34,10 @@
       "types": "./lib/types/approval.d.ts",
       "default": "./lib/types/approval.js"
     },
+    "./operations": {
+      "types": "./lib/types/operations.d.ts",
+      "default": "./lib/types/operations.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
