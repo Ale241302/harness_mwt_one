@@ -101,7 +101,9 @@ describe('FaberLoomBoard W1.6 suspensión por incidente', () => {
     // K1 -> K2 -> K1: the second K1 is the same incident and writes nothing.
     expect(again.rowVersion).toBe(second.rowVersion)
     expect(again.incidentKey).toBe('inc-2')
-    expect(again.suspendedAt).toBe(first.suspendedAt)
+    expect(again.suspendedAt).toBe(second.suspendedAt)
+    expect(again.suspensions[0]?.at).toBe(first.suspendedAt)
+    expect(again.suspensions.map(entry => entry.key)).toEqual(['inc-1', 'inc-2'])
     expect(again.events.filter(event => event.command === 'suspend_incident')).toHaveLength(2)
   })
 
@@ -117,9 +119,35 @@ describe('FaberLoomBoard W1.6 suspensión por incidente', () => {
     expect(released.state).toBe('PENDIENTE_CRITERIO')
     expect(released.incidentKey).toBeNull()
     expect(released.suspendedAt).toBeNull()
+    expect(released.suspensions.map(entry => entry.key)).toEqual(['inc-1'])
     // Releasing twice writes nothing and keeps the incident history.
     expect(again.rowVersion).toBe(released.rowVersion)
     expect(released.events.filter(event => event.command === 'suspend_incident')).toHaveLength(1)
+  })
+
+  it('suspends again with the same key after a release', async () => {
+    const harness = await bootBoard()
+    const item = await oneItem(harness.board)
+    await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo salió dos veces')
+    await harness.board.releaseIncident(ACTOR_A, item.id)
+
+    const again = await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo volvió a salir dos veces')
+
+    expect(again.state).toBe('SUSPENDIDO')
+    expect(again.incidentKey).toBe('inc-1')
+    expect(again.suspensions.filter(entry => entry.key === 'inc-1')).toHaveLength(2)
+  })
+
+  it('keeps a decision written while the item was suspended', async () => {
+    const harness = await bootBoard()
+    const item = await oneItem(harness.board)
+    const suspended = await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo salió dos veces')
+    await harness.board.discard(ACTOR_A, item.id, { expectedRowVersion: suspended.rowVersion, reason: 'ERROR_ORIGEN' })
+
+    const released = await harness.board.releaseIncident(ACTOR_A, item.id)
+
+    expect(released.state).toBe('DESCARTADO')
+    expect(released.incidentKey).toBeNull()
   })
 })
 

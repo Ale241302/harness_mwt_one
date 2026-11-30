@@ -480,6 +480,8 @@ export interface FaberLoomBoardItem {
   readonly incidentKey: string | null
   /** Instant the current incident suspended the item, or null. */
   readonly suspendedAt: string | null
+  /** Every incident that suspended the item, oldest first; the same key may recur after a release. */
+  readonly suspensions: readonly { readonly key: string; readonly at: string }[]
   /** Current revision number. */
   readonly version: number
   /** Optimistic concurrency token. */

@@ -47,9 +47,9 @@ export interface IncidentBoard {
 
 /** What one incident path returns to its caller. */
 export interface IncidentSuspensionResult {
-  /** The durable notice, reused while unread. */
-  readonly notice: FaberLoomNotice
-  /** True when the item was not already suspended by this incident key before the command. */
+  /** The durable notice, reused while unread; null when no suspension happened. */
+  readonly notice: FaberLoomNotice | null
+  /** True when this call suspended the item (it was not already suspended by this key). */
   readonly suspensionIsNew: boolean
 }
 
@@ -79,7 +79,11 @@ export async function suspendForIncident(
   if (key === '') throw new Error('faberloom: an incident needs an incident key')
   const reader: BoardActor = typeof actor === 'string' ? { id: actor } : actor
   const before = await board.get(reader, itemId)
-  await board.suspendForIncident(actor, itemId, key, reason)
+  const after = await board.suspendForIncident(actor, itemId, key, reason)
+  const suspended = after.state === SUSPENDED && after.incidentKey === key
+  // Only a real suspension raises a notice: an old key whose item was released
+  // must not tell the owner that the work was suspended again.
+  if (!suspended) return { notice: null, suspensionIsNew: false }
   const notice = await notices.raiseIncident({
     ownerId: before.ownerId,
     incidentKey: key,

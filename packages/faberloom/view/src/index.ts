@@ -9488,7 +9488,7 @@ export class FaberLoomViewService extends TypertRemoteService {
     incidentKey: string,
     reason: string,
   ): Promise<{
-    readonly notice: FaberLoomIncidentNotice
+    readonly notice: FaberLoomIncidentNotice | null
     readonly suspensionIsNew: boolean
     readonly operations: readonly OperationRecord[]
     readonly aggregates: readonly OperationAggregate[]
@@ -9533,8 +9533,19 @@ export class FaberLoomViewService extends TypertRemoteService {
     readonly aggregates: readonly OperationAggregate[]
   }> {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot release an incident')
-    await this.ctx.faberloomBoard.get(this.actor(), itemId as FaberLoomBoardItemId)
+    const item = await this.ctx.faberloomBoard.get(this.actor(), itemId as FaberLoomBoardItemId)
     await this.ctx.faberloomBoard.releaseIncident(this.actor(), itemId as FaberLoomBoardItemId)
+    // The containment is over: the owner's open incident notice must stop
+    // pointing at a work that is running again.
+    const notices = this.ctx.get('faberloomNotices')
+    if (notices !== undefined) {
+      const unread = await notices.list(item.ownerId, { unreadOnly: true })
+      for (const notice of unread) {
+        if (notice.kind === 'incident' && notice.itemId === itemId) {
+          await notices.markRead(item.ownerId, notice.id)
+        }
+      }
+    }
     return await this.boardOperations(itemId)
   }
 

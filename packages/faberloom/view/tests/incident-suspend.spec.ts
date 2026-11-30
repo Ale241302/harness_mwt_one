@@ -54,6 +54,7 @@ function boardDouble() {
     { id: SECOND_ITEM, ownerId: OWNER, state: 'PENDIENTE_CRITERIO', suspendedAt: null, incidentKey: null },
   ]])
   const suspensions: { readonly key: string; readonly at: string }[] = []
+  const history = new Map<string, string[]>()
   const get = vi.fn(async (_actor: BoardActor, id: FaberLoomBoardItemId): Promise<IncidentBoardItem> => {
     const item = items.get(id)
     if (item === undefined) throw new Error('board item missing')
@@ -67,15 +68,22 @@ function boardDouble() {
   ): Promise<IncidentBoardItem> => {
     const current = items.get(id)
     if (current === undefined) throw new Error('board item missing')
-    if (!suspensions.some(entry => entry.key === incidentKey)) {
-      suspensions.push({ key: incidentKey, at: STAMP })
+    if (!(current.state === 'SUSPENDIDO' && current.incidentKey === incidentKey)
+      && !(current.state === 'SUSPENDIDO' && (history.get(id) ?? []).includes(incidentKey))) {
+      suspensions.push({ key: `${id}\u0000${incidentKey}`, at: STAMP })
       items.set(id, { ...current, state: 'SUSPENDIDO', suspendedAt: STAMP, incidentKey })
+      history.set(id, [...history.get(id) ?? [], incidentKey])
     }
     const next = items.get(id)
     if (next === undefined) throw new Error('board item missing')
     return { state: next.state, incidentKey: next.incidentKey, ownerId: next.ownerId }
   })
-  return { get, suspendForIncident, items, suspensions }
+  const releaseIncident = vi.fn(async (_writer: BoardWriter, id: FaberLoomBoardItemId): Promise<void> => {
+    const current = items.get(id)
+    if (current === undefined) throw new Error('board item missing')
+    items.set(id, { ...current, state: 'PENDIENTE_CRITERIO', suspendedAt: null, incidentKey: null })
+  })
+  return { get, suspendForIncident, releaseIncident, items, suspensions }
 }
 
 describe('suspendForIncident', () => {
@@ -90,6 +98,7 @@ describe('suspendForIncident', () => {
     expect(second.suspensionIsNew).toBe(false)
     expect(board.suspensions).toHaveLength(1)
     expect(board.suspendForIncident).toHaveBeenCalledTimes(2)
+    if (first.notice === null || second.notice === null) throw new Error('expected notices')
     expect(second.notice.id).toBe(first.notice.id)
     expect(await notices.list(OWNER)).toHaveLength(1)
   })
@@ -102,6 +111,7 @@ describe('suspendForIncident', () => {
     const second = await suspendForIncident(board, notices, OWNER, ITEM, SECOND_KEY, REASON)
 
     expect(second.suspensionIsNew).toBe(true)
+    if (first.notice === null || second.notice === null) throw new Error('expected notices')
     expect(second.notice.id).not.toBe(first.notice.id)
     expect(board.suspensions).toHaveLength(2)
     expect(await notices.list(OWNER)).toHaveLength(2)
@@ -114,10 +124,37 @@ describe('suspendForIncident', () => {
     const first = await suspendForIncident(board, notices, OWNER, ITEM, FIRST_KEY, REASON)
     const second = await suspendForIncident(board, notices, OWNER, SECOND_ITEM, FIRST_KEY, REASON)
 
+    if (first.notice === null || second.notice === null) throw new Error('expected notices')
     expect(second.notice.id).not.toBe(first.notice.id)
     expect(first.notice.itemId).toBe(ITEM)
     expect(second.notice.itemId).toBe(SECOND_ITEM)
     expect(await notices.list(OWNER)).toHaveLength(2)
+  })
+
+  it('does not raise a notice when the key was released and nothing suspended', async () => {
+    const { notices } = await harness()
+    const board = boardDouble()
+    const first = await suspendForIncident(board, notices, OWNER, ITEM, FIRST_KEY, REASON)
+    expect(first.notice).not.toBeNull()
+    if (first.notice !== null) await notices.markRead(OWNER, first.notice.id)
+    const released = board.items.get(ITEM)
+    if (released === undefined) throw new Error('missing item')
+    board.items.set(ITEM, { ...released, state: 'PENDIENTE_CRITERIO', incidentKey: null, suspendedAt: null })
+
+    // A key whose item is live again is a real incident and suspends it; the
+    // notice is new because the previous one was read.
+    const again = await suspendForIncident(board, notices, OWNER, ITEM, FIRST_KEY, REASON)
+    expect(again.suspensionIsNew).toBe(true)
+    expect(again.notice).not.toBeNull()
+
+    // When the item is already suspended by another key, an old key writes
+    // nothing and must not raise a notice.
+    const other = await suspendForIncident(board, notices, OWNER, ITEM, SECOND_KEY, REASON)
+    expect(other.notice).not.toBeNull()
+    if (other.notice !== null) await notices.markRead(OWNER, other.notice.id)
+    const stale = await suspendForIncident(board, notices, OWNER, ITEM, FIRST_KEY, REASON)
+    expect(stale.suspensionIsNew).toBe(false)
+    expect(stale.notice).toBeNull()
   })
 
   it('attributes the notice to the item owner, not to the actor who suspended it', async () => {
@@ -135,6 +172,7 @@ describe('suspendForIncident', () => {
     const board = boardDouble()
 
     const { notice } = await suspendForIncident(board, notices, OWNER, ITEM, FIRST_KEY, REASON)
+    if (notice === null) throw new Error('expected an incident notice')
 
     expect(notice.kind).toBe('incident')
     expect(notice.incidentKey).toBe(FIRST_KEY)
@@ -187,11 +225,16 @@ describe('suspendForIncident', () => {
     const view = new FaberLoomViewService(ctx, { ownerId: OWNER, role: 'admin', readOnly: false })
 
     const first = await view.boardSuspendForIncident(ITEM, FIRST_KEY, REASON)
+    if (first.notice === null) throw new Error('expected an incident notice')
     expect(first.notice.actions.map(action => action.id)).toEqual(['view-details'])
     expect((await view.boardIncidentNotices()).map(notice => notice.id)).toEqual([first.notice.id])
 
     const second = await view.boardSuspendForIncident(ITEM, FIRST_KEY, REASON)
+    if (second.notice === null) throw new Error('expected the reused notice')
     expect(second.notice.id).toBe(first.notice.id)
     expect(await view.boardIncidentNotices()).toHaveLength(1)
+
+    await view.boardReleaseIncident(ITEM)
+    expect(await view.boardIncidentNotices()).toEqual([])
   })
 })

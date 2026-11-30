@@ -400,7 +400,7 @@ const EFFECT_CONSUMER = 'faberloom-effect-consumer'
  * (W-03, W-40, W-55, W-76). `DESCONOCIDO` belongs here: the effect may already
  * have happened, so the item must stay traceable.
  */
-const NOT_SUBSTITUTABLE: readonly BoardState[] = ['ITERANDO', 'EJECUCION_PENDIENTE', 'DESCONOCIDO']
+const NOT_SUBSTITUTABLE: readonly BoardState[] = ['ITERANDO', 'EJECUCION_PENDIENTE', 'DESCONOCIDO', 'SUSPENDIDO']
 
 /** Reference kinds the board records a tenant claim for. */
 type ReferenceKind = 'run' | 'execution' | 'account'
@@ -507,6 +507,9 @@ const MAX_INCIDENT_KEY = 200
 
 /** Cap on the incident reason a caller may send; the text reaches the notice. */
 const MAX_INCIDENT_REASON = 2_000
+
+/** Cap on the suspension history one item keeps; the latest incidents survive. */
+const MAX_INCIDENT_HISTORY = 50
 
 /**
  * The persisted state, falling back to the legacy status for old records. An
@@ -728,7 +731,7 @@ function toItem(id: FaberLoomBoardItemId, record: BoardItemRecord): FaberLoomBoa
   const content = revisionContent(record.revisions[record.revisions.length - 1])
   // The approval evidence stays internal: the public item already exposes the
   // decision through `state`, and the evidence names the approving actor.
-  const { approvalEvidence: _approvalEvidence, ...rest } = record
+  const { approvalEvidence: _approvalEvidence, suspendedFrom: _suspendedFrom, ...rest } = record
   return {
     id,
     ...rest,
@@ -6476,12 +6479,14 @@ export class FaberLoomBoard extends Service {
     }
     const current = await this.requireItem(id)
     this.authorizeWrite(current, writer)
-    if (current.incidentKey === key && stateOf(current) === 'SUSPENDIDO') return toItem(id, current)
-    // The key is idempotent for the life of the item: a K1 -> K2 -> K1 sequence
-    // returns the first K1 suspension instead of writing a third event.
-    if (current.suspensions.some(entry => entry.key === key)) return toItem(id, current)
+    const suspended = stateOf(current) === 'SUSPENDIDO'
+    if (suspended && current.incidentKey === key) return toItem(id, current)
+    // While another incident is active, an older key is already recorded and
+    // must not rewrite the item. After a release the work is live again, so the
+    // same key suspends it once more and the history keeps both instants.
+    if (suspended && current.suspensions.some(entry => entry.key === key)) return toItem(id, current)
     return await this.mutate(writer, id, 'suspend_incident', (record) => {
-      if (record.suspensions.some(entry => entry.key === key)) return record
+      if (stateOf(record) === 'SUSPENDIDO' && record.suspensions.some(entry => entry.key === key)) return record
       const at = new Date().toISOString()
       const before = stateOf(record)
       return {
@@ -6490,7 +6495,7 @@ export class FaberLoomBoard extends Service {
         status: legacyStatusOf('SUSPENDIDO'),
         incidentKey: key,
         suspendedAt: at,
-        suspensions: [...record.suspensions, { key, at }],
+        suspensions: [...record.suspensions, { key, at }].slice(-MAX_INCIDENT_HISTORY),
         suspendedFrom: record.suspendedFrom ?? (before === 'SUSPENDIDO' ? 'PENDIENTE_CRITERIO' : before),
       }
     }, { reason: detail })
@@ -6506,11 +6511,17 @@ export class FaberLoomBoard extends Service {
    * @returns the item after the command, unchanged when it was not suspended.
    */
   async releaseIncident(writer: BoardWriter, id: FaberLoomBoardItemId): Promise<FaberLoomBoardItem> {
+    this.requireHumanWriter(writer)
     const current = await this.requireItem(id)
     this.authorizeWrite(current, writer)
     if (current.incidentKey === null && current.suspendedAt === null) return toItem(id, current)
     return await this.mutate(writer, id, 'release_incident', (record) => {
-      const restored = record.suspendedFrom === null ? 'PENDIENTE_CRITERIO' : record.suspendedFrom as BoardState
+      // Another command may have written the work while it was suspended; the
+      // release clears the incident but keeps that later decision.
+      const persisted = record.state as BoardState | null
+      const restored = record.state === 'SUSPENDIDO' || persisted === null
+        ? (record.suspendedFrom === null ? 'PENDIENTE_CRITERIO' : record.suspendedFrom as BoardState)
+        : persisted
       return {
         ...record,
         state: restored,

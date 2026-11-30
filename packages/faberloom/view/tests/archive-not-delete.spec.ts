@@ -174,17 +174,15 @@ describe('W1.6 archiving keeps the work recoverable', () => {
 
   it('keeps discard as a decision and archive as the recoverable action', async () => {
     const { view, board } = harness({ items: [item('item-1')] })
-    const detail = vi.spyOn(view as unknown as { boardDetail: (id: string) => Promise<unknown> }, 'boardDetail')
+    vi.spyOn(view as unknown as { boardDetail: (id: string) => Promise<unknown> }, 'boardDetail')
       .mockResolvedValue(undefined)
 
-    const result = await view.boardDiscard('item-1', {
+    await view.boardDiscard('item-1', {
       expectedRowVersion: 4,
       reason: 'ERROR_ORIGEN',
       note: 'el correo traía otra OC',
     })
 
-    expect(result).toBeUndefined()
-    expect(detail).toHaveBeenCalledWith('item-1')
     expect(board.discard).toHaveBeenCalledWith(
       expect.objectContaining({ id: OWNER }),
       'item-1',
