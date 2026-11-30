@@ -3992,7 +3992,7 @@ describe('mesa traceability (W criteria)', () => {
     expect(boardDiscard).not.toHaveBeenCalled()
 
     const panel = select.closest('section') as HTMLElement
-    fireEvent.click(within(panel).getByRole('button', { name: faberloomEn['action.discard'] }))
+    fireEvent.click(within(panel).getByRole('button', { name: faberloomEn['action.archive'] }))
     await waitFor(() => { expect(boardDiscard).toHaveBeenCalledTimes(1) })
   })
 
@@ -4011,7 +4011,7 @@ describe('mesa traceability (W criteria)', () => {
     // The command button is a native, enabled button, which is what puts it in
     // the tab order after the reason.
     const button = within(select.closest('section') as HTMLElement)
-      .getByRole('button', { name: faberloomEn['action.discard'] }) as HTMLButtonElement
+      .getByRole('button', { name: faberloomEn['action.archive'] }) as HTMLButtonElement
     expect(button.disabled).toBe(false)
     expect(button.tabIndex).toBe(0)
   })

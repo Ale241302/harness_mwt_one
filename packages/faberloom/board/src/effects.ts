@@ -288,6 +288,7 @@ export function effectCommandFor(outcome: BoardEffectOutcome): string {
 export function legacyStatusOf(state: BoardState): BoardStatus {
   if (state === 'EJECUTADO' || state === 'DESCARTADO' || state === 'SUSTITUIDO') return 'completed'
   if (state === 'DESCONOCIDO' || state === 'ERROR_RECUPERABLE' || state === 'ERROR_SIN_SALIDA') return 'failed'
+  if (state === 'SUSPENDIDO') return 'needs_review'
   if (state === 'APROBADO') return 'approved'
   if (state === 'PENDIENTE_CRITERIO') return 'waiting_approval'
   return 'in_progress'

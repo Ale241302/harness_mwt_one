@@ -1,0 +1,116 @@
+/**
+ * W1.6: the board archives instead of deleting, and a grave incident suspends
+ * an item once per incident key. Every case proves one behavior the Mesa relies
+ * on, and none of them reaches the UI package.
+ */
+import { describe, expect, it } from 'vitest'
+import { ACTOR_A, ACTOR_B, COMPANY_A, bootBoard } from './helpers/harness.ts'
+import type { FaberLoomBoard, FaberLoomBoardItem } from '../src/index.ts'
+
+/**
+ * Create one item for `ACTOR_A` and nothing else, so a listing assertion counts
+ * exactly the row under test.
+ * @param board - the booted board.
+ * @returns the created item.
+ */
+async function oneItem(board: FaberLoomBoard): Promise<FaberLoomBoardItem> {
+  return await board.create(ACTOR_A, {
+    title: 'Proforma PF 9001-2026',
+    summary: 'Borrador listo para revisión',
+    evidence: ['oc:9001-2026'],
+    companyId: COMPANY_A,
+  })
+}
+
+describe('FaberLoomBoard W1.6 archivar en lugar de borrar', () => {
+  it('hides an archived item from the list and returns it through the archive query', async () => {
+    const harness = await bootBoard()
+    const item = await oneItem(harness.board)
+
+    await harness.board.archiveItem(ACTOR_A, item.id, 'duplicada')
+
+    expect(await harness.board.list(ACTOR_A)).toEqual([])
+    const archived = await harness.board.listArchived(ACTOR_A)
+    expect(archived).toHaveLength(1)
+    expect(archived[0]).toMatchObject({
+      id: item.id,
+      archivedAt: expect.any(String) as string,
+      archivedReason: 'duplicada',
+    })
+    // The row and its history survive: archiving is not deleting.
+    const stored = await harness.board.get(ACTOR_A, item.id)
+    expect(stored.revisions).toHaveLength(1)
+    expect(stored.events.map(event => event.command)).toEqual(['submit', 'archive'])
+  })
+
+  it('restores an item twice without breaking the second call', async () => {
+    const harness = await bootBoard()
+    const item = await oneItem(harness.board)
+    await harness.board.archiveItem(ACTOR_A, item.id, 'duplicada')
+
+    const first = await harness.board.restoreItem(ACTOR_A, item.id)
+    const second = await harness.board.restoreItem(ACTOR_A, item.id)
+
+    expect(first.archivedAt).toBeNull()
+    expect(second).toMatchObject({ archivedAt: null, archivedReason: null })
+    // The repeated restore wrote nothing: same row token, no extra event.
+    expect(second.rowVersion).toBe(first.rowVersion)
+    expect(second.events.map(event => event.command)).toEqual(['submit', 'archive', 'restore'])
+    expect((await harness.board.list(ACTOR_A)).map(row => row.id)).toEqual([item.id])
+    expect(await harness.board.listArchived(ACTOR_A)).toEqual([])
+  })
+})
+
+describe('FaberLoomBoard W1.6 suspensión por incidente', () => {
+  it('suspends once for one incident key', async () => {
+    const harness = await bootBoard()
+    const item = await oneItem(harness.board)
+
+    const first = await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo salió dos veces')
+    const second = await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'Otra redacción del mismo incidente')
+
+    expect(first.state).toBe('SUSPENDIDO')
+    expect(second.state).toBe('SUSPENDIDO')
+    expect(second.incidentKey).toBe('inc-1')
+    // One suspension: the instant does not move and no second write is committed.
+    expect(second.suspendedAt).toBe(first.suspendedAt)
+    expect(second.rowVersion).toBe(first.rowVersion)
+    expect(second.events.filter(event => event.command === 'suspend_incident')).toHaveLength(1)
+  })
+
+  it('suspends again for a different incident key', async () => {
+    const harness = await bootBoard()
+    const item = await oneItem(harness.board)
+
+    const first = await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo salió dos veces')
+    const second = await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-2', 'El stock quedó reservado')
+
+    expect(second.incidentKey).toBe('inc-2')
+    expect(second.rowVersion).toBe(first.rowVersion + 1)
+    expect(second.events.filter(event => event.command === 'suspend_incident')).toHaveLength(2)
+  })
+})
+
+describe('FaberLoomBoard W1.6 autorización y camino de borrado', () => {
+  it('denies archiving an item that belongs to another owner', async () => {
+    const harness = await bootBoard()
+    const item = await oneItem(harness.board)
+
+    await expect(harness.board.archiveItem(ACTOR_B, item.id, 'ajena')).rejects.toThrow('NO_ACCESS')
+    expect((await harness.board.get(ACTOR_A, item.id)).archivedAt).toBeNull()
+    expect(await harness.board.listArchived(ACTOR_A)).toEqual([])
+  })
+
+  it('removes an item by archiving it, never by destroying the row', async () => {
+    const harness = await bootBoard()
+    const item = await oneItem(harness.board)
+
+    expect(await harness.board.remove(ACTOR_A, item.id)).toBe(true)
+
+    expect(await harness.board.list(ACTOR_A)).toEqual([])
+    expect((await harness.board.listArchived(ACTOR_A)).map(row => row.id)).toEqual([item.id])
+    const stored = await harness.board.get(ACTOR_A, item.id)
+    expect(stored.archivedAt).not.toBeNull()
+    expect(stored.revisions).toHaveLength(1)
+  })
+})

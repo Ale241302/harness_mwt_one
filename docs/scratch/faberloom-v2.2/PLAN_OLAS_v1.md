@@ -995,7 +995,7 @@ Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
 | W1.4a | **CLOSED** | Mínimo, huella y lectura que decide; dos entradas de aprobación guardadas | `evidence/W1.4a/approval.md` |
 | W1.4b | **CLOSED** | Ledger de intento/resultado por destinatario, siete estados, agregado durable, cinco escenarios | `evidence/W1.4b/operation.md` |
 | W1.5 | **CLOSED** | Procedencia durable de sesión leída antes de `cwd`; cuarentena que corta el pipeline; ámbito de lectura por sesión y escritura por subárbol; concesiones de solo lectura; menciones, borradores, catálogo de agentes y tools de operador confinados; matriz A1/A2/B1 | `evidence/W1.5/space.md` |
-| W1.6 | Pendiente | Mesa, archivar e incidente | Contrato por escribir |
+| W1.6 | En revisión | Mesa con una tarjeta por trabajo y Space correcto o «por confirmar»; archivar recuperable; suspensión idempotente por incidente y aviso «Ver qué pasó» sin «Contener» | `evidence/W1.6/mesa.md` |
 | W1.7 | Pendiente | «¿Dónde quedó?» con filas de E1 | Contrato por escribir |
 | W1.8 | Pendiente | Cierre de E1 | Contrato por escribir |
 

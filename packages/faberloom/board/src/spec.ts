@@ -88,6 +88,14 @@ export const boardItemRecord = z.object({
   ]),
   /** Persisted WorkLoom state; null only in records written before E10. */
   state: z.string().nullable().default(null),
+  /** Instant the item was archived, or null while it is live. Archiving never deletes (W1.6). */
+  archivedAt: z.string().nullable().default(null),
+  /** Why the item was archived, or null. */
+  archivedReason: z.string().nullable().default(null),
+  /** Incident that suspended the item, or null while no incident did (W1.6). */
+  incidentKey: z.string().nullable().default(null),
+  /** Instant the current incident suspended the item, or null. */
+  suspendedAt: z.string().nullable().default(null),
   /** Optimistic concurrency token. */
   rowVersion: z.number().default(1),
   severity: z.union([z.literal('LOW'), z.literal('MEDIUM'), z.literal('HIGH'), z.literal('CRITICAL')]).nullable().default(null),

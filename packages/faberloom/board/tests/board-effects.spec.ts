@@ -1271,12 +1271,15 @@ describe('FaberLoomBoard E15 reservation recovery', () => {
   })
 
   it('leaves a reservation younger than the lease', async () => {
-    const harness = await bootBoard({ board: { effectReversalWindowMs: {} } })
-    const item = await effectItem(harness)
-    const accepted = await accept(harness.board, item)
-    const key = accepted.item.effectKey ?? ''
-    // The item goes away, so only the lease keeps the row from being swept.
-    await harness.board.remove(ACTOR_A, item.id)
+    const pool = new MemoryMediaPool()
+    const key = 'b'.repeat(64)
+    const at = new Date().toISOString()
+    // The row names an item no store holds, so only the lease keeps it from
+    // being swept; the board itself never deletes an item (W1.6).
+    await seedRawEffectRow(pool, 'effect_reservations', `${COMPANY_A}:${key}`, manualReservation(key, 'RESERVADA', {
+      createdAt: at, updatedAt: at, itemId: 'missing-item', executionId: 'exec-missing',
+    }))
+    const harness = await bootBoard({ pool, board: { effectReversalWindowMs: {} } })
     expect((await harness.board.recoverOrphanedReservations(ACTOR_A)).released).toEqual([])
     expect(reservationOfKey(harness, key)?.status).toBe('RESERVADA')
   })

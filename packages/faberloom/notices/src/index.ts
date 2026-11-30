@@ -46,16 +46,44 @@ export const noticesDomainSpec = defineDomain({
 export interface NoticeInput {
   /** Owner the notice belongs to. */
   readonly ownerId: string
-  /** Machine kind: `routine-review`, `share-invitation`, `transition`. */
+  /** Machine kind: `routine-review`, `share-invitation`, `transition`, `incident`. */
   readonly kind: string
   /** One line the panel shows. */
   readonly title: string
   /** Body text; the link or the reason. */
   readonly body: string
-  /** Optional source reference (routine, execution, grant). */
+  /** Optional source reference (routine, execution, grant, board item). */
   readonly source?: string | null
   /** When set, an unread notice with the same owner and key is reused. */
   readonly dedupeKey?: string | null
+}
+
+/**
+ * The only action an incident notice offers. `contain` is deliberately absent:
+ * containing an incident is the person's decision, not a notice button.
+ */
+export type NoticeActionId = 'view-details'
+
+/** One action the panel may offer for a notice. */
+export interface NoticeAction {
+  /** Stable action identity. */
+  readonly id: NoticeActionId
+  /** Text the panel shows for the action. */
+  readonly label: string
+}
+
+/** What raising an incident notice carries. */
+export interface IncidentNoticeInput {
+  /** Owner the notice belongs to. */
+  readonly ownerId: string
+  /** Incident identity; an unread notice with the same key is reused. */
+  readonly incidentKey: string
+  /** Board item the incident suspended. */
+  readonly itemId: string
+  /** One line the panel shows. */
+  readonly title: string
+  /** Body text; the reason the item was suspended. */
+  readonly body: string
 }
 
 /** One notice as the product reads it. */
@@ -66,9 +94,18 @@ export interface FaberLoomNotice {
   readonly title: string
   readonly body: string
   readonly source: string | null
+  /** Incident identity when `kind` is `incident`, otherwise null. */
+  readonly incidentKey: string | null
+  /** Board item the incident suspended when `kind` is `incident`, otherwise null. */
+  readonly itemId: string | null
+  /** Actions the panel may offer; an incident notice carries only `view-details`. */
+  readonly actions: readonly NoticeAction[]
   readonly createdAt: string
   readonly readAt: string | null
 }
+
+/** The one action an incident notice declares. */
+const VIEW_DETAILS: NoticeAction = { id: 'view-details', label: 'Ver qué pasó' }
 
 /** Notices service. */
 export class FaberLoomNotices extends Service {
@@ -123,6 +160,26 @@ export class FaberLoomNotices extends Service {
     }
     await table.put(id, record)
     return toNotice(id, record)
+  }
+
+  /**
+   * Raise the durable notice of one serious incident, once per unread key.
+   * The incident key becomes the notice's dedupe key and its board item becomes
+   * the notice's source, so both survive a restart without new record fields.
+   * @param input - owner, incident key, board item, title, and body.
+   * @returns the incident notice, or the unread notice the same key already raised.
+   * @throws when the incident key or the owner is empty.
+   */
+  async raiseIncident(input: IncidentNoticeInput): Promise<FaberLoomNotice> {
+    if (input.incidentKey.trim() === '') throw new Error('faberloom: an incident notice needs an incident key')
+    return this.publish({
+      ownerId: input.ownerId,
+      kind: 'incident',
+      title: input.title,
+      body: input.body,
+      source: input.itemId,
+      dedupeKey: input.incidentKey,
+    })
   }
 
   /**
@@ -185,6 +242,7 @@ export class FaberLoomNotices extends Service {
 
 /** Public view of a stored record. */
 function toNotice(id: string, record: NoticeRecord): FaberLoomNotice {
+  const incident = record.kind === 'incident'
   return {
     id,
     ownerId: record.ownerId,
@@ -192,6 +250,9 @@ function toNotice(id: string, record: NoticeRecord): FaberLoomNotice {
     title: record.title,
     body: record.body,
     source: record.source,
+    incidentKey: incident ? record.dedupeKey : null,
+    itemId: incident ? record.source : null,
+    actions: incident ? [VIEW_DETAILS] : [],
     createdAt: record.createdAt,
     readAt: record.readAt,
   }

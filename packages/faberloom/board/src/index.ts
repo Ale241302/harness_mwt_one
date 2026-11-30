@@ -162,6 +162,7 @@ import type {
   BoardIterationLockInput,
   BoardIterationResult,
   BoardIterationStatus,
+  BoardListFilter,
   BoardOrphanRecovery,
   BoardOutboxMessage,
   BoardOutboxStatus,
@@ -505,8 +506,14 @@ const LEGACY_STATE: Record<BoardStatus, BoardState> = {
  * The persisted state, falling back to the legacy status for old records. An
  * attempt whose lock deadline passed already ended, so the item reads as
  * `PENDIENTE_CRITERIO` (W-44); the expiry is derived, never written by a read.
+ *
+ * A recorded incident owns the state: while `incidentKey` and `suspendedAt` are
+ * both present the item reads `SUSPENDIDO`, so a command that writes another
+ * state cannot release a suspended item by accident (W1.6). Only a write that
+ * clears both fields ends the suspension.
  */
 function stateOf(record: BoardItemRecord): BoardState {
+  if (record.incidentKey !== null && record.suspendedAt !== null) return 'SUSPENDIDO'
   const state = (record.state as BoardState | null) ?? LEGACY_STATE[record.status]
   return stateAfterExpiry(state, record, new Date())
 }
@@ -525,6 +532,10 @@ function columnOf(state: BoardState): BoardColumn {
     case 'ERROR_RECUPERABLE':
     case 'ERROR_SIN_SALIDA':
     case 'DESCONOCIDO':
+      return 'ERROR_ACCIONABLE'
+    case 'SUSPENDIDO':
+      // A suspended item waits for a human to read the incident, so it stays in
+      // the actionable column instead of disappearing into the closed one.
       return 'ERROR_ACCIONABLE'
     case 'APROBADO':
     case 'EJECUTADO':
@@ -2036,6 +2047,10 @@ export class FaberLoomBoard extends Service {
       title: input.title,
       status: 'waiting_approval',
       state: input.state ?? 'PENDIENTE_CRITERIO',
+      archivedAt: null,
+      archivedReason: null,
+      incidentKey: null,
+      suspendedAt: null,
       rowVersion: 1,
       severity: severity.severity,
       severitySource: severity.source,
@@ -6386,17 +6401,91 @@ export class FaberLoomBoard extends Service {
   }
 
   /**
-   * Permanently remove one item from the work table, regardless of state.
+   * Archive one item: it leaves the Mesa without losing its row, its revisions,
+   * its audit, or its key claims. The item keeps its WorkLoom state, so a
+   * restore returns it to the column it left. Archiving an archived item writes
+   * nothing and returns it as it stands.
+   * @param writer - the acting identity; the owner or a cross-tenant role.
+   * @param id - item id.
+   * @param reason - why the item was archived, recorded with the command.
+   * @returns the item after the command.
+   */
+  async archiveItem(writer: BoardWriter, id: FaberLoomBoardItemId, reason?: string): Promise<FaberLoomBoardItem> {
+    const current = await this.requireItem(id)
+    this.authorizeWrite(current, writer)
+    if (current.archivedAt !== null) return toItem(id, current)
+    const note = reason?.trim() ?? ''
+    return await this.mutate(writer, id, 'archive', record => record.archivedAt === null
+      ? { ...record, archivedAt: new Date().toISOString(), archivedReason: note.length === 0 ? null : note }
+      : record, { reason: note.length === 0 ? null : note })
+  }
+
+  /**
+   * Return an archived item to the Mesa. Restoring a live item writes nothing,
+   * so a repeated restore is harmless.
+   * @param writer - the acting identity; the owner or a cross-tenant role.
+   * @param id - item id.
+   * @returns the item after the command.
+   */
+  async restoreItem(writer: BoardWriter, id: FaberLoomBoardItemId): Promise<FaberLoomBoardItem> {
+    const current = await this.requireItem(id)
+    this.authorizeWrite(current, writer)
+    if (current.archivedAt === null && current.archivedReason === null) return toItem(id, current)
+    return await this.mutate(writer, id, 'restore', record => ({ ...record, archivedAt: null, archivedReason: null }))
+  }
+
+  /**
+   * Suspend one item for a grave incident: the item moves to `SUSPENDIDO` and
+   * waits for a human, and the incident key and instant are recorded on it. The
+   * command is idempotent by `incidentKey`: applying the same incident again
+   * keeps the first instant and records no second suspension, while a different
+   * key is a new incident and suspends again.
+   * @param writer - the acting identity; the owner or a cross-tenant role.
+   * @param id - item id.
+   * @param incidentKey - stable identity of the grave incident.
+   * @param reason - what happened, shown with the notice; it is required.
+   * @returns the item after the command.
+   */
+  async suspendForIncident(
+    writer: BoardWriter,
+    id: FaberLoomBoardItemId,
+    incidentKey: string,
+    reason: string,
+  ): Promise<FaberLoomBoardItem> {
+    const key = incidentKey.trim()
+    if (key.length === 0) {
+      throw new Error('faberloom: INCIDENT_KEY_REQUIRED — a suspension is idempotent by its incident key')
+    }
+    if (reason.trim().length === 0) {
+      throw new Error('faberloom: REASON_REQUIRED — a suspension records what happened')
+    }
+    const current = await this.requireItem(id)
+    this.authorizeWrite(current, writer)
+    if (current.incidentKey === key && stateOf(current) === 'SUSPENDIDO') return toItem(id, current)
+    return await this.mutate(writer, id, 'suspend_incident', record =>
+      record.incidentKey === key && stateOf(record) === 'SUSPENDIDO'
+        ? record
+        : {
+          ...record,
+          state: 'SUSPENDIDO',
+          status: legacyStatusOf('SUSPENDIDO'),
+          incidentKey: key,
+          suspendedAt: new Date().toISOString(),
+        }, { reason })
+  }
+
+  /**
+   * Archive one item. The name stays for the callers that used to delete: no
+   * public path destroys an item, its revisions, its audit, or its key claims
+   * (W1.6), and the archived item is recoverable through {@link restoreItem}.
+   * The key claims stay because the row still owns its business identity.
    * @param writer - the acting identity.
    * @param id - item id.
-   * @returns whether the item existed and was removed.
+   * @returns true once the item is archived; a missing id refuses with `NOT_FOUND`.
    */
   async remove(writer: BoardWriter, id: FaberLoomBoardItemId): Promise<boolean> {
-    const record = await this.requireItem(id)
-    this.authorizeWrite(record, writer)
-    await this.release(record.companyId, 'bkey', record.businessKey)
-    await this.release(record.companyId, 'idem', record.idempotencyKey)
-    return await (await this.items()).delete(id)
+    await this.archiveItem(writer, id)
+    return true
   }
 
   /**
@@ -6623,17 +6712,21 @@ export class FaberLoomBoard extends Service {
   /**
    * List the actor's items. There is no unfiltered listing: every read is
    * scoped to one identity and, when the deployment knows it, one company.
+   * Archived items stay out unless the filter asks for them, which is how the
+   * Mesa shows a live table while the work stays recoverable (W1.6).
    * @param actor - the authenticated reader.
-   * @param filter - optional state, status, and space filters.
+   * @param filter - optional state, status, space, and archive filters.
    * @returns items in the canonical queue order (§4): unclassified and
    * space-less first, then the severity, due date, value, creation, and id tuple.
    */
-  async list(
-    actor: BoardActor,
-    filter: { status?: BoardStatus; state?: BoardState; spaceId?: string } = {},
-  ): Promise<FaberLoomBoardItem[]> {
+  async list(actor: BoardActor, filter: BoardListFilter = {}): Promise<FaberLoomBoardItem[]> {
+    const archived = filter.archived === true
     if (this.remoteModeSetting === 'on') {
-      return await this.remoteCall('list', () => this.remote().list(actor, filter))
+      // `archived` is this service's filter, not a field of the central list
+      // API: the remote rows are read whole and the side is chosen here.
+      const { archived: _archived, ...remoteFilter } = filter
+      const remote = await this.remoteCall('list', () => this.remote().list(actor, remoteFilter))
+      return remote.filter(item => (item.archivedAt != null) === archived)
     }
     const out: FaberLoomBoardItem[] = []
     // One Space lookup per distinct space: a member's queue may hold hundreds of
@@ -6651,6 +6744,7 @@ export class FaberLoomBoard extends Service {
         }
         if (!allowed) continue
       }
+      if ((record.archivedAt !== null) !== archived) continue
       if (filter.status !== undefined && record.status !== filter.status) continue
       if (filter.state !== undefined && stateOf(record) !== filter.state) continue
       if (filter.spaceId !== undefined && record.spaceId !== filter.spaceId) continue
@@ -6659,6 +6753,20 @@ export class FaberLoomBoard extends Service {
     const ordered = orderBoardItems(out)
     if (this.remoteModeSetting === 'shadow') await this.shadowCompare(actor, filter, ordered)
     return ordered
+  }
+
+  /**
+   * List the actor's archived items. A shortcut for
+   * `list(actor, { ...filter, archived: true })`.
+   * @param actor - the authenticated reader.
+   * @param filter - optional state, status, and space filters.
+   * @returns the archived items in the canonical queue order.
+   */
+  async listArchived(
+    actor: BoardActor,
+    filter: Omit<BoardListFilter, 'archived'> = {},
+  ): Promise<FaberLoomBoardItem[]> {
+    return await this.list(actor, { ...filter, archived: true })
   }
 }
 

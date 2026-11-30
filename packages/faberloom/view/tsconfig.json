@@ -90,6 +90,9 @@
       "path": "../mcp-server"
     },
     {
+      "path": "../notices"
+    },
+    {
       "path": "../routines"
     },
     {

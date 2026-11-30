@@ -12,6 +12,10 @@ export type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.t
 import { fetchEmailImage } from './email-image.ts'
 import { MailAgentSessions, restrictDraftAgentTools } from './mail-agent.ts'
 import { mailTransferContext } from './conversation-transfer.ts'
+import { mesaCards, spacePendingOf } from './mesa.ts'
+import { suspendForIncident } from './incident.ts'
+import type { FaberLoomIncidentNotice } from './types.ts'
+import type {} from '@deepseek-ai/dsh-faberloom-notices'
 import {
   applyDraftSignature, buildDraftSeed, draftAttachmentInstruction, draftEnvelopeDifferences, draftSignature,
   draftSpaceTitle, draftTransferContext, projectDraftRevision, recoverDraftLessons,
@@ -51,8 +55,7 @@ interface MwtWriteService {
     ref?: string,
   ): Promise<FaberLoomMwtProposalRow>
 }
-// Type-only: the LLM service merge and the message frame the drafting call sends.
-import type {} from '@deepseek-ai/dsh-llm'
+// Type-only: the LLM service merge and the message frame the drafting call sends.import type {} from '@deepseek-ai/dsh-llm'
 import type { Message } from '@deepseek-ai/dsh-llm'
 // Type-only: the mounted product services, read through ctx like their tools do.
 import type { FaberLoomAgent, FaberLoomAgentId, FaberLoomModelId, AgentInput, CostBucket, PolicyPatch } from '@deepseek-ai/dsh-faberloom-agents'
@@ -139,6 +142,7 @@ import type {
   FaberLoomSkillRow, FaberLoomAgentDetail, AgentSaveInput,
   FaberLoomRoutineDetail, RoutineSaveInput, FaberLoomRoutineStepRow,
   FaberLoomSpaceDetail, SpaceSaveInput, FaberLoomBoardDetail, FaberLoomBoardView, FaberLoomBoardViewFilters,
+  FaberLoomBoardRow,
   FaberLoomSpaceFileContent,
   FaberLoomBoardOrigin,
   FaberLoomAssignmentRuleRow, FaberLoomAssignmentView,
@@ -253,6 +257,17 @@ function knowledgeProposalOf(item: FaberLoomBoardItem): FaberLoomKnowledgePropos
 
 function isConversationOnlyItem(item: FaberLoomBoardItem): boolean {  if (item.runId !== null || item.executionId !== null) return false
   return item.revisions.some(revision => revision.evidence.some(entry => entry.startsWith('conversacion:')))
+}
+
+/**
+ * The reason text an archiving discard leaves on the item: the signed category
+ * the panel sent, and the operator's note when they wrote one.
+ * @param input - the discard input the panel sent.
+ * @returns the reason the archive records.
+ */
+function archiveReasonOf(input: FaberLoomBoardDiscardInput): string {
+  const note = input.note?.trim() ?? ''
+  return note.length === 0 ? input.reason : `${input.reason}: ${note}`
 }
 
 /**
@@ -1918,8 +1933,11 @@ export class FaberLoomViewService extends TypertRemoteService {
       this.readMemory(),
     ])
     // Conversation prompts filed before the Mesa required a run are not work
-    // items: the Mesa shows prepared results and concrete missing-data tasks.
-    const board = boardRead.items.filter(item => !isConversationOnlyItem(item))
+    // items, and one card represents one work: the board's live rows collapse
+    // by business key, and a row from a Space this reader cannot open does not
+    // travel (W1.6). The projection lives in `mesaRows` so archive and restore
+    // answer with the same read.
+    const board = this.mesaRows(boardRead.items, new Set(spaces.map(space => String(space.id))))
     // Keep archived Spaces available to the sidebar and the move dialog: an
     // archived Space still mirrors a visible Workspace, and hiding it made the
     // move dialog claim the Workspace had no Space.
@@ -1972,30 +1990,7 @@ export class FaberLoomViewService extends TypertRemoteService {
           ...ref.startsWith('share:') ? { sharedBy: ref.slice('share:'.length) } : {},
         }
       }),
-      board: board.map(item => ({
-        id: item.id,
-        ownerId: item.ownerId,
-        title: item.title,
-        status: item.status,
-        state: item.state,
-        column: item.column,
-        rowVersion: item.rowVersion,
-        severity: item.severity,
-        routineId: item.routineId,
-        spaceId: item.spaceId,
-        accountRef: item.accountRef,
-        assigneeId: item.assigneeId,
-        actionType: item.actionType,
-        artifactType: item.artifactType,
-        dueAt: item.dueAt,
-        dataClass: item.dataClass,
-        // N3/N4 keeps its amount home: the row is a card, and a card of a
-        // restricted item may not carry the number (W-54).
-        valueUsd: restrictedClass(item.dataClass) ? null : item.valueUsd,
-        hasCandidate: item.pendingCandidate !== null,
-        hasDraft: false,
-        origin: boardOrigin(item.evidence ?? []),
-      })),
+      board,
       routines: routines.map(routine => ({
         id: routine.id, name: routine.name, status: routine.status, visibility: routine.visibility, spaceId: routine.spaceId,
         cloud: classifyRoutine(routine.definition),
@@ -2023,6 +2018,73 @@ export class FaberLoomViewService extends TypertRemoteService {
       this.ctx.logger.warn(`faberloom: la Mesa no respondió; el resumen sigue con los datos locales: ${message}`)
       return { items: [], error: message }
     }
+  }
+
+  /**
+   * Build the Mesa rows for one read: the conversation-only filter, the Space
+   * scope, and one card per work.
+   * @param items - the items the board returned.
+   * @param visibleSpaceIds - Spaces this reader can open.
+   * @returns the rows the panel renders.
+   */
+  private mesaRows(items: readonly FaberLoomBoardItem[], visibleSpaceIds: ReadonlySet<string>): FaberLoomBoardRow[] {
+    // A conversation prompt filed before the Mesa required a run is not a work
+    // item: the Mesa shows prepared results and concrete missing-data tasks.
+    const work = items.filter(item => !isConversationOnlyItem(item))
+    return mesaCards(work, visibleSpaceIds).map(card => this.boardRowOf(card.item))
+  }
+
+  /**
+   * Project one board item onto the row a Mesa card renders.
+   * @param item - the item that represents one work.
+   * @returns the row.
+   */
+  private boardRowOf(item: FaberLoomBoardItem): FaberLoomBoardRow {
+    return {
+      id: item.id,
+      ownerId: item.ownerId,
+      title: item.title,
+      status: item.status,
+      state: item.state,
+      column: item.column,
+      rowVersion: item.rowVersion,
+      severity: item.severity,
+      routineId: item.routineId,
+      spaceId: item.spaceId,
+      accountRef: item.accountRef,
+      assigneeId: item.assigneeId,
+      actionType: item.actionType,
+      artifactType: item.artifactType,
+      dueAt: item.dueAt,
+      // N3/N4 keeps its amount home: the row is a card, and a card of a
+      // restricted item may not carry the number (W-54).
+      valueUsd: restrictedClass(item.dataClass) ? null : item.valueUsd,
+      dataClass: item.dataClass,
+      hasCandidate: item.pendingCandidate !== null,
+      hasDraft: false,
+      origin: boardOrigin(item.evidence ?? []),
+      spacePending: spacePendingOf(item),
+    }
+  }
+
+  /**
+   * Re-read the Mesa after a write that changes what the panel shows, so the
+   * caller answers with the list it will render instead of a second guess.
+   * @param actor - signed-in reader.
+   * @returns the rows, or none when the board or the Space list cannot answer.
+   */
+  private async readMesaRows(actor: SpaceActor): Promise<readonly FaberLoomBoardRow[]> {
+    const boardRead = await this.readBoard(actor)
+    if (boardRead.error !== null) return []
+    let spaces: readonly FaberLoomSpace[] = []
+    try {
+      spaces = await this.ctx.faberloomSpaces.list(actor)
+    } catch (error: unknown) {
+      // The archive already committed. An unreadable Space list costs the rows'
+      // scope, not the write, and an unscoped Mesa is worse than none.
+      this.ctx.logger.warn(`faberloom: no se pudo leer la lista de espacios: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    return this.mesaRows(boardRead.items, new Set(spaces.map(space => String(space.id))))
   }
 
   /**
@@ -9423,6 +9485,54 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
+   * Suspend one item for a serious incident and raise its notice, once per
+   * incident key. The suspension and the notice are both durable; repeating the
+   * key returns the same suspension and the same unread notice.
+   * @param itemId - board item id.
+   * @param incidentKey - idempotency key of the incident.
+   * @param reason - why the item is suspended; becomes the notice body.
+   * @returns the notice, whether the call added the suspension, and the refreshed operations.
+   */
+  @Remote('boardSuspendForIncident')
+  async boardSuspendForIncident(
+    itemId: string,
+    incidentKey: string,
+    reason: string,
+  ): Promise<{
+    readonly notice: FaberLoomIncidentNotice
+    readonly suspensionIsNew: boolean
+    readonly operations: readonly OperationRecord[]
+    readonly aggregates: readonly OperationAggregate[]
+  }> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot suspend an item')
+    await this.ctx.faberloomBoard.get(this.actor(), itemId as FaberLoomBoardItemId)
+    const notices = this.ctx.get('faberloomNotices')
+    if (notices === undefined) throw new Error('faberloom: el servicio de avisos no está montado')
+    const result = await suspendForIncident(
+      this.ctx.faberloomBoard,
+      notices,
+      this.actor(),
+      itemId as FaberLoomBoardItemId,
+      incidentKey,
+      reason,
+    )
+    return { ...result, ...await this.boardOperations(itemId) }
+  }
+
+  /**
+   * Read the unread incident notices of the signed-in owner. The panel shows the
+   * incident band from this list; each notice offers only «Ver qué pasó».
+   * @returns the unread incident notices, newest first.
+   */
+  @Remote('boardIncidentNotices')
+  async boardIncidentNotices(): Promise<readonly FaberLoomIncidentNotice[]> {
+    const notices = this.ctx.get('faberloomNotices')
+    if (notices === undefined) return []
+    const unread = await notices.list(this.actor().id, { unreadOnly: true })
+    return unread.filter(notice => notice.kind === 'incident')
+  }
+
+  /**
    * Record the verification of one uncertain operation, or retry the write of a
    * confirmed result. It never calls the provider.
    * @param itemId - board item id.
@@ -9663,20 +9773,68 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
-   * Discard an item with a signed reason.
+   * Archive an item with the reason the operator signed. The work stays
+   * recoverable: this command never deletes the item, and a mistaken archive is
+   * undone with `boardRestoreItem`. The row version the panel read is no longer a
+   * precondition because archiving writes no work — two operators archiving the
+   * same item converge on the same hidden row.
    * @param id - board item id.
-   * @param input - expected row, reason, and optional note.
-   * @returns the refreshed detail.
+   * @param input - the signed reason and optional note.
+   * @returns the refreshed detail, undefined once the item left the Mesa.
    */
   @Remote('boardDiscard')
   async boardDiscard(id: string, input: FaberLoomBoardDiscardInput): Promise<FaberLoomBoardDetail | undefined> {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot discard board items')
-    await this.ctx.faberloomBoard.discard(this.actor(), id as FaberLoomBoardItemId, {
-      expectedRowVersion: input.expectedRowVersion,
-      reason: input.reason,
-      ...input.note === undefined ? {} : { note: input.note },
-    })
+    const actor = this.actor()
+    // The board resolves the item with the caller's authority first: a foreign
+    // item is refused with the board's own denial.
+    const item = await this.ctx.faberloomBoard.get(actor, id as FaberLoomBoardItemId)
+    await this.ctx.faberloomBoard.archiveItem(actor, item.id, archiveReasonOf(input))
     return await this.boardDetail(id)
+  }
+
+  /**
+   * Archive one item: the card leaves the Mesa and the work stays recoverable.
+   * Archiving never deletes, so a mistaken archive is undone with
+   * `boardRestoreItem`.
+   * @param itemId - board item id.
+   * @param reason - why the operator archived it, when they said.
+   * @returns the Mesa rows after the archive.
+   */
+  @Remote('boardArchiveItem')
+  async boardArchiveItem(itemId: string, reason?: string): Promise<readonly FaberLoomBoardRow[]> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot archive board items')
+    const actor = this.actor()
+    const item = await this.ctx.faberloomBoard.get(actor, itemId as FaberLoomBoardItemId)
+    const said = reason?.trim() ?? ''
+    await this.ctx.faberloomBoard.archiveItem(actor, item.id, said.length === 0 ? undefined : said)
+    return await this.readMesaRows(actor)
+  }
+
+  /**
+   * Put one archived item back on the Mesa.
+   * @param itemId - board item id.
+   * @returns the Mesa rows after the restore.
+   */
+  @Remote('boardRestoreItem')
+  async boardRestoreItem(itemId: string): Promise<readonly FaberLoomBoardRow[]> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot restore board items')
+    const actor = this.actor()
+    const item = await this.ctx.faberloomBoard.get(actor, itemId as FaberLoomBoardItemId)
+    await this.ctx.faberloomBoard.restoreItem(actor, item.id)
+    return await this.readMesaRows(actor)
+  }
+
+  /**
+   * List the archived items this reader can restore. This is the recovery list,
+   * not the Mesa: a conversation-only prompt stays listed here, so archiving one
+   * never strands it.
+   * @returns the archived rows, in the board's order.
+   */
+  @Remote('boardArchivedItems')
+  async boardArchivedItems(): Promise<readonly FaberLoomBoardRow[]> {
+    const items = await this.ctx.faberloomBoard.list(this.actor(), { archived: true })
+    return items.map(item => this.boardRowOf(item))
   }
 
   /**

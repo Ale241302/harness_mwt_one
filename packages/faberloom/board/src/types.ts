@@ -55,14 +55,35 @@ export type BoardStatus =
  * external effect may or may not have happened (W-22): it is recoverable and
  * verifiable, never `EJECUTADO`, and it accepts a candidate but not a
  * substitution, a correction, or a discard (W-76).
+ *
+ * `SUSPENDIDO` is the state a grave incident leaves behind (W1.6): the item is
+ * halted and waits for a human, which is neither an error the agent cannot exit
+ * nor a discard. No existing state carried that meaning, so the incident path
+ * adds this one instead of relabelling an error.
  */
 export type BoardState =
   | 'PENDIENTE_CRITERIO' | 'ITERANDO' | 'ESPERANDO_OTRO' | 'DELEGADO_EN_VENTANA'
   | 'EJECUCION_PENDIENTE' | 'ERROR_RECUPERABLE' | 'ERROR_SIN_SALIDA' | 'DESCONOCIDO'
-  | 'APROBADO' | 'EJECUTADO' | 'DESCARTADO' | 'SUSTITUIDO'
+  | 'APROBADO' | 'EJECUTADO' | 'DESCARTADO' | 'SUSTITUIDO' | 'SUSPENDIDO'
 
 /** Visible column, derived from the state and never written by a caller. */
 export type BoardColumn = 'TU_CRITERIO' | 'ESPERANDO_CRITERIO' | 'DELEGADO' | 'ERROR_ACCIONABLE' | 'CERRADO'
+
+/**
+ * Filters of {@link FaberLoomBoard.list}. `archived` selects the side of the
+ * table: absent or false lists live items, true lists only archived ones.
+ * `listArchived` is the shortcut for the second case.
+ */
+export interface BoardListFilter {
+  /** Only items with this legacy status. */
+  readonly status?: BoardStatus
+  /** Only items in this WorkLoom state. */
+  readonly state?: BoardState
+  /** Only items of this space. */
+  readonly spaceId?: string
+  /** `true` lists archived items only; absent lists live items only. */
+  readonly archived?: boolean
+}
 
 /** Severity a rule, a model, or a human assigned. */
 export type BoardSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
@@ -443,6 +464,22 @@ export interface FaberLoomBoardItem {
   readonly state: BoardState
   /** Visible column, derived from `state`. */
   readonly column: BoardColumn
+  /**
+   * Instant the item was archived, or null while it is live on the Mesa. An
+   * archived item keeps its row, revisions, audit, and key claims; it only
+   * leaves `list` until `restoreItem` clears this field (W1.6).
+   */
+  readonly archivedAt: string | null
+  /** Why the item was archived, or null when the command named no reason. */
+  readonly archivedReason: string | null
+  /**
+   * Incident that suspended the item, or null while no incident did. Suspension
+   * is idempotent by this key: the same incident applied twice keeps the first
+   * instant and records no second suspension (W1.6).
+   */
+  readonly incidentKey: string | null
+  /** Instant the current incident suspended the item, or null. */
+  readonly suspendedAt: string | null
   /** Current revision number. */
   readonly version: number
   /** Optimistic concurrency token. */

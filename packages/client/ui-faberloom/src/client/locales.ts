@@ -1442,6 +1442,7 @@ export const es = {
   'board.fresh': 'Vigente',
   'board.noEffects': 'Sin efectos registrados',
   'action.discard': 'Descartar',
+  'action.archive': 'Archivar',
   'action.confirm': 'Confirmar',
   'mesa.tab.foco': 'Foco',
   'mesa.tab.kanban': 'Kanban',
@@ -3373,6 +3374,7 @@ export const en: Record<FaberloomKey, string> = {
   'board.fresh': 'Fresh',
   'board.noEffects': 'No recorded effects',
   'action.discard': 'Discard',
+  'action.archive': 'Archive',
   'action.confirm': 'Confirm',
   'mesa.tab.foco': 'Focus',
   'mesa.tab.kanban': 'Kanban',
@@ -3864,6 +3866,7 @@ export const en: Record<FaberloomKey, string> = {
 
 /** Simplified Chinese dictionary; a real translation of the same key set. */
 export const zh: Record<FaberloomKey, string> = {
+  'action.archive': '归档',
   'spaces.home.noticesTitle': '空间提醒',
   'spaces.home.noticesMeta': '按优先级显示的工作台',
   'spaces.home.noticesMail': '已附加的邮件',

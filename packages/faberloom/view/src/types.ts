@@ -12,6 +12,32 @@ export type {
   SpaceTreeEntry as FaberLoomSpaceTreeEntry,
 } from './space-files.ts'
 
+/** One unread incident notice as the panel reads it. */
+export interface FaberLoomIncidentNotice {
+  /** Stable notice id. */
+  readonly id: string
+  /** Owning identity. */
+  readonly ownerId: string
+  /** Machine kind (`incident`). */
+  readonly kind: string
+  /** One line the panel shows. */
+  readonly title: string
+  /** Body text: the reason the item was suspended. */
+  readonly body: string
+  /** Source reference, when the notice has one. */
+  readonly source: string | null
+  /** Incident identity. */
+  readonly incidentKey: string | null
+  /** Board item the incident suspended. */
+  readonly itemId: string | null
+  /** Actions the panel may offer; an incident carries only `view-details`. */
+  readonly actions: readonly { readonly id: 'view-details'; readonly label: string }[]
+  /** ISO-8601 creation instant. */
+  readonly createdAt: string
+  /** ISO-8601 read instant, or null while unread. */
+  readonly readAt: string | null
+}
+
 /**
  * One Space document as the browser opens it. Text arrives decoded and binary
  * arrives as base64, so the panel can paint Markdown, JSON, PDF, images, and
@@ -245,6 +271,11 @@ export interface FaberLoomBoardRow {
    * the evidence names none of them.
    */
   readonly origin: FaberLoomBoardOrigin | null
+  /**
+   * True when the item carries no Space yet, so the panel asks «por confirmar»
+   * instead of naming one. Absent reads as confirmed (W1.6).
+   */
+  readonly spacePending?: boolean
 }
 
 /** Channel a Mesa item cites as its source. */

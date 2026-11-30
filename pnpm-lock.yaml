@@ -7714,6 +7714,9 @@ importers:
       '@deepseek-ai/dsh-faberloom-mcp-server':
         specifier: workspace:^
         version: link:../mcp-server
+      '@deepseek-ai/dsh-faberloom-notices':
+        specifier: workspace:^
+        version: link:../notices
       '@deepseek-ai/dsh-faberloom-routines':
         specifier: workspace:^
         version: link:../routines

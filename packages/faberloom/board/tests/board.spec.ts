@@ -129,13 +129,14 @@ describe('FaberLoomBoard', () => {
     expect(await board.list(ACTOR, { status: 'approved' })).toEqual([])
   })
 
-  it('permanently removes one item, owner-only', async () => {
+  it('archives one item instead of destroying it, owner-only', async () => {
     const { board } = await harness()
     const item = await board.create(OWNER, { title: 'x', summary: 's', evidence: ['e'] })
     await expect(board.remove('otro', item.id)).rejects.toThrow('NO_ACCESS')
     expect(await board.remove(OWNER, item.id)).toBe(true)
-    await expect(board.get(ACTOR, item.id)).rejects.toThrow('not found')
+    expect((await board.get(ACTOR, item.id)).archivedAt).not.toBeNull()
     expect(await board.list(ACTOR)).toEqual([])
+    expect(await board.listArchived(ACTOR)).toHaveLength(1)
   })
 
   it('D-05 Â· a submission that names no artifact type is a task, never untyped', async () => {
