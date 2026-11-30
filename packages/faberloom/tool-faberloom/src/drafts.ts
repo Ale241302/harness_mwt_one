@@ -659,8 +659,15 @@ function threadRoot(envelope: ImapMessage | undefined, inReplyTo: string | undef
     if (spaceId === null) {
       // A draft without a Space belongs to the owner-wide surface: readable by
       // any session, writable only by the owner session. A mixed build without
-      // the writable set keeps the owner surface here.
-      if (mode === 'read' || service.writableSpaceIds === undefined) return
+      // the writable set falls back to the readable one to tell a bound session
+      // from the owner.
+      if (mode === 'read') return
+      if (service.writableSpaceIds === undefined) {
+        if (await service.readableSpaceIds(agent) !== undefined) {
+          throw new Error('faberloom: un borrador sin Space solo se escribe desde la sesión del dueño')
+        }
+        return
+      }
       if (await service.writableSpaceIds(agent) !== undefined) {
         throw new Error('faberloom: un borrador sin Space solo se escribe desde la sesión del dueño')
       }

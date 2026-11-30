@@ -2,7 +2,7 @@
 
 - Ola: W1.5 — E1
 - Contrato: `contracts/W1.5.md`
-- Estado: en segunda revisión.
+- Estado: **CLOSED**.
 
 ## 1 — Qué cambió
 
@@ -25,14 +25,14 @@ corepack pnpm exec vitest run \
   packages/session/session-persistence/tests
 
 Test Files  53 passed (53)
-Tests       610 passed (610)
+Tests       611 passed (611)
 ```
 
 - `session-agent/tests`: 8 archivos, 145 pruebas (19 en `space-scope.spec.ts`).
 - `access/tests/space-isolation-v22.spec.ts`: 7 pruebas.
 - `spaces/tests/isolation-matrix.spec.ts`: 5 pruebas.
 - `connections/tests/context-cut.spec.ts`: 4 pruebas.
-- `tool-faberloom/tests/spaces-read-isolation.spec.ts`: 13 pruebas; `context-tools.spec.ts`: 8; `draft-tools.spec.ts`: 32; `deny-v22.spec.ts`: incluye mover bajo padre ajeno y crear agente ajeno sin agente responsable.
+- `tool-faberloom/tests/spaces-read-isolation.spec.ts`: 13 pruebas; `context-tools.spec.ts`: 8; `draft-tools.spec.ts`: 33; `deny-v22.spec.ts`: incluye mover bajo padre ajeno y crear agente ajeno sin agente responsable.
 - `tsc -b` de session-agent, tool-faberloom, spaces, access y connections en 0.
 - `verify-persistence-catalog` y `verify-persistence-changes`: 63 raíces contra 6 registros; el evento nuevo está declarado y el catálogo al día.
 - La corrida completa se repitió dos veces con el mismo resultado.
@@ -72,6 +72,9 @@ Regresión de vecinos (session-agent, access, spaces, connections, context, mcp-
 - El índice de conocimiento cachea el corpus global del Knowledge Hub, no material de un Space; se invalida al reiniciar.
 - `DurableOperationStore` y la deuda de cobertura de W1.4b no cambian aquí.
 - Cobertura medida: `session-agent/src/index.ts` 97,6 % de líneas; lo no cubierto son ramas de credenciales y `describeSpace` anteriores a esta ola. `connections/src/index.ts` mide 72,8 % con su suite completa por caminos SMTP sin servidor. `test:coverage` sigue rojo por esas ramas; deuda con dueño (`faberloom-qa`).
+- Un Space padre no edita por tool el agente de un hijo: `requireActingAgent` acepta el agente del Space exacto de la sesión, no el de un descendiente. Es fail-closed.
+- Crear un agente en el propio Space cuando ese Space no tiene agente no aplica el chequeo de autoridad (`tools`, `webAccess`, política), como declara D-W1.5-3 para el camino sin agente.
+- El mensaje de `agents_delegate`/`execute_tool` sobre un agente global dice que "se modifica" aunque solo lo usa; es redacción.
 - `board`, `view` y la Mesa quedan en W1.6.
 
 ## 6 — Revisión
@@ -83,5 +86,5 @@ Regresión de vecinos (session-agent, access, spaces, connections, context, mcp-
 - Cuarta ronda: `NEEDS_WORK` por dos escrituras con el mismo patrón: mover un Space propio bajo un Space ajeno conocido y crear un agente con herramientas dentro de un Space ajeno cuando el Space del llamador no tiene agente. Corregido: `requireSpaceWrite` sobre el `parentId` de `spaces_update` y sobre el `spaceId` de `agents_create` (que además valida que el Space exista), y el contexto se niega a crear mientras el Space de la sesión no esté resuelto. Pruebas nuevas en `deny-v22.spec.ts` y `context-tools.spec.ts`.
 - Quinta ronda: `NEEDS_WORK` de código y de seguridad. Código: el movimiento de Space bajo un padre ajeno (ya corregido en `0a963681fb`) y la asimetría de escrituras owner-wide. Seguridad: el catálogo de agentes sin ámbito (`agents_list`, `resolve_model`, `record_outcome`, `evidence`) y el borrador personal escribible desde una sesión de Space. Corregido: la memoria sin Space, una enseñanza global, la membresía y un Space raíz solo se escriben desde la sesión del dueño; un build mixto sin `writableSpaceIds` niega las escrituras de una sesión ligada; la sesión resuelta fuera de todo Space conserva la superficie del propietario; `agents_list` filtra por el ámbito, `resolve_model`/`evidence` exigen lectura del Space del agente y `record_outcome` exige escritura, `evidence` sin id y `agents_create` sin Space exigen al dueño; un borrador sin Space se lee pero solo el dueño lo escribe. Pruebas nuevas en `spaces-read-isolation.spec.ts`, `draft-tools.spec.ts` y `deny-v22.spec.ts`.
 - Sexta ronda: `NEEDS_WORK` de código y de seguridad. Código: las tools de operador seguían abiertas a una sesión de Space (`harness_install` copiaba el harness de otro Space al home global y `mcp_add` ejecutaba programas; skills globales y modelos). Seguridad: el borrador personal se escribía desde un Space. Corregido: `harness_install` exige al dueño y confina el origen al workspace de la sesión; `skill_install` global, `mcp_add/remove/install` y `models_register` exigen al dueño; el catálogo de agentes ya filtraba; un borrador sin Space solo lo escribe el dueño. Pruebas nuevas.
-- Séptima ronda: `NEEDS_WORK` de código por la escritura del catálogo de agentes (`agents_update`/`deactivate`/`duplicate` sobre un agente global o duplicando en otro Space). Corregido: `requireAgentWrite` en las tres, destino de la copia validado, `requireActingAgent` resuelve el Space de la sesión con `spaceIdFor` cuando no hay agente responsable; `mcp_list` y `models_sync_pool` exigen al dueño; `skill_install` comprueba el workspace antes de sondear la ruta. Pruebas ampliadas.
-- Octava ronda: pendiente. La firma del acta es del CEO; el autor no firma su propio cierre.
+- Séptima ronda: `NEEDS_WORK` de código por la escritura del catálogo de agentes (`agents_update`/`deactivate`/`duplicate` sobre un agente global o duplicando en otro Space). Corregido: `requireAgentWrite` en las tres, destino de la copia validado, `requireActingAgent` resuelve el Space de la sesión con `spaceIdFor` cuando no hay agente responsable; `mcp_list` y `models_sync_pool` exigen al dueño; `skill_install` comprueba el workspace antes de sondear la ruta. Seguridad mantuvo `PASS` y señaló una regresión Baja en el build mixto del borrador personal. Corregido con la comprobación por `readableSpaceIds` y una prueba.
+- Cierre: `PASS` de código y de seguridad. El acta acepta los límites de §5 y las precisiones siguientes: un Space padre no edita por tool el agente de un hijo (fail-closed); crear un agente en el propio Space sin agente no aplica el chequeo de autoridad, como declara D-W1.5-3; el mensaje de `agents_delegate`/`execute_tool` sobre un global dice "se modifica" aunque no modifica. La firma es del CEO.

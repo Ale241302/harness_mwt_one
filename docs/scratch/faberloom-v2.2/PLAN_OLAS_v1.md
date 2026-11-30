@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: proposed · Fase 0 cerrada (7 de 7); E1: W1.1–W1.4b cerradas; W1.5 siguiente
+status: proposed · Fase 0 cerrada (7 de 7); E1: W1.1–W1.5 cerradas; W1.6 siguiente
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -994,7 +994,7 @@ Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
 | W1.3 | **CLOSED** | Convertir en rutina bloqueado; automático con historial sin ejecución; compartir denegado con revocación disponible | `evidence/W1.3/containment.md` |
 | W1.4a | **CLOSED** | Mínimo, huella y lectura que decide; dos entradas de aprobación guardadas | `evidence/W1.4a/approval.md` |
 | W1.4b | **CLOSED** | Ledger de intento/resultado por destinatario, siete estados, agregado durable, cinco escenarios | `evidence/W1.4b/operation.md` |
-| W1.5 | En revisión | Procedencia durable de sesión leída antes de `cwd`; cuarentena por conflicto; menciones y agente responsable confinados; matriz A1/A2/B1; borrador que conserva su Space | `evidence/W1.5/space.md` |
+| W1.5 | **CLOSED** | Procedencia durable de sesión leída antes de `cwd`; cuarentena que corta el pipeline; ámbito de lectura por sesión y escritura por subárbol; concesiones de solo lectura; menciones, borradores, catálogo de agentes y tools de operador confinados; matriz A1/A2/B1 | `evidence/W1.5/space.md` |
 | W1.6 | Pendiente | Mesa, archivar e incidente | Contrato por escribir |
 | W1.7 | Pendiente | «¿Dónde quedó?» con filas de E1 | Contrato por escribir |
 | W1.8 | Pendiente | Cierre de E1 | Contrato por escribir |
