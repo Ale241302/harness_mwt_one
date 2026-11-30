@@ -19,6 +19,7 @@ import { z } from 'zod'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { buildApprovalPreview, approvalItemOf, declaresApproval, type ApprovalItem } from './approval.ts'
+import { DurableOperationStore, OperationLedger, operationsDomainSpec } from './operations.ts'
 import {
   boardDomainSpec,
   boardItemRecord,
@@ -197,6 +198,7 @@ import type {
 
 export type * from './types.ts'
 export type * from './approval.ts'
+export * from './operations.ts'
 export {
   APPROVAL_EFFECTS_KEY, DECISION_READS_KEY, approvalFingerprint, approvalItemOf, buildApprovalPreview, declaresApproval, effectsOf, readsOf,
 } from './approval.ts'
@@ -856,6 +858,7 @@ export class FaberLoomBoard extends Service {
   static inject = ['storageDomain']
 
   private domainPromise: Promise<Domain<typeof boardDomainSpec>> | undefined
+  private operationsPromise: Promise<OperationLedger> | undefined
   private readonly eventCap: number
   private readonly confidenceThreshold: number
   private readonly iterationConfig: IterationPolicy
@@ -1208,12 +1211,27 @@ export class FaberLoomBoard extends Service {
     }
   }
 
-  private domain(): Promise<Domain<typeof boardDomainSpec>> {    this.domainPromise ??= (async () => {
-    const domain = await this.ctx.storageDomain.open(boardDomainSpec)
-    this.ctx.effect(() => () => domain.close(), 'faberloom.boardDomainClose')
-    return domain
-  })()
-  return this.domainPromise
+  private domain(): Promise<Domain<typeof boardDomainSpec>> {
+    this.domainPromise ??= (async () => {
+      const domain = await this.ctx.storageDomain.open(boardDomainSpec)
+      this.ctx.effect(() => () => domain.close(), 'faberloom.boardDomainClose')
+      return domain
+    })()
+    return this.domainPromise
+  }
+
+  /**
+   * The operation ledger of ANATOMIA §9.3, durable in its own domain. The
+   * board's item domain is not migrated: the ledger is a separate record set.
+   * @returns the operation ledger.
+   */
+  async operationLedger(): Promise<OperationLedger> {
+    this.operationsPromise ??= (async () => {
+      const domain = await this.ctx.storageDomain.open(operationsDomainSpec)
+      this.ctx.effect(() => () => domain.close(), 'faberloom.boardOperationsClose')
+      return new OperationLedger(new DurableOperationStore(domain.table('operations'), domain.table('aggregates')))
+    })()
+    return this.operationsPromise
   }
 
   /**

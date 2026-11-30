@@ -14,13 +14,11 @@
 
 ## W1.4b · Contrato por operación
 
-- Superficies: `view`, `effects-mail`, `effects-mwt`, `board`, `notices`.
-- Agente: `faberloom-mail` + `faberloom-learning`. Skills: `test-driven-development`, `error-handling`, `faberloom-effect-gate`, `observability-and-instrumentation`.
-- Lo que ya existe: `BoardEffect` registra ref, detalle y autorización; los estados de efecto y la reconciliación están en el board (`executionOutcome`, `effectKey`, ventana de reversión).
-- Lo que falta: renglón de intento antes del efecto (si no se puede anotar, no se ejecuta); renglón de resultado con estado, hora y prueba; los siete estados por destinatario; cancelar solo lo no ejecutado; agregado de etapa persistido; los cinco escenarios de ANATOMIA §9.3.
-- Pruebas exigidas: `view/tests/operation-contract.spec.ts`, `effects-mail/tests/operation-contract.spec.ts`, `effects-mwt/tests/operation-contract.spec.ts` con doble de proveedor.
-- Bloqueo actual: el ledger actual registra el efecto, no el intento previo por destinatario. Falta el modelo y la migración de estado.
-- Siguiente paso: extender `BoardEffect` con intent por destinatario y un `OperationLedger` durable antes de tocar los adaptadores.
+- Estado: **CLOSED**.
+- Contrato: `contracts/W1.4b.md`. Evidencia: `evidence/W1.4b/operation.md`.
+- Implementado: `board/src/operations.ts` (ledger y dominio propio), `operationLedger()` en el board, `sendMailOperations` y `writeMwtOperation`, adaptadores de correo y MWT, y `boardOperations` en la vista.
+- Pruebas: cinco escenarios de §9.3, tres del adaptador de correo, cuatro de MWT, dos de durabilidad y dos de lectura; 46 pruebas.
+- Límites: no garantiza exactamente una vez; el panel de operaciones es E3; el modo remoto/espejo no se ejercita.
 
 ## W1.5 · Aislamiento de espacios
 

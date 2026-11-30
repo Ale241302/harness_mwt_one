@@ -15,7 +15,8 @@
 
 import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import type { BoardEffectAdapter, BoardEffectDispatch, BoardEffectResult, FaberLoomBoardItem, FaberLoomBoardItemId } from '@deepseek-ai/dsh-faberloom-board'
+import type { BoardEffectAdapter, BoardEffectDispatch, BoardEffectResult, FaberLoomBoardItem, FaberLoomBoardItemId, OperationLedger } from '@deepseek-ai/dsh-faberloom-board'
+import { sendMailOperations } from './operation.ts'
 // Type-only: resolves the ctx.faberloomConnections declaration this row sends through.
 import type {} from '@deepseek-ai/dsh-faberloom-connections'
 // Type-only: resolves ctx.faberloomAccess and ctx.faberloomCredentials; the send
@@ -67,6 +68,8 @@ export function approvedMailBody(item: FaberLoomBoardItem): { readonly subject: 
 export function mailEffectAdapter(
   board: {
     get(actor: { id: string; companyId?: string | undefined }, id: FaberLoomBoardItemId): Promise<FaberLoomBoardItem>
+    /** The operation ledger, when the board exposes it. */
+    operationLedger?(): Promise<OperationLedger>
   },
   connections: {
     sendMail(ownerId: string, mail: { to: string[]; subject: string; text: string }): Promise<{ messageId: string }>
@@ -94,12 +97,40 @@ export function mailEffectAdapter(
         ? { id: dispatch.ownerId }
         : { id: dispatch.ownerId, companyId: dispatch.companyId }
       let body: { readonly subject: string; readonly text: string }
+      let item: FaberLoomBoardItem
       try {
-        body = approvedMailBody(await board.get(actor, dispatch.itemId as FaberLoomBoardItemId))
+        item = await board.get(actor, dispatch.itemId as FaberLoomBoardItemId)
+        body = approvedMailBody(item)
       } catch (error: unknown) {
         return { status: 'FALLIDO', detail: error instanceof Error ? error.message : String(error) }
       }
       if (body.text.trim().length === 0) return { status: 'FALLIDO', detail: 'EFFECT_BODY_EMPTY' }
+      if (board.operationLedger !== undefined) {
+        const ledger = await board.operationLedger()
+        const outcomes = await sendMailOperations({
+          ledger,
+          ownerId: dispatch.ownerId,
+          itemId: dispatch.itemId,
+          stage: item.state,
+          itemVersion: item.approvedRevision ?? item.version,
+          pieceId: dispatch.effectKey,
+          recipients: to,
+          send: async (recipient) => {
+            const sent = await connections.sendMail(dispatch.ownerId, { to: [recipient], subject: body.subject, text: body.text })
+            return { messageId: sent.messageId }
+          },
+        })
+        const confirmed = outcomes.filter(outcome => outcome.status === 'CONFIRMADA')
+        const uncertain = outcomes.filter(outcome => outcome.status === 'POR_VERIFICAR' || outcome.status === 'PENDIENTE_DE_RECONCILIAR')
+        if (uncertain.length > 0 || (confirmed.length > 0 && confirmed.length < outcomes.length)) {
+          throw new Error(`faberloom: EFFECT_UNCERTAIN — ${outcomes.map(outcome => `${outcome.operationId}:${outcome.status}`).join(', ')}`)
+        }
+        if (confirmed.length === outcomes.length) {
+          const proof = confirmed[0]?.proof
+          return { status: 'CONFIRMADO', ...proof === undefined ? {} : { ref: proof }, detail: `sent to ${to.join(', ')}` }
+        }
+        return { status: 'FALLIDO', detail: outcomes.map(outcome => `${outcome.operationId}:${outcome.status}`).join(', ') }
+      }
       const sent = await connections.sendMail(dispatch.ownerId, { to, subject: body.subject, text: body.text })
       return { status: 'CONFIRMADO', ref: sent.messageId, detail: `sent to ${to.join(', ')}` }
     },

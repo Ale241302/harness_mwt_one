@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto'
 import { buildApprovalPreview, approvalItemOf, effectsOf, readsOf, APPROVAL_EFFECTS_KEY, DECISION_READS_KEY } from './approval.ts'
 import type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.ts'
+import type { OperationAggregate, OperationRecord } from '@deepseek-ai/dsh-faberloom-board'
 export type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.ts'
 import { fetchEmailImage } from './email-image.ts'
 import { MailAgentSessions, restrictDraftAgentTools } from './mail-agent.ts'
@@ -9402,6 +9403,21 @@ export class FaberLoomViewService extends TypertRemoteService {
   async boardApprovalPreview(id: string): Promise<ApprovalPreview | undefined> {
     const item = await this.ctx.faberloomBoard.get(this.actor(), id as FaberLoomBoardItemId).catch(() => undefined)
     return item === undefined ? undefined : buildApprovalPreview(approvalItemOf(item))
+  }
+
+  /**
+   * Read the per-recipient operations of one item and their persisted stage
+   * aggregates. The panel shows the exact state; it never recomputes it.
+   * @param itemId - board item id.
+   * @returns the operations and the aggregates.
+   */
+  @Remote('boardOperations')
+  async boardOperations(itemId: string): Promise<{
+    readonly operations: readonly OperationRecord[]
+    readonly aggregates: readonly OperationAggregate[]
+  }> {
+    const ledger = await this.ctx.faberloomBoard.operationLedger()
+    return { operations: await ledger.list(itemId), aggregates: await ledger.aggregates(itemId) }
   }
 
   /**

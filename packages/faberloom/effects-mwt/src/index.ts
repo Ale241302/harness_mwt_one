@@ -15,7 +15,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { Domain, KvTable } from '@deepseek-ai/dsh-storage-domain'
-import type { BoardEffectResult } from '@deepseek-ai/dsh-faberloom-board'
+import type { BoardEffectResult, FaberLoomBoardItemId } from '@deepseek-ai/dsh-faberloom-board'
+import { writeMwtOperation } from './operation.ts'
 import type {} from '@deepseek-ai/dsh-tools'
 import { mwtDomainSpec, type AuthorizationRecord, type ProposalRecord } from './spec.ts'
 import { createMwtToolTransport } from './transport.ts'
@@ -153,6 +154,38 @@ export default class FaberLoomMwt extends Service {
           const authorization = authorizations.find(entry => entry.usedAt === null && Date.parse(entry.expiresAt) > Date.now())
           if (authorization === undefined) {
             return { status: 'FALLIDO', detail: 'falta AUTH-MWT-WRITE para esta propuesta' }
+          }
+          if (board.operationLedger !== undefined) {
+            const ledger = await board.operationLedger()
+            const item = await board.get(
+              { id: dispatch.ownerId, ...dispatch.companyId === null ? {} : { companyId: dispatch.companyId } },
+              dispatch.itemId as FaberLoomBoardItemId,
+            ).catch(() => undefined)
+            const outcome = await writeMwtOperation({
+              ledger,
+              ownerId: dispatch.ownerId,
+              itemId: dispatch.itemId,
+              stage: item?.state ?? 'EJECUCION',
+              itemVersion: item?.approvedRevision ?? item?.version ?? 0,
+              pieceId: dispatch.effectKey,
+              recipient: proposal.target.expedienteId,
+              write: async () => {
+                try {
+                  const done = await this.execute(actor, proposal.id, authorization.id)
+                  return { ref: done.ref ?? '' }
+                } catch (error) {
+                  if (error instanceof FaberLoomMwtRefusal && error.code === 'RESULT_UNKNOWN') throw error
+                  return { error: error instanceof Error ? error.message : String(error) }
+                }
+              },
+            })
+            if (outcome.status === 'CONFIRMADA') {
+              return { status: 'CONFIRMADO', ...outcome.proof === undefined ? {} : { ref: outcome.proof } }
+            }
+            if (outcome.status === 'FALLIDA') {
+              return { status: 'FALLIDO', detail: outcome.reason ?? 'the destination reported a failure' }
+            }
+            return { status: 'DESCONOCIDO', detail: outcome.reason ?? outcome.status }
           }
           try {
             const done = await this.execute(actor, proposal.id, authorization.id)
