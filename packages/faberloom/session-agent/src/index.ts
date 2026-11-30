@@ -110,6 +110,13 @@ declare module '@deepseek-ai/dsh-session/types' {
      */
     'faberloom/space-read-grant': { spaceId: string }
     /**
+     * The session resolved its Space for the first time. Log-only, written once:
+     * the durable provenance the scope reads before `cwd` on every reopen. A
+     * recorded Space whose workspace is no longer the session's `cwd` puts the
+     * session in quarantine instead of adopting the folder's new owner.
+     */
+    'faberloom/session-scope': { spaceId: string; agentId: string | null }
+    /**
      * The session's key mode changed: `own` when the request authenticates with
      * the account's stored key, `shared` when the deployment supplies it.
      * Log-only (no `surfaceOp`): it records which policy text the model saw, so
@@ -129,7 +136,17 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
   interface SessionProjectionStateMap {
     /** Spaces this session may read outside its own subtree. */
     faberloomSpaceReads: SpaceReadGrantsState
+    /** The Space and responsible agent this session resolved to, once. */
+    faberloomSessionScope: SpaceScopeProvenance
   }
+}
+
+/** The durable provenance one session records when it first resolves its Space. */
+export interface SpaceScopeProvenance {
+  /** Space the session belongs to, or null before the first resolution. */
+  readonly spaceId: string | null
+  /** Responsible agent at first resolution, or null when the Space had none. */
+  readonly agentId: string | null
 }
 
 const spaceReadGrantsStateSchema = zod.object({
@@ -148,6 +165,27 @@ const spaceReadGrantsProjection = {
     return state.spaces.includes(spaceId) ? state : { spaces: [...state.spaces, spaceId] }
   },
 } satisfies ProjectionDefinition<'faberloomSpaceReads', SpaceReadGrantsState>
+
+const spaceScopeStateSchema = zod.object({
+  spaceId: zod.string().nullable(),
+  agentId: zod.string().nullable(),
+}) as unknown as zod.ZodType<SpaceScopeProvenance>
+
+/**
+ * The durable provenance fold: the first `faberloom/session-scope` event wins,
+ * so a later replay or a forged duplicate cannot move a session to another
+ * Space. It is read before `cwd` on every reopen.
+ */
+const spaceScopeProjection = {
+  key: 'faberloomSessionScope',
+  stateVersion: 1,
+  stateSchema: spaceScopeStateSchema,
+  init: (): SpaceScopeProvenance => ({ spaceId: null, agentId: null }),
+  apply: (state: SpaceScopeProvenance, event): SpaceScopeProvenance => {
+    if (event.type !== 'faberloom/session-scope' || state.spaceId !== null) return state
+    return { spaceId: event.data.spaceId, agentId: event.data.agentId }
+  },
+} satisfies ProjectionDefinition<'faberloomSessionScope', SpaceScopeProvenance>
 
 /**
  * A credential fingerprint as the guard compares it: the lowercase hex SHA-256
@@ -355,6 +393,8 @@ export class FaberLoomSessionAgent extends Service {
   private readonly routes = new Map<Agent, SessionAgentRoute | undefined>()
   /** The Space and working directory each live Space session resolved to. */
   private readonly resolved = new Map<Agent, { readonly space: FaberLoomSpace; readonly cwd: string }>()
+  /** Sessions whose recorded provenance contradicts their folder, with the reason. */
+  private readonly quarantined = new Map<Agent, string>()
   /** The last rendered scope of each live Space session. */
   private readonly scopes = new Map<Agent, SpaceScope>()
   /** Serializes scope refreshes per agent, so a burst of steps reads once. */
@@ -397,6 +437,7 @@ export class FaberLoomSessionAgent extends Service {
     const ctx = this.ctx
     ctx.inject(['sessionProjections'], (scope: Context) => {
       scope.sessionProjections.register(spaceReadGrantsProjection)
+      scope.sessionProjections.register(spaceScopeProjection)
     })
     if (this.restricted) {
       ctx.effect(
@@ -558,6 +599,7 @@ export class FaberLoomSessionAgent extends Service {
       this.fibers.delete(agent)
       this.routes.delete(agent)
       this.resolved.delete(agent)
+      this.quarantined.delete(agent)
       this.scopes.delete(agent)
       this.compositionScopes.delete(agent)
       this.agentBySession.delete(agent.session.id)
@@ -630,7 +672,7 @@ export class FaberLoomSessionAgent extends Service {
       previous: { readonly base: RequestRoute; applied: SessionAgentRoute } | undefined
     } = { mention: undefined, previous: undefined }
     const offPreStep = agent.ctx.on('agent/pre-step', async ({ messages, step }, next) => {
-      if (step === 1) state.mention = await this.mentionRouteFor(messages)
+      if (step === 1) state.mention = await this.mentionRouteFor(agent, messages)
       return next()
     })
     const offRequest = agent.ctx.on('agent/request', async (_payload, next) => {
@@ -698,15 +740,22 @@ export class FaberLoomSessionAgent extends Service {
    * @param messages - messages removed from the inbox for the step.
    * @returns the mentioned agent's route, or `undefined`.
    */
-  private async mentionRouteFor(messages: readonly UserMessage[]): Promise<SessionAgentRoute | undefined> {
+  private async mentionRouteFor(agent: Agent, messages: readonly UserMessage[]): Promise<SessionAgentRoute | undefined> {
     const text = latestUserText(messages)
     if (text === undefined || !text.startsWith('@')) return undefined
     const fleet = this.ctx.get('faberloomAgents')
     const plane = this.ctx.get('faberloomAgentPlane')
     if (fleet === undefined || plane === undefined) return undefined
-    const agent = matchMentionedAgent(text, await fleet.listAgents())
-    if (agent === undefined) return undefined
-    const resolved = plane.resolve(agent, this.toolSources())
+    const mentioned = matchMentionedAgent(text, await fleet.listAgents())
+    if (mentioned === undefined) return undefined
+    // A mention only reaches an agent of the session's readable Spaces. A global
+    // agent has no Space and stays available; another Space's agent is ignored,
+    // so its model and credential never serve this turn.
+    if (mentioned.spaceId !== undefined) {
+      const scope = await this.scopeFor(agent)
+      if (scope === undefined || !mentionsReachableAgent(scope, mentioned.spaceId)) return undefined
+    }
+    const resolved = plane.resolve(mentioned, this.toolSources())
     if (resolved.provider === undefined || resolved.model === undefined || resolved.credentialRef === undefined) return undefined
     return { provider: resolved.provider, model: resolved.model, credentialRef: resolved.credentialRef }
   }
@@ -770,6 +819,10 @@ export class FaberLoomSessionAgent extends Service {
    * @returns the refusal text, or undefined to allow the call.
    */
   denyForeignRead(agent: Agent, toolName: string, args: unknown): string | undefined {
+    const blocked = this.quarantined.get(agent)
+    if (blocked !== undefined) {
+      return `faberloom: esta sesión no puede leer ni escribir fuera de su ámbito porque su procedencia no coincide con su carpeta (${blocked}).`
+    }
     const scope = this.scopes.get(agent)
     const cwd = agent.session.header.cwd
     if (scope === undefined || scope.foreign.length === 0 || cwd === undefined) return undefined
@@ -876,7 +929,7 @@ export class FaberLoomSessionAgent extends Service {
    */
   private async refreshScope(agent: Agent): Promise<void> {
     const resolved = this.resolved.get(agent)
-    if (resolved === undefined) return
+    if (resolved === undefined || this.quarantined.has(agent)) return
     const previous = this.scopeTails.get(agent) ?? Promise.resolve()
     const run = previous.then(async () => {
       if (this.resolved.get(agent) === undefined) return
@@ -890,9 +943,12 @@ export class FaberLoomSessionAgent extends Service {
   }
 
   /**
-   * Resolve the Space one session runs in: its working directory is a
-   * registered workspace mirrored by a Space. A delegated child inherits its
-   * parent's composition and resolves nothing here.
+   * Resolve the Space one session runs in. The session's recorded provenance is
+   * read before `cwd`: a Space whose workspace is no longer this folder — or a
+   * folder that now belongs to another Space — quarantines the session instead
+   * of handing it the new owner's material. A session with no provenance yet
+   * (created before this wave) resolves from its folder and records it once. A
+   * delegated child inherits its parent's composition and resolves nothing else.
    * @param agent - the session's agent.
    * @returns the Space and working directory, or `undefined`.
    */
@@ -904,11 +960,57 @@ export class FaberLoomSessionAgent extends Service {
     const registry = this.ctx.get('workspaceRegistry') as WorkspaceRegistryView | undefined
     const spaces = this.ctx.get('faberloomSpaces')
     if (registry === undefined || spaces === undefined) return undefined
+    const recorded = this.recordedScope(agent.session)
+    if (recorded !== undefined) {
+      let space: FaberLoomSpace
+      try {
+        space = await spaces.get(this.actor(), recorded as FaberLoomSpaceId)
+      } catch {
+        this.quarantine(agent, `el Space registrado ${recorded} ya no es legible`)
+        return undefined
+      }
+      const workspace = space.workspaceId === undefined
+        ? undefined
+        : registry.list().find(entry => entry.id === space.workspaceId)
+      if (workspace === undefined || workspace.path !== cwd) {
+        this.quarantine(agent, `la carpeta de la sesión no es la del Space registrado ${recorded}`)
+        return undefined
+      }
+      return { space, cwd }
+    }
     const workspace = registry.list().find(entry => entry.path === cwd)
     if (workspace === undefined) return undefined
     const space = (await spaces.list(this.actor())).find(candidate => candidate.workspaceId === workspace.id)
     if (space === undefined) return undefined
+    // Record provenance once, so a later reopen reads it before the folder and a
+    // reused path cannot silently move the session to another Space.
+    agent.session.append('faberloom/session-scope', {
+      spaceId: String(space.id),
+      agentId: space.agentId === undefined ? null : String(space.agentId),
+    })
     return { space, cwd }
+  }
+
+  /** The Space id this session recorded at first resolution, when any. */
+  private recordedScope(session: Session): string | undefined {
+    const projections = this.ctx.get('sessionProjections')
+    const state = projections?.stateOf(session, 'faberloomSessionScope')
+    return state?.spaceId ?? undefined
+  }
+
+  /**
+   * Deny the product surfaces of a session whose provenance contradicts its
+   * folder. The cached scope is dropped so no read served before this check can
+   * outlive it.
+   * @param agent - the session's agent.
+   * @param reason - what contradicted.
+   */
+  private quarantine(agent: Agent, reason: string): void {
+    if (this.quarantined.has(agent)) return
+    this.quarantined.set(agent, reason)
+    this.resolved.delete(agent)
+    this.scopes.delete(agent)
+    this.ctx.logger.warn(`faberloom: sesión en cuarentena, no se resuelve su Space: ${reason}`)
   }
 
   /**
@@ -947,6 +1049,24 @@ export class FaberLoomSessionAgent extends Service {
     const plane = this.ctx.get('faberloomAgentPlane')
     if (fleet === undefined || plane === undefined) return undefined
     const catalogAgent = await fleet.getAgent(space.agentId as FaberLoomAgentId)
+    // A legacy assignment can point at an agent that now belongs to another
+    // Space. Its persona, tools, and key are that Space's; this session keeps
+    // the deployment composition and the conflict is logged.
+    if (catalogAgent.spaceId !== undefined && catalogAgent.spaceId !== String(space.id)) {
+      this.ctx.logger.warn(
+        `faberloom: el agente ${String(space.agentId)} pertenece al Space ${catalogAgent.spaceId}, no a ${String(space.id)}; se omite su composición`,
+      )
+      return this.restricted
+        ? {
+          persona: DEFAULT_PRODUCT_PERSONA,
+          productFallback: true,
+          toolFilter: undefined,
+          skills: [],
+          prompt: space.prompt,
+          route: undefined,
+        }
+        : undefined
+    }
     const resolved = plane.resolve(catalogAgent, this.toolSources())
     const route: SessionAgentRoute | undefined = resolved.provider !== undefined
       && resolved.model !== undefined
@@ -1374,6 +1494,17 @@ function containsSpace(nodes: readonly SpaceScopeNode[], spaceId: string): boole
     if (containsSpace(node.children, spaceId)) return true
   }
   return false
+}
+
+/**
+ * Whether one catalog agent belongs to a Space this session may read: its own
+ * Space, the descendant subtree, or a subtree granted for this session.
+ * @param scope - the session's readable scope.
+ * @param spaceId - the agent's Space.
+ * @returns `true` when the agent's Space is readable.
+ */
+export function mentionsReachableAgent(scope: SpaceScope, spaceId: string): boolean {
+  return containsSpace([scope.space, ...scope.granted], spaceId)
 }
 
 export default FaberLoomSessionAgent

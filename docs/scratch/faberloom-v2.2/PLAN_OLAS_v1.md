@@ -994,12 +994,12 @@ Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
 | W1.3 | **CLOSED** | Convertir en rutina bloqueado; automático con historial sin ejecución; compartir denegado con revocación disponible | `evidence/W1.3/containment.md` |
 | W1.4a | **CLOSED** | Mínimo, huella y lectura que decide; dos entradas de aprobación guardadas | `evidence/W1.4a/approval.md` |
 | W1.4b | **CLOSED** | Ledger de intento/resultado por destinatario, siete estados, agregado durable, cinco escenarios | `evidence/W1.4b/operation.md` |
-| W1.5 | Pendiente | Aislamiento de espacios y contexto de ejecución confiable; recibe la identidad de sesión que W1.1 deja como límite | Contrato por escribir |
+| W1.5 | En revisión | Procedencia durable de sesión leída antes de `cwd`; cuarentena por conflicto; menciones y agente responsable confinados; matriz A1/A2/B1; borrador que conserva su Space | `evidence/W1.5/space.md` |
 | W1.6 | Pendiente | Mesa, archivar e incidente | Contrato por escribir |
 | W1.7 | Pendiente | «¿Dónde quedó?» con filas de E1 | Contrato por escribir |
 | W1.8 | Pendiente | Cierre de E1 | Contrato por escribir |
 
-**Requisito que W1.5 hereda para multi-usuario.** W1.1 se cierra para el despliegue de un solo dueño: la sesión del dueño es la frontera de confianza y la superficie de datos por Space ya respeta el binding. Antes de habilitar un segundo usuario o un cliente externo con token sin Space, W1.5 debe persistir `spaceId`/`agentId` en la metadata de la sesión, validarla al crearla y cerrar la lectura de listados (`spaces_list`, `spaces_find`, `spaces_memory_list`) entre Spaces.
+**Requisito que W1.5 hereda para multi-usuario.** W1.1 se cierra para el despliegue de un solo dueño: la sesión del dueño es la frontera de confianza y la superficie de datos por Space ya respeta el binding. W1.5 persiste `spaceId`/`agentId` en la metadata durable de la sesión (proyección `faberloomSessionScope`), la valida contra la carpeta al reabrir, pone en cuarentena el conflicto y prueba la lectura de listados, búsqueda y memoria entre Spaces con la matriz A1/A2/B1. Queda como límite declarado la metadata multiusuario por persona: un segundo usuario exige sesiones propias y tokens con Space, no la metadata de un solo dueño.
 
 ## 15 · Arranque inmediato
 

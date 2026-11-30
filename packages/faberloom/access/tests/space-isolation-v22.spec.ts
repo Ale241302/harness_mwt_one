@@ -54,4 +54,27 @@ describe('W1.1 space isolation', () => {
     const decision = await access.check({ ownerId: OWNER, action: 'mail.read', agentId: 'agent-a1', context: 'space-a' })
     expect(decision).toEqual({ allowed: false, reason: 'REVOKED', grantId: null })
   })
+
+  it('does not let a second Space of the same owner reach the first one', async () => {
+    const { access } = await harness()
+    await access.grant(OWNER, { action: 'mail.read', agentId: 'agent-a1', context: 'space-a1' })
+    const decision = await access.check({ ownerId: OWNER, action: 'mail.read', agentId: 'agent-a2', context: 'space-a2' })
+    expect(decision).toEqual({ allowed: false, reason: 'NO_GRANT', grantId: null })
+  })
+
+  it('does not let another tenant reach a grant by reusing its agent and context names', async () => {
+    const { access } = await harness()
+    await access.grant(OWNER, { action: 'mail.send', agentId: 'agent-a1', context: 'space-a1' })
+    const decision = await access.check({
+      ownerId: 'otro@sonepar.com', action: 'mail.send', agentId: 'agent-a1', context: 'space-a1',
+    })
+    expect(decision).toEqual({ allowed: false, reason: 'NO_GRANT', grantId: null })
+  })
+
+  it('does not widen a read grant to another action', async () => {
+    const { access } = await harness()
+    await access.grant(OWNER, { action: 'mail.read', agentId: 'agent-a1', context: 'space-a1' })
+    const decided = await access.check({ ownerId: OWNER, action: 'mail.send', agentId: 'agent-a1', context: 'space-a1' })
+    expect(decided).toEqual({ allowed: false, reason: 'NO_GRANT', grantId: null })
+  })
 })

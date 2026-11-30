@@ -200,7 +200,7 @@ function buildDraftRecord(
     aiText: input.aiText ?? null,
     inReplyTo: input.inReplyTo ?? null,
     references: input.references === undefined ? existing?.references ?? [] : [...input.references],
-    spaceId: input.spaceId ?? null,
+    spaceId: input.spaceId === undefined ? existing?.spaceId ?? null : input.spaceId,
     originUid: input.originUid === undefined ? existing?.originUid ?? null : input.originUid,
     originReason: input.originReason === undefined ? existing?.originReason ?? null : input.originReason,
     originMailbox: input.originMailbox === undefined ? existing?.originMailbox ?? null : input.originMailbox,
