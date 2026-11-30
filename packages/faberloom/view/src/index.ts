@@ -5,9 +5,9 @@
  * argument, so a panel cannot ask for another owner's rows.
  */
 import { randomUUID } from 'node:crypto'
-import { buildApprovalPreview, effectsOf, readsOf, APPROVAL_EFFECTS_KEY, DECISION_READS_KEY } from '@deepseek-ai/dsh-faberloom-board'
-import type { ApprovalEffect, ApprovalItem, ApprovalPreview, DecisionRead } from '@deepseek-ai/dsh-faberloom-board'
-export type { ApprovalEffect, ApprovalPreview, DecisionRead } from '@deepseek-ai/dsh-faberloom-board'
+import { buildApprovalPreview, effectsOf, readsOf, APPROVAL_EFFECTS_KEY, DECISION_READS_KEY } from './approval.ts'
+import type { ApprovalEffect, ApprovalItem, ApprovalPreview, DecisionRead } from './approval.ts'
+export type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.ts'
 import { fetchEmailImage } from './email-image.ts'
 import { MailAgentSessions, restrictDraftAgentTools } from './mail-agent.ts'
 import { mailTransferContext } from './conversation-transfer.ts'
@@ -9478,6 +9478,12 @@ export class FaberLoomViewService extends TypertRemoteService {
     expectedVersion: number,
     expectedRowVersion: number,
   ): Promise<ApprovalPreview> {
+    if (read.role !== 'feeds' && read.role !== 'context') {
+      throw new Error('faberloom: APPROVAL_READ_INVALID - a read is either feeds or context')
+    }
+    if (read.status !== 'ok' && read.status !== 'failed') {
+      throw new Error('faberloom: APPROVAL_READ_INVALID - a read is either ok or failed')
+    }
     const item = await this.ctx.faberloomBoard.get(this.actor(), id as FaberLoomBoardItemId)
     const reads = readsOf(item.content).filter(entry => entry.id !== read.id)
     reads.push(read)

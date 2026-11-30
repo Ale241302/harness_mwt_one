@@ -44,6 +44,7 @@ export interface StubItem {
   readonly state: string
   readonly version: number
   readonly artifactHash: string | null
+  readonly documentRef: string | null
   readonly stale: boolean
   readonly content: Readonly<Record<string, unknown>>
   readonly revisions: readonly { readonly documentRef: string | null }[]
@@ -65,6 +66,7 @@ export function item(patch: Partial<StubItem> & {
     state: 'PENDIENTE_CRITERIO',
     version: 1,
     artifactHash: 'hash-1',
+    documentRef: null,
     stale: false,
     ...rest,
     content: content ?? defaultContent,

@@ -30,6 +30,10 @@
       "types": "./lib/types/types.d.ts",
       "default": "./lib/types/types.js"
     },
+    "./approval": {
+      "types": "./lib/types/approval.d.ts",
+      "default": "./lib/types/approval.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
