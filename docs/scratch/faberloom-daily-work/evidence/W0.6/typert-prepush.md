@@ -30,6 +30,16 @@ spaceAutonomy en typert.remote-client.d.ts: 2 ocurrencias
 
 El comando regeneró el artefacto y el typecheck del cliente pasó sin intervención manual. La medición es en esta máquina, con `tsbuildinfo` tibio; no se declara un tiempo de build frío.
 
+Ejecución del hook completo, con el mismo comando que dispara el pre-push:
+
+```text
+lefthook run pre-push --force
+typecheck (33.81 seconds)
+exit=0
+```
+
+La corrida manual anterior había medido 44,4 s con la caché en otro estado. Las dos pasan y regeneran el artefacto; el presupuesto que importa es que el hook completo queda por debajo del minuto en caliente.
+
 ## 4 · Límites
 
 - La prueba demuestra el caso de un `@Remote` nuevo con artefacto viejo; no recorre todos los paquetes con Remote.

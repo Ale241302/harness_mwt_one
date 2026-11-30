@@ -483,10 +483,10 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 | Entrega | Preparación transversal; protege E1 a E7 |
 | Objetivo | Que un `lib/` viejo no produzca un fallo de typecheck que no es del cambio; que el pre-push regenere los contratos Typert antes de compilar el cliente |
 | Depende de | W0.1 |
-| Superficies | `lefthook.yml`, `.agents/skills/dsh-pre-push-checks/SKILL.md`, `docs/development.md` y la nota de Typert que ya posee el contrato |
+| Superficies | `lefthook.yml` y `.agents/skills/dsh-pre-push-checks/SKILL.md`; se verifica que `docs/development.md` y la nota de Typert ya declaren el comando correcto, sin reescribirlos |
 | Agente | `faberloom-release` + `faberloom-qa` |
 | Skills | `dsh-pre-push-checks`, `verification-loop`, `ci-cd-and-automation` |
-| Trabajo | Restaurar `corepack pnpm run typecheck` como comando del pre-push; eliminar el atajo de `tsc -b` directo; alinear la skill y el comentario del hook con la regla de que el pre-push completa la fase Host y genera Typert antes del typecheck del cliente |
+| Trabajo | Restaurar `corepack pnpm run typecheck` como comando del pre-push; eliminar el atajo de `tsc -b` directo; alinear la skill y el comentario del hook; comprobar que `docs/development.md` y la nota de Typert ya declaran el mismo comando, sin reescribirlas |
 | Pruebas | Reproducción con un `typert.remote-client.d.ts` al que le falta un `@Remote` recién agregado: el comando viejo falla con `TS2339`; el nuevo regenera y pasa. Repetir en árbol limpio sin `lib/` y con `lib/` tibio |
 | Casos | HAR-V22-01 y HAR-V22-07: un artefacto viejo no puede producir un `PASS` ni un `FAIL` atribuido al cambio; el veredicto se apoya en el artefacto regenerado |
 | Evidencia | `docs/scratch/faberloom-daily-work/evidence/W0.6/typert-prepush.md` con los dos comandos, códigos de salida, el error viejo, el `PASS` nuevo y el tiempo del hook; más el `git diff` de `lefthook.yml` y la skill |
