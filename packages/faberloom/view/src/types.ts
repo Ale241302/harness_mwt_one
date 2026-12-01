@@ -3256,3 +3256,29 @@ export interface FaberLoomTaskEntryResult {
 
 /** The shared experience filter's answer, as the panel reads it (O5-05). */
 export type FaberLoomExperienceAnswer = import('@deepseek-ai/dsh-faberloom-learning').ExperienceAnswer
+
+/** Where one E1 control went: the panel anchor a reader opens to see it. */
+export type DondeQuedoAnchor = 'settings' | 'spaces' | 'routines' | 'board'
+
+/** One row of «¿Dónde quedó?»: what E1 changed and where the control lives now. */
+export interface DondeQuedoRow {
+  /** Stable row id. */
+  readonly id: string
+  /** E1 wave that changed the control. */
+  readonly wave: 'W1.1' | 'W1.2' | 'W1.3' | 'W1.4a' | 'W1.4b' | 'W1.5' | 'W1.6' | 'W1.7'
+  /** The control or door the person knew. */
+  readonly control: string
+  /** What happened before the wave. */
+  readonly before: string
+  /** What happens now. */
+  readonly now: string
+  /** One line explaining the change. */
+  readonly happened: string
+  /** Where to open the control now; `settings` is this table. */
+  readonly anchor: {
+    /** Panel the anchor opens. */
+    readonly kind: DondeQuedoAnchor
+    /** Text the panel shows for the anchor. */
+    readonly label: string
+  }
+}

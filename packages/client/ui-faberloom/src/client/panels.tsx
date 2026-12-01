@@ -84,6 +84,7 @@ import type {
   FaberLoomBoardView, FaberLoomBoardViewFilters, FaberLoomBoardFieldChange,
   FaberLoomMailboxGroup,
   FaberLoomExperienceAnswer,
+  DondeQuedoRow,
 } from '@deepseek-ai/dsh-faberloom-view/types'
 import { Block, Chip, DataTable, Field, Inspector, SearchBox, SkillTransfer, StateBlock, StatusDot, tableLabels, Toolbar, type Column } from './components.tsx'
 import { isDesktopApplication } from './desktop-app.ts'
@@ -622,6 +623,8 @@ export interface FaberloomPanelInjected {
   ) => Promise<Result<FaberLoomRoutineCreated>>
   /** Jump to the Routines panel. */
   openRoutines: () => void
+  /** Read the E1 control inventory behind «¿Dónde quedó?». */
+  whereItWent: () => Promise<Result<readonly DondeQuedoRow[]>>
   /** Extract expediente facts from one email into Space memory. */
   learnFromEmail: (uid: string) => Promise<Result<FaberLoomEmailFacts>>
   /** List the email drafts awaiting approval. */
@@ -1419,7 +1422,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     spaceLinks, linkSpace, unlinkSpace, searchSpaceSessions, setAgentPermission,
     agentDetail, saveAgent, deactivateAgent, purgeAgent, skillMarkdown, saveSkill, removeSkill,
     remember, deleteSpaceMemory, openWorkflow, load,
-    useSessions, useWorkspaces,
+    useSessions, useWorkspaces, whereItWent, openBoard, openRoutines,
   } = props
   const { overview } = useOverview(props)
   const spaces = useMemo(() => uniqueSpaces(overview?.spaces ?? []), [overview])
@@ -1439,6 +1442,20 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   // Spaces connected to this one are read together: their routines, workflows,
   // agents, skills, files, memory, and context appear in the same tablero.
   const [links, setLinks] = useState<readonly FaberLoomSpaceLinkRow[]>([])
+  const [whereRows, setWhereRows] = useState<readonly DondeQuedoRow[] | null>(null)
+  const [showWhere, setShowWhere] = useState(false)
+  const openWhereItWent = (): void => {
+    setShowWhere(true)
+    if (whereRows !== null) return
+    void whereItWent().then((result) => { if (result.ok) setWhereRows(result.value) })
+  }
+  const followWhereAnchor = (kind: DondeQuedoRow['anchor']['kind']): void => {
+    setShowWhere(false)
+    if (kind === 'routines') openRoutines()
+    else if (kind === 'board') openBoard?.()
+    else if (kind === 'spaces') onBack()
+    else document.getElementById('ajustes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   const relatedIds = useMemo(() => {
     const ids = new Set<string>(subtree)
     for (const link of links) ids.add(link.spaceId)
@@ -3622,6 +3639,16 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
           <div className={styles.tableroGrid2}>
             <article className={styles.tableroCard}>
               <header className={styles.tableroCardHead}>
+                <h3 className={styles.homeCardTitle}>{t('where.title')}</h3>
+                <span className={styles.tableroWhy}>{t('where.subtitle')}</span>
+              </header>
+              <p className={styles.tableroWhy}>{t('where.text')}</p>
+              <div className={styles.tableroBtns}>
+                <button className={styles.primary} type="button" onClick={openWhereItWent}>{t('where.open')}</button>
+              </div>
+            </article>
+            <article className={styles.tableroCard}>
+              <header className={styles.tableroCardHead}>
                 <h3 className={styles.homeCardTitle}>{t('spaces.home.config')}</h3>
                 <span className={styles.tableroWhy}>
                   {workspace.kind === 'ready' && workspace.value.registered
@@ -4101,6 +4128,28 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
             ))}
           </div>
         </Field>
+      </Modal>
+      <Modal open={showWhere} onClose={() => { setShowWhere(false) }} title={t('where.title')} closeLabel={t('action.close')}
+        footer={<button className={styles.ghost} type="button" onClick={() => { setShowWhere(false) }}>{t('action.close')}</button>}>
+        <p className={styles.tableroWhy}>{t('where.text')}</p>
+        {whereRows === null
+          ? <p className={styles.tableroSub}>{t('where.loading')}</p>
+          : whereRows.map(row => (
+            <article className={styles.tableroCard} key={row.id}>
+              <header className={styles.tableroCardHead}>
+                <h4 className={styles.homeCardTitle}>{row.control}</h4>
+                <span className={styles.tableroWhy}>{row.wave}</span>
+              </header>
+              <p><strong>{t('where.before')}:</strong> {row.before}</p>
+              <p><strong>{t('where.now')}:</strong> {row.now}</p>
+              <p className={styles.tableroWhy}>{row.happened}</p>
+              <div className={styles.tableroBtns}>
+                <button className={styles.tableroBtn} type="button" onClick={() => { followWhereAnchor(row.anchor.kind) }}>
+                  {row.anchor.label}
+                </button>
+              </div>
+            </article>
+          ))}
       </Modal>
       <div className={styles.homeSpacer} aria-hidden="true" />
     </section>

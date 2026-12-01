@@ -805,6 +805,7 @@ function registerSurface(ctx: ClientContext): void {
       routineFromEmail: (uid, name, instruction, subject, from) =>
         viewRemote().routineFromEmail(uid, name, instruction, subject ?? undefined, from ?? undefined),
       openRoutines: () => { ctx.layout.selectPanel('faberloom-routines' as never) },
+      whereItWent: () => viewRemote().boardWhereItWent(),
       learnFromEmail: uid => viewRemote().learnFromEmail(uid),
       emailDrafts: () => viewRemote().emailDrafts(),
       saveEmailDraft: input => viewRemote().saveEmailDraft(input),

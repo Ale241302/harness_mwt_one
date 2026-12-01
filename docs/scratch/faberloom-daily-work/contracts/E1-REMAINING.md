@@ -1,6 +1,6 @@
 # Contratos pendientes de E1 · W1.4a a W1.8
 
-- Estado: **W1.4a, W1.4b, W1.5 y W1.6 CLOSED**; **W1.7 PLANNED**; **W1.8 BLOCKED** por W1.7.
+- Estado: **W1.4a, W1.4b, W1.5 y W1.6 CLOSED**; **W1.7 En revisión**; **W1.8 BLOCKED** por W1.7.
 - Autor: sesión principal, 30-nov-2026; actualizado el 1-dic-2026.
 - Regla: un contrato no se cierra por narrativa. Cada fila dice qué falta y qué prueba lo demuestra.
 
@@ -10,7 +10,7 @@
 | W1.4b | **CLOSED** | `evidence/W1.4b/operation.md` |
 | W1.5 | **CLOSED** | `evidence/W1.5/space.md` |
 | W1.6 | **CLOSED** | `evidence/W1.6/mesa.md` |
-| W1.7 | PLANNED | contrato por escribir |
+| W1.7 | En revisión | `evidence/W1.7/donde-quedo.md` |
 | W1.8 | BLOCKED | depende de W1.7 |
 
 ## W1.4a · Mínimo para aprobar, huella de piezas y lectura que decide
@@ -47,12 +47,11 @@
 
 ## W1.7 · «¿Dónde quedó?» con las filas de E1
 
+- Estado: **En revisión**. Contrato: `contracts/W1.7.md`. Evidencia: `evidence/W1.7/donde-quedo.md`.
 - Superficies: `view`, `packages/client/ui-faberloom`, `packages/client/ui-layout`.
-- Agente: `faberloom-ui` + `faberloom-docs`. Skills: `frontend-ui-engineering`, `documentation-and-adrs`, `faberloom-appearance-gate`.
-- Lo que falta: entrada en Configurar, tabla «Antes / Ahora / Qué pasó» con ancla por fila, y que el ancla abra el objeto y control correctos; «Pausar» de un flujo apunta a su rutina.
-- Pruebas exigidas: `view/tests/donde-quedo-e1.spec.ts`, `control.py` sin fallas, recorrido de cada ancla.
-- Bloqueo actual: no existe la tabla ni la entrada; las dependencias W1.1–W1.6 ya están cerradas.
-- Siguiente paso: inventario de filas de E1 y su ancla, contrato `contracts/W1.7.md`, y después la tabla.
+- Implementado: inventario tipado W1.1–W1.7, remoto `boardWhereItWent`, tarjeta en Configurar y tabla con anclas a Mesa, Rutinas, Spaces y la propia configuración; la pausa de un flujo abre su rutina.
+- Pruebas: `view/tests/donde-quedo-e1.spec.ts` y la regresión `registration.client.spec.tsx`.
+- Siguiente paso: revisión independiente y firma; después W1.8.
 
 ## W1.8 · Cierre de E1
 

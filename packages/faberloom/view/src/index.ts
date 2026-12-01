@@ -13,8 +13,9 @@ import { fetchEmailImage } from './email-image.ts'
 import { MailAgentSessions, restrictDraftAgentTools } from './mail-agent.ts'
 import { mailTransferContext } from './conversation-transfer.ts'
 import { mesaCards, spacePendingOf } from './mesa.ts'
+import { E1_WHERE_IT_WENT } from './donde-quedo.ts'
 import { suspendForIncident } from './incident.ts'
-import type { FaberLoomIncidentNotice } from './types.ts'
+import type { DondeQuedoRow, FaberLoomIncidentNotice } from './types.ts'
 import type {} from '@deepseek-ai/dsh-faberloom-notices'
 import {
   applyDraftSignature, buildDraftSeed, draftAttachmentInstruction, draftEnvelopeDifferences, draftSignature,
@@ -10158,6 +10159,16 @@ export class FaberLoomViewService extends TypertRemoteService {
    * The saved views of the signed-in owner (§9.4).
    * @returns the views, sorted by name.
    */
+  /**
+   * Read the E1 control inventory: what each control did before its wave, what
+   * it does now, and where the panel opens it. Read-only; the anchors navigate.
+   * @returns the rows, oldest wave first.
+   */
+  @Remote('boardWhereItWent')
+  async boardWhereItWent(): Promise<readonly DondeQuedoRow[]> {
+    return E1_WHERE_IT_WENT
+  }
+
   @Remote('boardViews')
   async boardViews(): Promise<readonly FaberLoomBoardView[]> {
     return await this.ctx.faberloomBoard.listViews(this.actor())
