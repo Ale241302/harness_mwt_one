@@ -58,7 +58,8 @@ describe('W1.8 no inheritance without approval', () => {
     const child = await harness.spaces.create(OWNER, { title: 'Hijo', parentId: parent.id })
 
     await expect(harness.spaces.effectiveContext(FOREIGN, child.id)).rejects.toThrow()
-    const visible = await harness.spaces.list(FOREIGN).catch(() => [])
+    await expect(harness.spaces.effectiveMemory(FOREIGN, child.id)).rejects.toThrow()
+    const visible = await harness.spaces.list(FOREIGN)
     expect(visible.map(space => space.id)).not.toContain(child.id)
     expect(visible.map(space => space.id)).not.toContain(parent.id)
   })

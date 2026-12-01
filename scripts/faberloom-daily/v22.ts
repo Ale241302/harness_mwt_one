@@ -39,6 +39,8 @@ export interface V22Closure {
   autor: string
   revisor: string
   veredicto: 'PASS' | 'NEEDS_WORK'
+  /** Who accepted the closure and its written limits; required to close. */
+  aprobador?: string
   observacion: string
   controlPositivo: string
   controlNegativo: string
@@ -121,6 +123,9 @@ export const validateV22Registry = (registry: V22Registry, knownOwners: readonly
     if (requirement.estado === 'demostrada' && (requirement.evidencia ?? '').trim().length === 0) {
       push(issues, 'DEMOSTRADA_WITHOUT_EVIDENCE', `${requirement.id} se declara demostrada sin evidencia`)
     }
+    if (requirement.estado === 'no-aplicable' && (requirement.evidencia ?? '').trim().length === 0) {
+      push(issues, 'NO_APPLICABLE_WITHOUT_INVENTORY', `${requirement.id} se declara no aplicable sin inventario ni justificación`)
+    }
   }
 
   return {
@@ -146,6 +151,7 @@ export const validateV22Closure = (closure: V22Closure, registryRevision: string
 
   if (closure.estado === 'CLOSED') {
     if (closure.veredicto !== 'PASS') push(issues, 'CLOSED_WITHOUT_PASS', 'CLOSED exige veredicto PASS')
+    if ((closure.aprobador ?? '').trim().length === 0) push(issues, 'NO_APPROVER', 'CLOSED exige un aprobador humano')
     if (closure.observacion.trim().length === 0) push(issues, 'NO_OBSERVATION', 'CLOSED exige observación')
     if (closure.controlPositivo.trim().length === 0) push(issues, 'NO_POSITIVE', 'CLOSED exige control positivo')
     if (closure.controlNegativo.trim().length === 0) push(issues, 'NO_NEGATIVE', 'CLOSED exige control negativo')

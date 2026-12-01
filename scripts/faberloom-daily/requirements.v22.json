@@ -159,7 +159,7 @@
       "fuente": "Anexo B v2.2 §1; plan §8 W1.1",
       "obligacion": "Todo consumidor pasa por la misma guarda de autoridad",
       "propietario": "faberloom-mail",
-      "prueba": "packages/faberloom/access/tests/space-isolation-v22.spec.ts",
+      "prueba": "packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts",
       "negativo": "una vía sin guarda debe fallar",
       "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
@@ -173,8 +173,8 @@
       "propietario": "faberloom-qa",
       "prueba": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md",
       "negativo": "declarar no aplicable sin inventario debe fallar",
-      "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
+      "estado": "no-comprobada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
     },
     {
       "id": "A25",
@@ -185,8 +185,8 @@
       "propietario": "faberloom-learning",
       "prueba": "packages/faberloom/view/tests/propose-gate.spec.ts",
       "negativo": "esconder lo bloqueado debe fallar",
-      "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
+      "estado": "no-comprobada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
     },
     {
       "id": "A26",
@@ -207,7 +207,7 @@
       "fuente": "Anexo B v2.2 §1; plan §8 W1.6",
       "obligacion": "Una tarjeta por trabajo",
       "propietario": "faberloom-learning",
-      "prueba": "packages/faberloom/board/tests/mesa-v22.spec.ts",
+      "prueba": "packages/faberloom/view/tests/mesa-dedup.spec.ts",
       "negativo": "dos tarjetas para el mismo trabajo deben fallar",
       "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
@@ -219,7 +219,7 @@
       "fuente": "Anexo B v2.2 §1; plan §8 W1.6",
       "obligacion": "La Mesa no muestra tarjetas de otro espacio",
       "propietario": "faberloom-learning",
-      "prueba": "packages/faberloom/board/tests/mesa-v22.spec.ts",
+      "prueba": "packages/faberloom/view/tests/mesa-dedup.spec.ts",
       "negativo": "una tarjeta ajena visible debe fallar",
       "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
@@ -233,8 +233,8 @@
       "propietario": "faberloom-learning",
       "prueba": "packages/faberloom/board/tests/mesa-v22.spec.ts",
       "negativo": "un incidente que exige un clic para verse debe fallar",
-      "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
+      "estado": "no-comprobada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
     },
     {
       "id": "M15",
@@ -293,8 +293,8 @@
       "propietario": "faberloom-mail",
       "prueba": "packages/faberloom/access/tests/media-denial.spec.ts",
       "negativo": "devolver metadatos antes de autorizar debe fallar",
-      "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
+      "estado": "no-comprobada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
     },
     {
       "id": "Q01",
@@ -462,7 +462,7 @@
       "prueba": "packages/faberloom/view/tests/donde-quedo-e1.spec.ts",
       "negativo": "un ancla que abre el objeto genérico debe fallar",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md#tramos"
     },
     {
       "id": "CA-29",
@@ -483,7 +483,7 @@
       "fuente": "ANEXO_C_CASOS_v0.6.md CA-37",
       "obligacion": "Aviso grave con Ver qué pasó, sin Contener",
       "propietario": "faberloom-ui",
-      "prueba": "packages/faberloom/board/tests/mesa-v22.spec.ts",
+      "prueba": "packages/faberloom/view/tests/incident-suspend.spec.ts",
       "negativo": "un aviso grave que exige un clic para contener debe fallar",
       "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"

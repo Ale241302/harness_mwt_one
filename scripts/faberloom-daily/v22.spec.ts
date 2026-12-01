@@ -18,6 +18,7 @@ const closure = (overrides: Partial<V22Closure> = {}): V22Closure => ({
   autor: 'faberloom-mail',
   revisor: 'faberloom-reviewer',
   veredicto: 'PASS',
+  aprobador: 'CEO',
   observacion: 'la lista vacía se rechaza',
   controlPositivo: 'el dueño lee su espacio',
   controlNegativo: 'un agente ajeno no lee',
@@ -51,7 +52,18 @@ describe('registro v2.2', () => {
   it('HAR-V22-02b: declararse demostrada sin evidencia falla', () => {
     const broken = clone()
     broken.requirements[0]!.estado = 'demostrada'
+    broken.requirements[0]!.evidencia = ''
     expect(codes(validateV22Registry(broken, owners))).toContain('DEMOSTRADA_WITHOUT_EVIDENCE')
+  })
+
+  it('A21: declararse no aplicable sin inventario falla', () => {
+    const broken = clone()
+    broken.requirements[0]!.estado = 'no-aplicable'
+    broken.requirements[0]!.evidencia = ''
+    expect(codes(validateV22Registry(broken, owners))).toContain('NO_APPLICABLE_WITHOUT_INVENTORY')
+
+    broken.requirements[0]!.evidencia = 'docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md'
+    expect(codes(validateV22Registry(broken, owners))).not.toContain('NO_APPLICABLE_WITHOUT_INVENTORY')
   })
 
   it('un duplicado y un estado inventado fallan', () => {
