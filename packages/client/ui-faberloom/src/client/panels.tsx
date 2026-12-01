@@ -1452,7 +1452,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     void whereItWent().then((result) => {
       if (result.ok) setWhereRows(result.value)
       else setWhereError(true)
-    })
+    }).catch(() => { setWhereError(true) })
   }
   const followWhereAnchor = (kind: DondeQuedoRow['anchor']['kind']): void => {
     setShowWhere(false)
@@ -1468,6 +1468,9 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
         break
       case 'settings':
         document.getElementById('ajustes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        break
+      case 'permissions':
+        document.getElementById('permisos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         break
     }
   }

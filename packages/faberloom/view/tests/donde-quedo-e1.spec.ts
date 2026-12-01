@@ -34,9 +34,14 @@ describe('W1.7 ¿Dónde quedó?', () => {
     expect([...waves].sort()).toEqual(['W1.1', 'W1.2', 'W1.3', 'W1.4a', 'W1.4b', 'W1.5', 'W1.6', 'W1.7'])
   })
 
-  it('keeps only the four known panels as anchors', () => {
-    expect(DONDE_QUEDO_ANCHORS).toEqual(['settings', 'spaces', 'routines', 'board'])
+  it('keeps only the known panels as anchors', () => {
+    expect(DONDE_QUEDO_ANCHORS).toEqual(['settings', 'permissions', 'spaces', 'routines', 'board'])
     for (const row of E1_WHERE_IT_WENT) expect(DONDE_QUEDO_ANCHORS).toContain(row.anchor.kind)
+  })
+
+  it('points Automático at the Permisos section, where the autonomy levels live', () => {
+    const row = E1_WHERE_IT_WENT.find(candidate => candidate.id === 'w1.3-automatico')
+    expect(row?.anchor.kind).toBe('permissions')
   })
 
   it('points the pause of a flow at its routine and declares the pending unification', () => {

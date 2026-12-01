@@ -1422,7 +1422,7 @@ export const es = {
   'spaces.home.clearSelection': 'Quitar selección',
   'spaces.home.settingsTitle': 'Configuración y acceso',
   'where.title': '¿Dónde quedó?',
-  'where.subtitle': 'Lo que E1 movió',
+  'where.subtitle': 'Lo que E1 movió en FaberLoom, no solo en este Space',
   'where.text': 'Qué hacía cada control antes, qué hace ahora y dónde se abre. Las anclas llevan al panel correspondiente; no ejecutan nada.',
   'where.open': 'Ver qué cambió',
   'where.loading': 'Cargando…',
@@ -3363,7 +3363,7 @@ export const en: Record<FaberloomKey, string> = {
   'spaces.home.clearSelection': 'Clear selection',
   'spaces.home.settingsTitle': 'Configuration and access',
   'where.title': 'Where did it go?',
-  'where.subtitle': 'What E1 moved',
+  'where.subtitle': 'What E1 moved in FaberLoom, not only in this Space',
   'where.text': 'What each control did before, what it does now, and where it opens. The anchors open the matching panel; they run nothing.',
   'where.open': 'See what changed',
   'where.loading': 'Loading…',
@@ -3885,7 +3885,7 @@ export const en: Record<FaberloomKey, string> = {
 /** Simplified Chinese dictionary; a real translation of the same key set. */
 export const zh: Record<FaberloomKey, string> = {
   'where.title': '去了哪里？',
-  'where.subtitle': 'E1 改变了什么',
+  'where.subtitle': 'E1 在 FaberLoom 中改动了什么，不只是在这个 Space 里',
   'where.text': '每个控件以前做什么、现在做什么、在哪里打开。锚点只打开对应面板，不执行任何操作。',
   'where.open': '查看变化',
   'where.loading': '加载中…',

@@ -3258,7 +3258,7 @@ export interface FaberLoomTaskEntryResult {
 export type FaberLoomExperienceAnswer = import('@deepseek-ai/dsh-faberloom-learning').ExperienceAnswer
 
 /** Where one E1 control went: the panel anchor a reader opens to see it. */
-export type DondeQuedoAnchor = 'settings' | 'spaces' | 'routines' | 'board'
+export type DondeQuedoAnchor = 'settings' | 'permissions' | 'spaces' | 'routines' | 'board'
 
 /** One row of «¿Dónde quedó?»: what E1 changed and where the control lives now. */
 export interface DondeQuedoRow {

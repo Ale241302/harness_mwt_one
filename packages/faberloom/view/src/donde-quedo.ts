@@ -9,10 +9,10 @@
 import type { DondeQuedoAnchor, DondeQuedoRow } from './types.ts'
 
 /** The panels an anchor may open. */
-export const DONDE_QUEDO_ANCHORS: readonly DondeQuedoAnchor[] = ['settings', 'spaces', 'routines', 'board']
+export const DONDE_QUEDO_ANCHORS: readonly DondeQuedoAnchor[] = ['settings', 'permissions', 'spaces', 'routines', 'board']
 
-/** The E1 control inventory, oldest wave first. Frozen so a caller cannot mutate the shared table. */
-export const E1_WHERE_IT_WENT: readonly DondeQuedoRow[] = Object.freeze([
+/** The E1 control inventory rows, oldest wave first; exported frozen below. */
+const E1_WHERE_IT_WENT_ROWS: readonly DondeQuedoRow[] = [
   {
     id: 'w1.1-consultar',
     wave: 'W1.1',
@@ -43,11 +43,11 @@ export const E1_WHERE_IT_WENT: readonly DondeQuedoRow[] = Object.freeze([
   {
     id: 'w1.3-automatico',
     wave: 'W1.3',
-    control: 'Poner una rutina en «Automático»',
-    before: 'El nivel Automático prometía ejecutar sin intervención.',
-    now: 'Se declara y se guarda con historial, pero no concede ejecución ni promoción; cada corrida sigue pasando por sus puertas.',
-    happened: 'Automático dejó de ser un permiso y pasó a ser una etiqueta con historia.',
-    anchor: { kind: 'settings', label: 'Abrir Configuración' },
+    control: 'Poner al agente del Space en «Automático»',
+    before: 'El nivel Automático prometía que el agente ejecutara sin intervención.',
+    now: 'Se declara por agente y se guarda con historial, pero no concede ejecución ni promoción; cada corrida sigue pasando por sus puertas.',
+    happened: 'Automático dejó de ser un permiso de ejecución y pasó a ser una etiqueta con historia.',
+    anchor: { kind: 'permissions', label: 'Abrir Permisos' },
   },
   {
     id: 'w1.3-compartir',
@@ -112,7 +112,12 @@ export const E1_WHERE_IT_WENT: readonly DondeQuedoRow[] = Object.freeze([
     happened: 'La pausa del flujo y la de su rutina todavía no son la misma; esta tabla declara la diferencia en vez de prometer la unificación.',
     anchor: { kind: 'routines', label: 'Abrir Rutinas' },
   },
-])
+]
+
+/** The E1 control inventory, oldest wave first. The array, each row, and each anchor are frozen. */
+export const E1_WHERE_IT_WENT: readonly DondeQuedoRow[] = Object.freeze(
+  E1_WHERE_IT_WENT_ROWS.map(row => Object.freeze({ ...row, anchor: Object.freeze({ ...row.anchor }) })),
+)
 
 /**
  * Validate the inventory: unique ids, filled columns, a known anchor, and the

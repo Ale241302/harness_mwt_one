@@ -7375,9 +7375,9 @@ export class FaberLoomViewService extends TypertRemoteService {
   /**
    * Create a routine from a confirmed proposal and activate it; the owner
    * clicked the create action, so the routine should be usable immediately.
-   * @param text - the procedure the conversation described.
-   * @param name - display name for the routine.
-   * @param spaceId - Space the routine belongs to; absent for the personal scope.
+   * @param _text - the procedure the conversation described.
+   * @param _name - display name for the routine.
+   * @param _spaceId - Space the routine belongs to; absent for the personal scope.
    * @returns the refreshed overview.
    */
   @Remote('createRoutineFromWork')

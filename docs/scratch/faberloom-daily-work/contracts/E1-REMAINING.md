@@ -1,6 +1,6 @@
 # Contratos pendientes de E1 · W1.4a a W1.8
 
-- Estado: **W1.4a, W1.4b, W1.5 y W1.6 CLOSED**; **W1.7 En revisión**; **W1.8 BLOCKED** por W1.7.
+- Estado: **W1.1 a W1.7 CLOSED**; **W1.8 BLOCKED** solo por la ejecución del cierre de E1.
 - Autor: sesión principal, 30-nov-2026; actualizado el 1-dic-2026.
 - Regla: un contrato no se cierra por narrativa. Cada fila dice qué falta y qué prueba lo demuestra.
 
@@ -10,8 +10,8 @@
 | W1.4b | **CLOSED** | `evidence/W1.4b/operation.md` |
 | W1.5 | **CLOSED** | `evidence/W1.5/space.md` |
 | W1.6 | **CLOSED** | `evidence/W1.6/mesa.md` |
-| W1.7 | En revisión | `evidence/W1.7/donde-quedo.md` |
-| W1.8 | BLOCKED | depende de W1.7 |
+| W1.7 | **CLOSED** | `evidence/W1.7/donde-quedo.md` |
+| W1.8 | BLOCKED | depende de la ejecución del cierre de E1 |
 
 ## W1.4a · Mínimo para aprobar, huella de piezas y lectura que decide
 
@@ -47,16 +47,17 @@
 
 ## W1.7 · «¿Dónde quedó?» con las filas de E1
 
-- Estado: **En revisión**. Contrato: `contracts/W1.7.md`. Evidencia: `evidence/W1.7/donde-quedo.md`.
+- Estado: **CLOSED**. Contrato: `contracts/W1.7.md`. Evidencia: `evidence/W1.7/donde-quedo.md`.
 - Superficies: `view`, `packages/client/ui-faberloom`, `packages/client/ui-layout`.
-- Implementado: inventario tipado W1.1–W1.7, remoto `boardWhereItWent`, tarjeta en Configurar y tabla con anclas a Mesa, Rutinas, Spaces y la propia configuración; la pausa de un flujo abre Rutinas y declara la unificación pendiente.
-- Pruebas: `view/tests/donde-quedo-e1.spec.ts` y la regresión `registration.client.spec.tsx`.
-- Siguiente paso: revisión independiente y firma; después W1.8.
+- Implementado: inventario tipado W1.1–W1.7 con las tres puertas de W1.3, `assertDondeQuedo` en carga, remoto `boardWhereItWent`, tarjeta en Configurar y tabla con anclas a Mesa, Rutinas, Spaces, `#ajustes` y `#permisos`; la pausa de un flujo abre Rutinas y declara la unificación pendiente.
+- Pruebas: `view/tests/donde-quedo-e1.spec.ts` (11) y la regresión `registration.client.spec.tsx` (169); foco 180; `donde-quedo.ts` en 100 % de las cuatro métricas.
+- Revisión de código y de seguridad: `PASS` en la segunda pasada. Acta firmada por el CEO con límites declarados.
+- Siguiente paso: W1.8.
 
 ## W1.8 · Cierre de E1
 
 - Superficies: todo el alcance de E1.
 - Agente: `faberloom-qa` + `faberloom-reviewer` + `faberloom-security` + `faberloom-evidence`. Skills: `verification-loop`, `delivery-gate`, `code-review-and-quality`, `faberloom-close-wave`.
-- Estado: **BLOCKED** por W1.7. W1.1–W1.6 están cerradas y firmadas; falta la tabla «¿Dónde quedó?» y la repetición de casos.
-- Lo que ya está: W1.1–W1.6 cerradas con evidencia, revisión independiente y firma del CEO; 815 pruebas en las suites de W1.6 y la regresión de E1 en verde.
-- Siguiente paso: cerrar W1.7, repetir A01–A07, A09–A10, A13–A15, A12 grave, A25/A26, CA-09, CA-10 y los tramos de E1 sobre el commit integrado; después `CLOSE_E1.md`, acta y retroceso.
+- Estado: **READY**. W1.1–W1.7 están cerradas y firmadas; falta repetir los casos y firmar el cierre de E1.
+- Lo que ya está: W1.1–W1.7 cerradas con evidencia, revisión independiente y firma del CEO; 180 pruebas en el foco de W1.7 y la regresión de E1 en verde.
+- Siguiente paso: repetir A01–A07, A09–A10, A13–A15, A12 grave, A25/A26, CA-09, CA-10 y los tramos de E1 sobre el commit integrado; después `CLOSE_E1.md`, acta y retroceso.
