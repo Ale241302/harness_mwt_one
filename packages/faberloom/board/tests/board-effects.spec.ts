@@ -959,6 +959,24 @@ describe('FaberLoomBoard E15 reconciliation and administrative close', () => {
     expect(status?.message).toMatchObject({ status: 'CONFIRMADO', ref: 'mail-77' })
   })
 
+  it('refuses to reconcile a dispatched effect while the item is suspended', async () => {
+    const harness = await bootBoard({ board: { effectReversalWindowMs: {} } })
+    const adapter = mutableAdapter()
+    mountAdapter(harness, 'mail.send', adapter.port)
+    adapter.response = { status: 'DESCONOCIDO' }
+    const item = await effectItem(harness)
+    const accepted = await accept(harness.board, item)
+    await harness.board.dispatchEffect(ACTOR_A, accepted.item.effectKey ?? '')
+    await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo salió dos veces')
+
+    await expect(harness.board.reconcile(ACTOR_A, item.id, { outcome: 'CONFIRMADO' }))
+      .rejects.toThrow('ITEM_SUSPENDED')
+
+    await harness.board.releaseIncident(ACTOR_A, item.id)
+    const settled = await harness.board.reconcile(ACTOR_A, item.id, { outcome: 'CONFIRMADO', ref: 'mail-77' })
+    expect(settled.state).toBe('EJECUTADO')
+  })
+
   it('prunes settled effect records only after their retention window', async () => {
     const pool = new MemoryMediaPool()
     const settleAt = '2020-01-01T00:00:00.000Z'

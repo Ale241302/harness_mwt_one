@@ -55,6 +55,17 @@ describe('FaberLoomBoard assignWorkspace (W-45, W-59, W-87, W-88)', () => {
     expect((await harness.board.get(ACTOR_A, item.id)).spaceId).toBeNull()
   })
 
+  it('refuses to assign a suspended item', async () => {
+    const harness = await bootBoard()
+    const space = await seedSpace(harness, ACTOR_A, 'Proformas')
+    const item = await submitArtifact(harness.board, 'idem-susp', 'k-susp')
+    await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo salió dos veces')
+
+    await expect(harness.board.assignWorkspace(ACTOR_A, item.id, space))
+      .rejects.toThrow('ITEM_SUSPENDED')
+    expect((await harness.board.get(ACTOR_A, item.id)).spaceId).toBeNull()
+  })
+
   it('W-45 · keeps the business key, supersedes a substitutable peer, and returns the live item', async () => {
     const pool = new MemoryMediaPool()
     const harness = await bootBoard({ pool })

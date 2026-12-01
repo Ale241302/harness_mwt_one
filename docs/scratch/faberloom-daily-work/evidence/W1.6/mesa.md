@@ -21,10 +21,10 @@ corepack pnpm exec vitest run \
   packages/faberloom/notices/tests
 
 Test Files  72 passed (72)
-Tests       813 passed | 3 skipped (816)
+Tests       815 passed | 3 skipped (818)
 ```
 
-- `board/tests/mesa-v22.spec.ts`: 15 pruebas.
+- `board/tests/mesa-v22.spec.ts`: 15 pruebas; `board-effects.spec.ts` añade la conciliación rechazada durante la suspensión y `board-candidate.spec.ts` la asignación rechazada.
 - `view/tests/archive-not-delete.spec.ts`: 4; `mesa-dedup.spec.ts`: 10; `incident-suspend.spec.ts`: 9.
 - `notices/tests/notices.spec.ts`: 6.
 - Regresión `board/tests/board-effects.spec.ts`, `view/tests/approvals.spec.ts` y el paquete cliente en verde.
@@ -32,7 +32,8 @@ Tests       813 passed | 3 skipped (816)
 
 ## 3 — Cómo se prueba
 
-- `mesa-v22.spec.ts`: archivar oculta de `list` y conserva la fila; restaurar dos veces no escribe; archivar dos veces no escribe; suspender dos veces con la misma clave deja una suspensión; K1→K2→K1 no reescribe K1 (instante vigente de K2 e historial con ambas); la misma clave tras liberar suspende de nuevo; liberar desde `APROBADO` restaura `APROBADO` y desde el historial cuando el wire perdió el campo; un comando que escribe estado durante la suspensión se rechaza; `EJECUTADO`, `DESCARTADO` y `SUSTITUIDO` no se suspenden; archivar o suspender un ítem ajeno se deniega; `remove` archiva.
+- `mesa-v22.spec.ts`: archivar oculta de `list` y conserva la fila; restaurar dos veces no escribe; archivar dos veces no escribe; suspender dos veces con la misma clave deja una suspensión; K1→K2→K1 no reescribe K1 (instante vigente de K2 e historial con ambas); la misma clave tras liberar suspende de nuevo; liberar desde `APROBADO` restaura `APROBADO` y desde el historial cuando el wire perdió el campo; `discard`, `requestData` y `fail` se rechazan durante la suspensión; `EJECUTADO`, `DESCARTADO` y `SUSTITUIDO` no se suspenden; archivar o suspender un ítem ajeno se deniega; `remove` archiva.
+- `board-effects.spec.ts`: un efecto despachado antes de la suspensión no se concilia mientras dura (`ITEM_SUSPENDED`) y se concilia después de liberar. `board-candidate.spec.ts`: asignar a un Space un ítem suspendido se rechaza antes de tocar el par.
 - `archive-not-delete.spec.ts`: archivar por la vista, restaurar, descartar conserva su decisión y no archiva, identidad de solo lectura rechazada, ítem ajeno denegado.
 - `mesa-dedup.spec.ts`: dos ítems con la misma clave producen una tarjeta; el archivado no gana; sin Space se marca «por confirmar»; un ítem de otro Space no aparece; la misma clave en dos Spaces legibles o en dos empresas produce dos tarjetas.
 - `incident-suspend.spec.ts`: misma clave → una suspensión y un aviso; clave distinta → otro; la misma clave en dos ítems → un aviso por ítem con su `itemId`; el aviso va al dueño del ítem aunque suspenda un actor cross-tenant; una clave ya resuelta no levanta aviso; el aviso trae `view-details` y no `contain`; el ítem sigue; clave vacía rechazada; el wiring de la vista reutiliza el aviso y lo resuelve al liberar.
@@ -57,6 +58,7 @@ Tests       813 passed | 3 skipped (816)
 - La suspensión no cancela una ejecución ya en curso; la detiene la barrera de pausa de W1.2. Si el ítem venía de `EJECUCION_PENDIENTE` y hubo un despacho durante la suspensión, el mensaje queda cancelado y la reserva liberada: al liberar, `retry`/`dispatch` lo rechazan y la salida es declararlo fallido y reintentar. Liberar no rearma el efecto cancelado.
 - Los archivados no se purgan; la retención es una decisión posterior. Un archivado no terminal sigue siendo dueño de su `businessKey` hasta que se restaure o cierre.
 - `SUSPENDIDO` viaja como `state`; su `status` heredado es `needs_review`, así que un consumidor que solo mire `status` debe consultar `state` para distinguirlo de un pendiente normal.
+- La suspensión congela el **estado**, no el contenido: `saveEdits`, `setSeverity`, `reclassify`, `setRoutine`, `resolveCandidate` y `archiveItem` siguen escribiendo. Una edición sobre un `APROBADO` suspendido invalida la aprobación al liberar (`APPROVAL_UNVERIFIED`).
 - La idempotencia de la suspensión es por historial durable; dos llamadas concurrentes sobre el mismo `incidentKey` pueden competir en el `update` y una reporta el conflicto de fila, sin duplicar la suspensión.
 - El catálogo generado (`api-catalog.ts` y `docs/subsystems/faberloom.md`) queda con la unión de estados anterior porque `gen-cordis-api`/`gen-cordis-catalog` siguen bloqueados por deuda de tipos ajena; dueño: mantenimiento del catálogo.
 
@@ -67,4 +69,5 @@ Tests       813 passed | 3 skipped (816)
 - Segunda ronda: `NEEDS_WORK` por un test de K1→K2→K1 que comparaba el instante equivocado (fallaba bajo carga), por la re-suspensión tras liberar, el aviso que sobrevivía a la liberación, la liberación sin escritor humano y la dedup sin empresa. Corregido: la prueba mira el instante vigente y el historial; la misma clave vuelve a suspender tras liberar y el aviso solo se levanta si hubo suspensión; liberar marca leído el aviso y exige escritor humano; la clave de dedup incluye empresa; topes de historial; README y evidencia corregidos.
 - Tercera ronda: `NEEDS_WORK` porque `toItem` quitaba `suspendedFrom` del payload remoto y la liberación en modo `on` perdía el estado previo; además, suspender un ítem cerrado lo devolvía a la mesa y bloqueaba su clave. Corregido: el historial guarda `from` por entrada y la liberación lo lee de la última entrada con estado previo; un ítem cerrado (`EJECUTADO`/`DESCARTADO`/`SUSTITUIDO`) no acepta incidente; prueba de liberar desde `APROBADO`; clave sin caracteres de control; JSDoc del remoto; aviso resuelto para todos los incidentes del ítem; test renombrado y sin mock muerto.
 - Cuarta ronda: `NEEDS_WORK` por el estado escrito durante la suspensión en modo `on` (el wire no lo lleva). Corregido: la suspensión es dueña del estado y un comando que intente escribir otro estado mientras dura se rechaza con `ITEM_SUSPENDED`; el test de liberación desde `APROBADO` y el del historial sin campo interno lo cubren. Seguridad dio `PASS` con los límites de §5, incluido que liberar no rearma el efecto cancelado.
+- Quinta ronda: `NEEDS_WORK` porque `reconcile` escribía el desenlace por `commitItem` directo y esquivaba el guard de la suspensión. Corregido: el guard vive en `applyCommand`, el paso que comparten `off` y `on`, con `suspend_incident`/`release_incident` como únicas excepciones; `reconcile` de un efecto despachado se rechaza mientras dura y se registra tras liberar (`board-effects.spec.ts`); `assignWorkspace`/rekey se rechazan antes de tocar el par (`board-candidate.spec.ts`); `ITEM_CLOSED` se comprueba también dentro del `transform`; `discard`/`requestData`/`fail` probados; README y contrato separan el despacho durante la suspensión del efecto despachado antes y declaran que la suspensión congela el estado, no el contenido.
 - Cierre: pendiente de la confirmación final. La firma del acta es del CEO; el autor no firma su propio cierre.

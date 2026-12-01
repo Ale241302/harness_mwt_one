@@ -178,6 +178,8 @@ describe('FaberLoomBoard W1.6 suspensión por incidente', () => {
     await expect(harness.board.discard(ACTOR_A, item.id, {
       expectedRowVersion: suspended.rowVersion, reason: 'ERROR_ORIGEN',
     })).rejects.toThrow('ITEM_SUSPENDED')
+    await expect(harness.board.requestData(ACTOR_A, item.id)).rejects.toThrow('ITEM_SUSPENDED')
+    await expect(harness.board.fail(ACTOR_A, item.id)).rejects.toThrow('ITEM_SUSPENDED')
 
     const released = await harness.board.releaseIncident(ACTOR_A, item.id)
     expect(released.state).toBe('PENDIENTE_CRITERIO')

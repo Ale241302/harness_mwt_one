@@ -1799,6 +1799,14 @@ export class FaberLoomBoard extends Service {
   ): BoardItemRecord {
     this.requireRowVersion(current, options.expectedRowVersion)
     const candidate = transform(current)
+    // A suspension owns the persisted state until a person releases it: any
+    // command that would write another state is refused here, in the one step
+    // both stores share. Releasing and re-suspending are the only exceptions.
+    if (stateOf(current) === 'SUSPENDIDO'
+      && command !== 'release_incident' && command !== 'suspend_incident'
+      && candidate.state !== current.state) {
+      throw new Error('faberloom: ITEM_SUSPENDED — release the incident before writing another state')
+    }
     const event = this.event({
       command,
       actor: actorId,
@@ -1835,16 +1843,6 @@ export class FaberLoomBoard extends Service {
     const actor = this.actorOf(writer)
     return await this.commitItem(id, command, actor.id, (current) => {
       this.authorizeWrite(current, writer)
-      // While a suspension owns the item, a command cannot write another state:
-      // the projection would hide it and, in remote mode, the wire would never
-      // carry it. Releasing or re-suspending are the only state writers.
-      if (stateOf(current) === 'SUSPENDIDO' && command !== 'release_incident' && command !== 'suspend_incident') {
-        const next = transform(current, actor)
-        if (next.state !== current.state) {
-          throw new Error('faberloom: ITEM_SUSPENDED — release the incident before writing another state')
-        }
-        return next
-      }
       return transform(current, actor)
     }, options)
   }
@@ -3137,8 +3135,11 @@ export class FaberLoomBoard extends Service {
     const actor = this.actorOf(writer)
     const record = await this.requireItem(id)
     this.authorizeWrite(record, writer)
+    if (stateOf(record) === 'SUSPENDIDO') {
+      throw new Error('faberloom: ITEM_SUSPENDED — release the incident before assigning the item to a space')
+    }
     if (TERMINAL.includes(stateOf(record))) {
-      throw new Error('faberloom: NO_ACCESS — a closed item cannot be assigned to a space')
+      throw new Error('faberloom: NO_ACCESS - a closed item cannot be assigned to a space')
     }
     const companyId = record.companyId
     const space = await this.requireTenantSpace(actor, companyId, workspaceId, 'NO_ACCESS')
@@ -3371,6 +3372,9 @@ export class FaberLoomBoard extends Service {
     sourceRef: string,
   ): Promise<'rekeyed' | 'collision'> {
     const current = await this.requireItem(id)
+    if (stateOf(current) === 'SUSPENDIDO') {
+      throw new Error('faberloom: ITEM_SUSPENDED — release the incident before rekeying the item')
+    }
     const ownerOf = (record: BoardItemRecord): BoardActor => record.companyId === null
       ? { id: record.ownerId }
       : { id: record.ownerId, companyId: record.companyId }
@@ -6506,6 +6510,10 @@ export class FaberLoomBoard extends Service {
     if (suspended && current.suspensions.some(entry => entry.key === key)) return toItem(id, current)
     return await this.mutate(writer, id, 'suspend_incident', (record) => {
       if (stateOf(record) === 'SUSPENDIDO' && record.suspensions.some(entry => entry.key === key)) return record
+      const recordState = stateOf(record)
+      if (recordState === 'EJECUTADO' || recordState === 'DESCARTADO' || recordState === 'SUSTITUIDO') {
+        throw new Error(`faberloom: ITEM_CLOSED — ${recordState} does not accept an incident`)
+      }
       const at = new Date().toISOString()
       const before = stateOf(record)
       return {
