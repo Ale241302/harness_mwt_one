@@ -1443,18 +1443,33 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   // agents, skills, files, memory, and context appear in the same tablero.
   const [links, setLinks] = useState<readonly FaberLoomSpaceLinkRow[]>([])
   const [whereRows, setWhereRows] = useState<readonly DondeQuedoRow[] | null>(null)
+  const [whereError, setWhereError] = useState(false)
   const [showWhere, setShowWhere] = useState(false)
   const openWhereItWent = (): void => {
     setShowWhere(true)
+    setWhereError(false)
     if (whereRows !== null) return
-    void whereItWent().then((result) => { if (result.ok) setWhereRows(result.value) })
+    void whereItWent().then((result) => {
+      if (result.ok) setWhereRows(result.value)
+      else setWhereError(true)
+    })
   }
   const followWhereAnchor = (kind: DondeQuedoRow['anchor']['kind']): void => {
     setShowWhere(false)
-    if (kind === 'routines') openRoutines()
-    else if (kind === 'board') openBoard?.()
-    else if (kind === 'spaces') onBack()
-    else document.getElementById('ajustes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    switch (kind) {
+      case 'routines':
+        openRoutines()
+        break
+      case 'board':
+        openBoard?.()
+        break
+      case 'spaces':
+        onBack()
+        break
+      case 'settings':
+        document.getElementById('ajustes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        break
+    }
   }
   const relatedIds = useMemo(() => {
     const ids = new Set<string>(subtree)
@@ -4131,25 +4146,31 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
       </Modal>
       <Modal open={showWhere} onClose={() => { setShowWhere(false) }} title={t('where.title')} closeLabel={t('action.close')}
         footer={<button className={styles.ghost} type="button" onClick={() => { setShowWhere(false) }}>{t('action.close')}</button>}>
-        <p className={styles.tableroWhy}>{t('where.text')}</p>
-        {whereRows === null
-          ? <p className={styles.tableroSub}>{t('where.loading')}</p>
-          : whereRows.map(row => (
-            <article className={styles.tableroCard} key={row.id}>
-              <header className={styles.tableroCardHead}>
-                <h4 className={styles.homeCardTitle}>{row.control}</h4>
-                <span className={styles.tableroWhy}>{row.wave}</span>
-              </header>
-              <p><strong>{t('where.before')}:</strong> {row.before}</p>
-              <p><strong>{t('where.now')}:</strong> {row.now}</p>
-              <p className={styles.tableroWhy}>{row.happened}</p>
-              <div className={styles.tableroBtns}>
-                <button className={styles.tableroBtn} type="button" onClick={() => { followWhereAnchor(row.anchor.kind) }}>
-                  {row.anchor.label}
-                </button>
-              </div>
-            </article>
-          ))}
+        {whereError
+          ? (
+            <div className={styles.tableroBtns}>
+              <span className={styles.tableroSub}>{t('where.error')}</span>
+              <button className={styles.tableroBtn} type="button" onClick={openWhereItWent}>{t('where.retry')}</button>
+            </div>
+          )
+          : whereRows === null
+            ? <p className={styles.tableroSub}>{t('where.loading')}</p>
+            : whereRows.map(row => (
+              <article className={styles.tableroCard} key={row.id}>
+                <header className={styles.tableroCardHead}>
+                  <h3 className={styles.homeCardTitle}>{row.control}</h3>
+                  <span className={styles.tableroWhy}>{row.wave}</span>
+                </header>
+                <p><strong>{t('where.before')}:</strong> {row.before}</p>
+                <p><strong>{t('where.now')}:</strong> {row.now}</p>
+                <p><strong>{t('where.happened')}:</strong> {row.happened}</p>
+                <div className={styles.tableroBtns}>
+                  <button className={styles.tableroBtn} type="button" onClick={() => { followWhereAnchor(row.anchor.kind) }}>
+                    {row.anchor.label}
+                  </button>
+                </div>
+              </article>
+            ))}
       </Modal>
       <div className={styles.homeSpacer} aria-hidden="true" />
     </section>

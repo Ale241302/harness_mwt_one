@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { FaberLoomViewService } from '../src/index.ts'
-import { DONDE_QUEDO_ANCHORS, E1_WHERE_IT_WENT, dondeQuedoProblems } from '../src/donde-quedo.ts'
+import { DONDE_QUEDO_ANCHORS, E1_WHERE_IT_WENT, assertDondeQuedo, dondeQuedoProblems } from '../src/donde-quedo.ts'
 
 const OWNER = 'alvaro@muitowork.com'
 
@@ -39,12 +39,51 @@ describe('W1.7 ¿Dónde quedó?', () => {
     for (const row of E1_WHERE_IT_WENT) expect(DONDE_QUEDO_ANCHORS).toContain(row.anchor.kind)
   })
 
-  it('points the pause of a flow at its routine, not at a second pause', () => {
+  it('points the pause of a flow at its routine and declares the pending unification', () => {
     const row = E1_WHERE_IT_WENT.find(candidate => candidate.id === 'w1.7-pausar-flujo')
     expect(row).toBeDefined()
     expect(row?.anchor.kind).toBe('routines')
-    expect(row?.now.toLowerCase()).toContain('rutina')
-    expect(row?.happened.toLowerCase()).toContain('misma')
+    expect(row?.now.toLowerCase()).toContain('pendiente')
+    expect(row?.happened.toLowerCase()).toContain('todavía')
+  })
+
+  it('includes the three W1.3 doors, including Automático', () => {
+    const ids = E1_WHERE_IT_WENT.map(row => row.id)
+    expect(ids).toEqual(expect.arrayContaining(['w1.3-convertir', 'w1.3-automatico', 'w1.3-compartir']))
+  })
+
+  it('rejects an empty column, a repeated id, an unknown anchor, and an empty label', () => {
+    const empty = E1_WHERE_IT_WENT.map(row => row.id === 'w1.2-pausa' ? { ...row, now: ' ' } : row)
+    expect(dondeQuedoProblems(empty)).not.toEqual([])
+
+    const repeated = [...E1_WHERE_IT_WENT, E1_WHERE_IT_WENT[0] as (typeof E1_WHERE_IT_WENT)[number]]
+    expect(dondeQuedoProblems(repeated)).not.toEqual([])
+
+    const unknown = E1_WHERE_IT_WENT.map(row => row.id === 'w1.2-pausa'
+      ? { ...row, anchor: { kind: 'mesa' as never, label: 'x' } }
+      : row)
+    expect(dondeQuedoProblems(unknown)).not.toEqual([])
+
+    const noLabel = E1_WHERE_IT_WENT.map(row => row.id === 'w1.2-pausa'
+      ? { ...row, anchor: { ...row.anchor, label: ' ' } }
+      : row)
+    expect(dondeQuedoProblems(noLabel)).not.toEqual([])
+  })
+
+  it('rejects a missing pause row and a pause row anchored outside Rutinas', () => {
+    const missing = E1_WHERE_IT_WENT.filter(row => row.id !== 'w1.7-pausar-flujo')
+    expect(dondeQuedoProblems(missing)).toContain('missing w1.7-pausar-flujo')
+
+    const wrong = E1_WHERE_IT_WENT.map(row => row.id === 'w1.7-pausar-flujo'
+      ? { ...row, anchor: { ...row.anchor, kind: 'board' as const } }
+      : row)
+    expect(dondeQuedoProblems(wrong)).toContain('w1.7-pausar-flujo: its anchor must open the routine')
+  })
+
+  it('asserts the shipped inventory without throwing and rejects an incomplete one', () => {
+    expect(() => { assertDondeQuedo(E1_WHERE_IT_WENT) }).not.toThrow()
+    const broken = E1_WHERE_IT_WENT.map(row => row.id === 'w1.2-pausa' ? { ...row, now: ' ' } : row)
+    expect(() => { assertDondeQuedo(broken) }).toThrow('E1 where-it-went inventory is incomplete: w1.2-pausa: empty now')
   })
 
   it('does not leave a removed control without a destination', () => {

@@ -49,7 +49,7 @@
 
 - Estado: **En revisión**. Contrato: `contracts/W1.7.md`. Evidencia: `evidence/W1.7/donde-quedo.md`.
 - Superficies: `view`, `packages/client/ui-faberloom`, `packages/client/ui-layout`.
-- Implementado: inventario tipado W1.1–W1.7, remoto `boardWhereItWent`, tarjeta en Configurar y tabla con anclas a Mesa, Rutinas, Spaces y la propia configuración; la pausa de un flujo abre su rutina.
+- Implementado: inventario tipado W1.1–W1.7, remoto `boardWhereItWent`, tarjeta en Configurar y tabla con anclas a Mesa, Rutinas, Spaces y la propia configuración; la pausa de un flujo abre Rutinas y declara la unificación pendiente.
 - Pruebas: `view/tests/donde-quedo-e1.spec.ts` y la regresión `registration.client.spec.tsx`.
 - Siguiente paso: revisión independiente y firma; después W1.8.
 

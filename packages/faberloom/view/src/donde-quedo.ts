@@ -11,8 +11,8 @@ import type { DondeQuedoAnchor, DondeQuedoRow } from './types.ts'
 /** The panels an anchor may open. */
 export const DONDE_QUEDO_ANCHORS: readonly DondeQuedoAnchor[] = ['settings', 'spaces', 'routines', 'board']
 
-/** The E1 control inventory, oldest wave first. */
-export const E1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
+/** The E1 control inventory, oldest wave first. Frozen so a caller cannot mutate the shared table. */
+export const E1_WHERE_IT_WENT: readonly DondeQuedoRow[] = Object.freeze([
   {
     id: 'w1.1-consultar',
     wave: 'W1.1',
@@ -41,13 +41,22 @@ export const E1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     anchor: { kind: 'routines', label: 'Ver la propuesta' },
   },
   {
+    id: 'w1.3-automatico',
+    wave: 'W1.3',
+    control: 'Poner una rutina en «Automático»',
+    before: 'El nivel Automático prometía ejecutar sin intervención.',
+    now: 'Se declara y se guarda con historial, pero no concede ejecución ni promoción; cada corrida sigue pasando por sus puertas.',
+    happened: 'Automático dejó de ser un permiso y pasó a ser una etiqueta con historia.',
+    anchor: { kind: 'settings', label: 'Abrir Configuración' },
+  },
+  {
     id: 'w1.3-compartir',
     wave: 'W1.3',
     control: 'Compartir un Space',
     before: 'Un permiso podía compartir o cambiar el acceso de otra persona.',
     now: 'En un solo dueño compartir se deniega; revocar una concesión existente sigue disponible.',
     happened: 'Se cerró la concesión sin borrar historiales ni concesiones.',
-    anchor: { kind: 'spaces', label: 'Abrir Configuración del Space' },
+    anchor: { kind: 'settings', label: 'Abrir Configuración del Space' },
   },
   {
     id: 'w1.4a-aprobar',
@@ -65,7 +74,7 @@ export const E1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     before: 'El efecto se registraba después de ocurrir, sin intento por destinatario.',
     now: 'Cada destinatario tiene su intento, su resultado y siete estados; reconciliar no reenvía.',
     happened: 'Ningún efecto sale sin su intento escrito y lo confirmado no se repite.',
-    anchor: { kind: 'board', label: 'Ver las operaciones' },
+    anchor: { kind: 'board', label: 'Abrir la Mesa' },
   },
   {
     id: 'w1.5-leer',
@@ -98,12 +107,12 @@ export const E1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     id: 'w1.7-pausar-flujo',
     wave: 'W1.7',
     control: 'Pausar un flujo',
-    before: 'Pausar el flujo no decía qué rutina quedaba detenida.',
-    now: 'El control muestra la rutina del flujo y su ancla abre esa rutina; no hay una pausa paralela.',
-    happened: 'La pausa del flujo y la de su rutina son la misma.',
-    anchor: { kind: 'routines', label: 'Abrir su rutina' },
+    before: 'Pausar el flujo no decía qué rutina quedaba detenida y la rutina se pausaba aparte.',
+    now: 'El flujo conserva su propia pausa; su ancla abre el panel de Rutinas. Unificar la pausa del flujo con la de su rutina sigue pendiente.',
+    happened: 'La pausa del flujo y la de su rutina todavía no son la misma; esta tabla declara la diferencia en vez de prometer la unificación.',
+    anchor: { kind: 'routines', label: 'Abrir Rutinas' },
   },
-]
+])
 
 /**
  * Validate the inventory: unique ids, filled columns, a known anchor, and the
@@ -129,3 +138,16 @@ export function dondeQuedoProblems(rows: readonly DondeQuedoRow[]): readonly str
   else if (pause.anchor.kind !== 'routines') problems.push('w1.7-pausar-flujo: its anchor must open the routine')
   return problems
 }
+
+/**
+ * Enforce the inventory at its publication point: an incomplete table fails at
+ * module load, before any panel reads it, instead of shipping an empty cell.
+ * @param rows - the rows to assert.
+ * @throws Error naming every problem when a row is incomplete.
+ */
+export function assertDondeQuedo(rows: readonly DondeQuedoRow[]): void {
+  const problems = dondeQuedoProblems(rows)
+  if (problems.length > 0) throw new Error(`E1 where-it-went inventory is incomplete: ${problems.join('; ')}`)
+}
+
+assertDondeQuedo(E1_WHERE_IT_WENT)
