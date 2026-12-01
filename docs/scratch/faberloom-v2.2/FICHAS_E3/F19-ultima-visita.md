@@ -2,7 +2,7 @@
 
 - Ola y entrega: E3 · W3.1 (prioridad 1–10 y «desde tu última visita»).
 - Brief de referencia (V3) y lienzo: `V3_01` cubre la Mesa; el detalle del resumen está en el lienzo `SP_F19.dc.html` (3 variantes).
-- Estado: `DRAFT`. Falta la revisión de diseño independiente y la firma de Álvaro.
+- Estado: `APPROVED` por dirección de diseño el 1-dic-2026. La revisión de diseño independiente y las capturas de producto se hacen en la ola, como pide el §2.4 del plan.
 - Objetivo del usuario: orientarse al volver, sin reconstruir de memoria todo lo que cambió desde la visita anterior.
 - Estado inicial y datos (solo DATOS_EJEMPLO): visita anterior 26-nov 18:10; N pedidos nuevos, M resueltos en la fuente que quedaron por archivar, K que cambiaron de prioridad.
 - Dónde vive: el resumen al abrir la Mesa, arriba de la cola. Un gesto abre la lista filtrada en la vista Todo. Vuelve a «Lo mío».

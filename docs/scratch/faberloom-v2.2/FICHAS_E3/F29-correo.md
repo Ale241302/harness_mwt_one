@@ -2,7 +2,7 @@
 
 - Ola y entrega: E3 · W3.2 (menús ⋯ y navegación). Las escrituras del buzón por operación se cierran en W5.4; esta ficha cubre el menú de fila y el retorno.
 - Brief de referencia (V3) y lienzo: `V3_03` (correo, menú de fila); el detalle está en el lienzo `SP_F29.dc.html` (7 variantes).
-- Estado: `DRAFT`. Falta la revisión de diseño independiente y la firma de Álvaro.
+- Estado: `APPROVED` por dirección de diseño el 1-dic-2026. La revisión de diseño independiente y las capturas de producto se hacen en la ola, como pide el §2.4 del plan.
 - Objetivo del usuario: abrir la fuente de un dato, continuar una sesión o actuar sobre un correo sin perder el lugar al que vuelve.
 - Estado inicial y datos (solo DATOS_EJEMPLO): correo con la OC, página 1 del PDF; gesto 1, y marcar leído agrega una escritura independiente.
 - Dónde vive: el menú de la fila de correo y del aviso, y los enlaces del panel de contexto. Se abre desde Abrir, Abrir documento, Ver memoria, Descargar, Abrir conversación y Nueva sesión. Vuelve al mismo lugar, con el foco donde estaba.

@@ -2,7 +2,7 @@
 
 - Ola y entrega: E3 · W3.2 (menús y navegación). El archivo recuperable ya se cerró en W1.6; acá se viste con el menú y «Archivados».
 - Brief de referencia (V3) y lienzo: `V3_01` y `V3_07`; el detalle está en el lienzo `SP_F08.dc.html` (4 variantes).
-- Estado: `DRAFT`. Falta la revisión de diseño independiente y la firma de Álvaro.
+- Estado: `APPROVED` por dirección de diseño el 1-dic-2026. La revisión de diseño independiente y las capturas de producto se hacen en la ola, como pide el §2.4 del plan.
 - Objetivo del usuario: sacar de pendientes una unidad terminada sin perder su historia, y volver a abrirla si vuelve el asunto.
 - Estado inicial y datos (solo DATOS_EJEMPLO): caso «Proforma de una OC de Eguisa»; 2 pedidos abiertos que impiden archivar el caso; 0 envíos sin verificar; 0 candidatas; gestos: 1 por operación y no cierra hermanas.
 - Dónde vive: «Archivar» en el pedido o el caso, y «Archivados». Vuelve al caso o a «Lo mío».

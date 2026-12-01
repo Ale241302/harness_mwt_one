@@ -2,7 +2,7 @@
 
 - Ola y entrega: E3 · W3.5 (P13 completa y cierre de E3); el mínimo ya se construyó en W1.4a.
 - Brief de referencia (V3) y lienzo: `V3_02` (caso abierto); el detalle está en el lienzo `SP_F01.dc.html` (3 variantes).
-- Estado: `DRAFT`. Falta la revisión de diseño independiente y la firma de Álvaro.
+- Estado: `APPROVED` por dirección de diseño el 1-dic-2026. La revisión de diseño independiente y las capturas de producto se hacen en la ola, como pide el §2.4 del plan.
 - Objetivo del usuario: decidir sobre la propuesta abierta sabiendo exactamente qué va a pasar, sin salir del caso.
 - Estado inicial y datos (solo DATOS_EJEMPLO): proforma de una OC de Eguisa, versión 2, huella `a91f…`; control de precio, SKU, total y separación Marluvas/Tecmater, los cuatro en verde; destino, expediente de Eguisa en MWT.ONE; la acción registra, no envía correo; gestos: 1 y el atajo `w`.
 - Dónde vive: el detalle del caso, la tarjeta de «Lo mío», «Revisar juntos» y un correo con borrador. Cada control llega con su propio objeto. Vuelve al caso con el foco en el siguiente pedido; «Siguiente caso» es opcional.

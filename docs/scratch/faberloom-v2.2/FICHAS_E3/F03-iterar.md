@@ -2,7 +2,7 @@
 
 - Ola y entrega: E3 · W3.5 (P13 completa y cierre de E3); el mínimo de decisión viene de W1.4a.
 - Brief de referencia (V3) y lienzo: `V3_02` (caso abierto) y `V3_09` para el estado «en curso»; el detalle está en el lienzo `SP_F03.dc.html` (5 variantes).
-- Estado: `DRAFT`. Falta la revisión de diseño independiente y la firma de Álvaro.
+- Estado: `APPROVED` por dirección de diseño el 1-dic-2026. La revisión de diseño independiente y las capturas de producto se hacen en la ola, como pide el §2.4 del plan.
 - Objetivo del usuario: pedir una nueva redacción, cálculo o búsqueda sobre este caso y volver a decidir con la versión resultante.
 - Estado inicial y datos (solo DATOS_EJEMPLO): proforma versión 2, espacio Marluvas; pedido escrito «usá el flete del último pedido de Eguisa»; en curso, ronda 2 de 3; gestos: 3 y `e`; aprobar después añade F01.
 - Dónde vive: «Iterar» en el caso o en la tarjeta, el asistente de correo, el chat del espacio y «Iterar con IA». Vuelve al caso con la versión aplicada para revisar.

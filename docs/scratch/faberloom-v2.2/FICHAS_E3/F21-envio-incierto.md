@@ -2,7 +2,7 @@
 
 - Ola y entrega: E3 · W3.5 (P13 completa y cierre de E3); el contrato de operación viene de W1.4b.
 - Brief de referencia (V3) y lienzo: `V3_02` y `V3_09`; el detalle está en el lienzo `SP_F21.dc.html` (8 variantes).
-- Estado: `DRAFT`. Falta la revisión de diseño independiente y la firma de Álvaro.
+- Estado: `APPROVED` por dirección de diseño el 1-dic-2026. La revisión de diseño independiente y las capturas de producto se hacen en la ola, como pide el §2.4 del plan.
 - Objetivo del usuario: resolver un envío pendiente o un resultado incierto sin duplicarlo y sin dar por hecho lo que el sistema no confirmó.
 - Estado inicial y datos (solo DATOS_EJEMPLO): «Registrar proforma v2 en MWT.ONE»; estado reservado, sale 10:41; motor Mesa; versión 2; gesto 1 y el servidor decide si el envío todavía es elegible.
 - Dónde vive: el efecto del caso, la tira de avisos y la tarjeta; se abre desde Revertir, Verificar si se envió, Reintentar, Cancelar efecto, Reconciliar y Sí/No se envió. Vuelve al caso.

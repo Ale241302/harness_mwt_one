@@ -2,7 +2,7 @@
 
 - Ola y entrega: E3 · W3.5 (P13 completa y cierre de E3); la versión N+1 y la invalidación de la N vienen de W1.4a.
 - Brief de referencia (V3) y lienzo: `V3_02`; el detalle está en el lienzo `SP_F22.dc.html` (2 variantes).
-- Estado: `DRAFT`. Falta la revisión de diseño independiente y la firma de Álvaro.
+- Estado: `APPROVED` por dirección de diseño el 1-dic-2026. La revisión de diseño independiente y las capturas de producto se hacen en la ola, como pide el §2.4 del plan.
 - Objetivo del usuario: decidir qué contenido revisar cuando llegó otra propuesta mientras trabajaba, sin perder su borrador ni el trabajo de otra pestaña.
 - Estado inicial y datos (solo DATOS_EJEMPLO): proforma vigente v2, candidata v3 y borrador propio; diferencias en flete y total; el borrador se conserva; gestos: 2, y aprobar el efecto añade F01.
 - Dónde vive: el aviso «llegó una versión nueva» en el caso o en el borrador. Vuelve al caso, y la decisión de aprobar sigue en F01.

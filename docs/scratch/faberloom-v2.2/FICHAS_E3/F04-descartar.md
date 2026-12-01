@@ -2,7 +2,7 @@
 
 - Ola y entrega: E3 · W3.2 (menú de la tarjeta) y W3.5 (P13); el descarte ya existe con otro nombre desde E1.
 - Brief de referencia (V3) y lienzo: `V3_02` y `V3_07` para el menú; el detalle está en el lienzo `SP_F04.dc.html` (1 variante).
-- Estado: `DRAFT`. Falta la revisión de diseño independiente y la firma de Álvaro.
+- Estado: `APPROVED` por dirección de diseño el 1-dic-2026. La revisión de diseño independiente y las capturas de producto se hacen en la ola, como pide el §2.4 del plan.
 - Objetivo del usuario: dejar constancia de por qué esta propuesta no seguirá, sin archivar el caso ni fingir que el trabajo quedó resuelto.
 - Estado inicial y datos (solo DATOS_EJEMPLO): proforma versión 2; referente propuesta v1 del 25-nov de la misma OC; motivos cerrados: duplicado, cliente canceló, error en el origen, no me corresponde, se resolvió fuera de FaberLoom u otra razón con nota.
 - Dónde vive: «Descartar» en el caso, la tarjeta, la propuesta y «Revisar juntos». Vuelve al caso; si no quedan pedidos, a «Lo mío».
@@ -51,6 +51,6 @@
 - A1–A9: contraste, foco, teclado, 390, zoom, claro y oscuro, consola y red, `prefers-reduced-motion`, referencias sin cortar.
 - Brecha medida en el lienzo: 3 controles del código llegan al lienzo, todos «ajustar»: hoy se llaman «Rechazar», abren un diálogo y ofrecen «Duplicado» sin exigir referente (`panels.tsx:6994`, `panels.tsx:9158`, `panels.tsx:9305`).
 
-## Conflicto de gestos con D5
+## Decisión de gestos
 
-El plan fijó D5 en tres clics: menú, motivo y confirmar. El lienzo declara dos gestos y el motivo elegido actúa como confirmación. Se implementa con tres, porque descartar no se deshace y el tercer gesto compra intención; la diferencia se escribe acá y en el mapa. Si Álvaro prefiere los dos del lienzo, se reabre D5 antes de W3.2 y se corrige el conteo del presupuesto de clics.
+El lienzo pide 2 gestos para descartar; D5 fijó 3: menú, motivo y confirmar. Se implementa con **3**, decidido el 1-dic-2026. Descartar no tiene Deshacer, alimenta el historial y el tercer gesto es la confirmación: el costo de un descarte equivocado es mayor que un clic. La excepción queda registrada en D5 y el conteo de la ola usa 3.
