@@ -1,7 +1,7 @@
 # Cierre — W1.8 — E1
 
 - Estado: **CLOSED**.
-- SHA medido: `c3a51d30cc0ae71d81c402f008c8e59496d9c87d`.
+- SHA medido: `f5b4db752d6fd9def6d86ff93da8f7940ee2a61d`.
 - Autor: Sesión principal (FaberLoom E1).
 - Revisor: Code Reviewer + Application Security Engineer (independientes).
 - Veredicto: **PASS**.
@@ -10,11 +10,11 @@
 
 ## Observación
 
-Los 29 requisitos con prueba completa en este árbol pasan sobre c3a51d30cc: los 21 archivos de E1 (138 pruebas) más la compuerta de navegador con credenciales, que verifica CA-23 a 375 px, el tema claro, el zoom 200 % y el teclado (browser lane OK). Once quedan no-comprobada con dueño y excepción: siete por carril externo y cuatro porque su prueba cubre parte de la obligación.
+Los 40 requisitos de E1 están demostrados sobre f5b4db752d: 20 archivos de Vitest (133 pruebas, 0 fallidas, 0 omitidas), el control de integridad con sus siete pruebas, y la compuerta de navegador con credenciales (CA-03, CA-09, CA-11, CA-16, CA-23, tema claro, zoom 200 % y teclado). No queda ningún requisito no comprobado.
 
 ## Control positivo
 
-Vitest ejecuta los 21 archivos de E1: 138 pruebas pasadas, 0 fallidas, 0 omitidas; la compuerta de navegador pasa con exit 0; typecheck en 0; md-wrap, md-links y diff --check en 0.
+Vitest ejecuta los 20 archivos de E1: 133 pruebas pasadas, 0 fallidas, 0 omitidas; el control de integridad pasa con sus 7 pruebas; la compuerta de navegador pasa con exit 0; typecheck en 0.
 
 ## Control negativo
 

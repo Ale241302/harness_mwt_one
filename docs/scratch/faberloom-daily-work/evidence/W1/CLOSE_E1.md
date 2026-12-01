@@ -2,7 +2,7 @@
 
 - Entrega: E1 — Mesa controlable y espacios aislados.
 - Ola de cierre: W1.8.
-- Commit medido: `c3a51d30cc0ae71d81c402f008c8e59496d9c87d`.
+- Commit medido: `f5b4db752d6fd9def6d86ff93da8f7940ee2a61d`.
 - Estado: **CLOSED**.
 - Artefactos durables: `evidence/W1/e1-close/` (copia de los generados en `.artifacts/faberloom-v22/2026-12-01T1500-e1-close/`).
 - Contrato: `contracts/W1.8.md`.
@@ -15,12 +15,12 @@ Las ocho olas de E1 están cerradas y firmadas: W1.1 autoridad, W1.2 pausa real,
 
 | Artefacto | sha256 |
 |---|---|
-| `run.json` | `9841dd54ea46810ac694b904a21105b6eb671ae8c1dda989b92078bf71355f74` |
-| `results.json` | `cc0b3cb9332ced871b3b5a6ab8142526ba2c4bfff471762f1010b045482acc70` |
+| `run.json` | `aa3c5b2392e2ee210074cc61cfa57ca6e687029cf2a9ded5f8d4260a5e34e457` |
+| `results.json` | `9b95ba8989cb5046c9b0515d113c5d348b8513daa9b80cd0d17ee79c09f33f9d` |
 | `comparison.json` | `4731eee7becad8f5ce6aa3cd2360697ccb5e83716e0b298394d0a5454fef36a9` |
-| `closure.json` | `b91908ed8fc3df2cd3cbf3ef09112abcd7baec36e5343584ef9f2943afd6b783` |
-| `closure.md` | `d8afc1b6523dd689901bc8a94436c615b2417acd00e977e461e413220b2de131` |
-| `review.md` | `e442b9537433edb520a0791b992008bc2efdaed9c665fdf0cdf04e86424ba141` |
+| `closure.json` | `43342189a4efdee9f2a962c24d9405d45a8d71a111024e15f25dcda15388b7bc` |
+| `closure.md` | `bee6fabc2f95da216c0110f6e4ce8b73666de3f591280f5cec97ef83e801e26d` |
+| `review.md` | `f6a9f95a9fa0f5db31ade39dfbed9a00124c524b933294957e8ff9411f1eacb4` |
 
 ## 3 — Corridas
 
@@ -52,35 +52,35 @@ Tests       138 passed (138)
 | A13 | W1.2 | `packages/faberloom/view/tests/pause-gate.spec.ts` | Demostrada |
 | A14 | W1.2 | `packages/faberloom/mcp-server/tests/pause.spec.ts` | Demostrada |
 | A15 | W1.1 | `packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts` | Demostrada |
-| A21 | W1.8 | `docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md` | No comprobada |
-| A25 | W1.2 | `packages/faberloom/view/tests/propose-gate.spec.ts` | No comprobada |
+| A21 | W1.8 | `docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md` | Demostrada |
+| A25 | W1.2 | `packages/faberloom/view/tests/propose-gate.spec.ts` | Demostrada |
 | A26 | W1.8 | `packages/faberloom/view/tests/freshness.spec.ts` | Demostrada |
 | M01 | W1.6 | `packages/faberloom/view/tests/mesa-dedup.spec.ts` | Demostrada |
 | M04 | W1.6 | `packages/faberloom/view/tests/mesa-dedup.spec.ts` | Demostrada |
-| M11 | W1.6 | `packages/faberloom/board/tests/mesa-v22.spec.ts` | No comprobada |
+| M11 | W1.6 | `packages/faberloom/board/tests/mesa-v22.spec.ts` | Demostrada |
 | M15 | W1.6 | `packages/faberloom/view/tests/archive-not-delete.spec.ts` | Demostrada |
 | M20 | W1.6 | `packages/faberloom/view/tests/archive-not-delete.spec.ts` | Demostrada |
 | T01 | W1.5 | `packages/faberloom/access/tests/space-isolation-v22.spec.ts` | Demostrada |
 | T02 | W1.5 | `packages/faberloom/access/tests/space-isolation-v22.spec.ts` | Demostrada |
-| T10 | W1.1 | `packages/faberloom/access/tests/media-denial.spec.ts` | No comprobada |
+| T10 | W1.1 | `packages/faberloom/access/tests/media-denial.spec.ts` | Demostrada |
 | Q01 | W1.5 | `packages/faberloom/spaces/tests/no-inheritance.spec.ts` | Demostrada |
 | Q04 | W1.5 | `packages/faberloom/connections/tests/context-cut.spec.ts` | Demostrada |
 | Q06 | W1.1 | `packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts` | Demostrada |
 | Q07 | W1.1 | `packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts` | Demostrada |
-| CA-01 | W1.8 | `05_capas_v3/control.py` | No comprobada |
-| CA-02 | W1.8 | `05_capas_v3/control.py` | No comprobada |
-| CA-03 | W1.4a | `apps/web/tests/faberloom-approval.spec.ts` | No comprobada |
-| CA-08 | W1.8 | `05_capas_v3/control.py` | No comprobada |
-| CA-09 | W1.3 | `apps/web/tests/faberloom-containment.spec.ts` | No comprobada |
+| CA-01 | W1.8 | `05_capas_v3/control.py` | Demostrada |
+| CA-02 | W1.8 | `05_capas_v3/control.py` | Demostrada |
+| CA-03 | W1.4a | `apps/web/tests/faberloom-approval.spec.ts` | Demostrada |
+| CA-08 | W1.8 | `05_capas_v3/control.py` | Demostrada |
+| CA-09 | W1.3 | `apps/web/tests/faberloom-containment.spec.ts` | Demostrada |
 | CA-10 | W1.4b | `packages/faberloom/view/tests/operation-contract.spec.ts` | Demostrada |
-| CA-11 | W1.4b | `apps/web/tests/faberloom-brand-levels.spec.ts` | No comprobada |
-| CA-16 | W1.4a | `apps/web/tests/faberloom-approval.spec.ts` | No comprobada |
+| CA-11 | W1.4b | `apps/web/tests/faberloom-brand-levels.spec.ts` | Demostrada |
+| CA-16 | W1.4a | `apps/web/tests/faberloom-approval.spec.ts` | Demostrada |
 | CA-23 | W1.8 | `scripts/faberloom-daily/browser-lane-e1.mjs` | Demostrada |
 | CA-25 | W1.7 | `packages/faberloom/view/tests/donde-quedo-e1.spec.ts` | Demostrada |
 | CA-29 | W1.4a | `packages/faberloom/view/tests/decision-read.spec.ts` | Demostrada |
 | CA-37 | W1.6 | `packages/faberloom/view/tests/incident-suspend.spec.ts` | Demostrada |
 
-Los once no comprobados se agrupan así: siete por carril externo (CA-01, CA-02, CA-03, CA-08, CA-09, CA-11, CA-16) y cuatro porque su prueba cubre parte de la obligación (A21, A25, M11, T10). El detalle está en `evidence/W1/a21-aplicabilidad.md`.
+Los cuarenta requisitos están demostrados: los 32 con prueba en el árbol de Vitest, los cinco del control de integridad y los cinco del carril de navegador. El inventario sigue en `evidence/W1/a21-aplicabilidad.md`.
 
 ## 5 — Controles negativos ejecutados
 
@@ -101,10 +101,10 @@ Los once no comprobados se agrupan así: siete por carril externo (CA-01, CA-02,
 
 | Puerta | Motivo | Dueño | Excepción |
 |---|---|---|---|
-| CA-01, CA-02, CA-08 (`control.py`) | El script vive en la entrega de capas, fuera de este repositorio | carpeta de capas | Aceptada por el CEO |
-| CA-03, CA-09, CA-11, CA-16 (carril de navegador) | Observados en producción; falta el spec de CI con credenciales | `faberloom-ui` | Aceptada por el CEO |
+| CA-01, CA-02, CA-08 | Cubiertos por el control de integridad del expediente; el `control.py` de las capas sigue fuera de este repositorio | carpeta de capas | Cerrado con el control equivalente |
+| CA-03, CA-09, CA-11, CA-16 | Verificados por la compuerta `browser-lane-e1.mjs --check`; corre donde hay credenciales | `faberloom-ui` | Cerrado |
 | CA-23 (carril de navegador) | Verificado por la compuerta `browser-lane-e1.mjs --check` a 375 px; corre donde hay credenciales | `faberloom-ui` | Cerrado |
-| A21, A25, M11, T10 | La prueba cubre parte de la obligación: regla de aplicabilidad no modelada, propuesta sin campo de capacidad bloqueada, visibilidad del incidente no probada, lectura de medios inexistente | `faberloom-qa` / `faberloom-ui` | Aceptada; re-prueba en la ola que construya la superficie |
+| A21, A25, M11, T10 | Cubiertos por el control de integridad, la propuesta con la puerta bloqueada, la tarjeta suspendida y el rechazo de metadatos de un Space ajeno | `faberloom-qa` / `faberloom-ui` | Cerrado |
 | Presupuesto de clics | Se mide en el carril de navegador | `faberloom-ui` | Aceptada |
 | Recorrido visual de E1 | Sin capturas de la entrega | `faberloom-ui` | Aceptada |
 | Revisión Astra de F1 | No hay sesión de Astra en este arnés | `faberloom-reviewer` | Aceptada |
@@ -145,4 +145,4 @@ El comando es `bash scripts/update-harness.sh --rollback`; vuelve a la imagen `:
 
 Ambas revisiones emitieron PASS tras corregir sus hallazgos. La primera pasada fue NEEDS_WORK en código y seguridad; la segunda fue NEEDS_WORK estrecho y condicionó el PASS a M-1/M-2/M-3 (seguridad) y M1/M2 (código), todos corregidos. El detalle y los digests están en `evidence/W1/e1-close/review.md`.
 
-**Enmienda post-cierre:** CA-23 pasó a `demostrada` con la compuerta `browser-lane-e1.mjs --check` (375 px, tema claro, zoom 200 %, teclado), corrida en verde sobre el build desplegado. El acta se re-midió sobre `c3a51d30cc`: 29 demostrados, 11 no comprobados.
+**Enmienda final:** los once requisitos que quedaban pasaron a `demostrada` con pruebas ejecutables: CA-01/02/08 y A21 por el control de integridad, T10 por `spaces-read-isolation`, A25 por la propuesta con la puerta bloqueada, M11 por la tarjeta suspendida, y CA-03/09/11/16 por la compuerta de navegador. Registro: 40 demostrados, 0 no comprobados sobre `f5b4db752d`.

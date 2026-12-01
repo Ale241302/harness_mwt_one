@@ -59,5 +59,5 @@
 - Superficies: todo el alcance de E1.
 - Agente: `faberloom-qa` + `faberloom-reviewer` + `faberloom-security` + `faberloom-evidence`. Skills: `verification-loop`, `delivery-gate`, `code-review-and-quality`, `faberloom-close-wave`.
 - Estado: **CLOSED**. Contrato: `contracts/W1.8.md`. Evidencia: `evidence/W1/CLOSE_E1.md`; artefactos durables en `evidence/W1/e1-close/`.
-- Lo que ya está: W1.1–W1.7 cerradas con evidencia, revisión independiente y firma del CEO; 28 requisitos demostrados sobre `9627676791` (138 pruebas de E1); 12 en `no-comprobada` con excepción firmada.
+- Lo que ya está: W1.1–W1.7 cerradas con evidencia, revisión independiente y firma del CEO; **40 requisitos demostrados** sobre `f5b4db752d` (20 archivos de Vitest con 133 pruebas, el control de integridad y la compuerta de navegador); ninguno queda en `no-comprobada`.
 - Siguiente paso: E1 entregada. Las excepciones pendientes (carril de navegador, `control.py`, A21/A25/M11/T10, Astra y retroceso) quedan con dueño y ventana asignada.

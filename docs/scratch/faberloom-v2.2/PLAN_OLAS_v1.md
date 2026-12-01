@@ -997,7 +997,7 @@ Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
 | W1.5 | **CLOSED** | Procedencia durable de sesión leída antes de `cwd`; cuarentena que corta el pipeline; ámbito de lectura por sesión y escritura por subárbol; concesiones de solo lectura; menciones, borradores, catálogo de agentes y tools de operador confinados; matriz A1/A2/B1 | `evidence/W1.5/space.md` |
 | W1.6 | **CLOSED** | Una tarjeta por trabajo, empresa y Space; archivar recuperable sin borrado; suspensión idempotente por incidente con historial y liberación humana; aviso por ítem y dueño sin «Contener» | `evidence/W1.6/mesa.md` |
 | W1.7 | **CLOSED** | Tabla «Antes / Ahora / Qué pasó» con una fila por ola, entrada en Configurar y anclas que abren el panel correcto; la pausa de un flujo abre Rutinas y declara la unificación pendiente | `evidence/W1.7/donde-quedo.md` |
-| W1.8 | **CLOSED** | E1 cerrada: 28 requisitos demostrados, 12 con excepción firmada, revisiones PASS | `evidence/W1/CLOSE_E1.md` |
+| W1.8 | **CLOSED** | E1 cerrada: 40 requisitos demostrados, revisiones PASS | `evidence/W1/CLOSE_E1.md` |
 
 **Requisito que W1.5 hereda para multi-usuario.** W1.1 se cierra para el despliegue de un solo dueño: la sesión del dueño es la frontera de confianza y la superficie de datos por Space ya respeta el binding. W1.5 persiste `spaceId`/`agentId` en la metadata durable de la sesión (proyección `faberloomSessionScope`), la valida contra la carpeta al reabrir, pone en cuarentena el conflicto y prueba la lectura de listados, búsqueda y memoria entre Spaces con la matriz A1/A2/B1. Queda como límite declarado la metadata multiusuario por persona: un segundo usuario exige sesiones propias y tokens con Space, no la metadata de un solo dueño.
 

@@ -1,247 +1,247 @@
 {
-  "runId": "2026-12-01T1700-e1-close",
-  "sha": "c3a51d30cc0ae71d81c402f008c8e59496d9c87d",
-  "revision": "requirements.v22.json@c3a51d30cc0ae71d81c402f008c8e59496d9c87d",
+  "runId": "2026-12-01T1800-e1-close",
+  "sha": "f5b4db752d6fd9def6d86ff93da8f7940ee2a61d",
+  "revision": "requirements.v22.json@f5b4db752d6fd9def6d86ff93da8f7940ee2a61d",
   "requirements": [
     {
       "id": "A01",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/approval-minimum.spec.ts"
+      "prueba": "packages/faberloom/view/tests/approval-minimum.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A02",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/approval-minimum.spec.ts"
+      "prueba": "packages/faberloom/view/tests/approval-minimum.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A03",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/piece-fingerprint.spec.ts"
+      "prueba": "packages/faberloom/view/tests/piece-fingerprint.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A04",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/agent-plane/tests/subagent-authority.spec.ts"
+      "prueba": "packages/faberloom/agent-plane/tests/subagent-authority.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A05",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/routines/tests/pause-barrier.spec.ts"
+      "prueba": "packages/faberloom/routines/tests/pause-barrier.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A06",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/routines/tests/pause-barrier.spec.ts"
+      "prueba": "packages/faberloom/routines/tests/pause-barrier.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A07",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/access/tests/space-isolation-v22.spec.ts"
+      "prueba": "packages/faberloom/access/tests/space-isolation-v22.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A09",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/operation-contract.spec.ts"
+      "prueba": "packages/faberloom/view/tests/operation-contract.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A10",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/effects-mail/tests/operation-contract.spec.ts"
+      "prueba": "packages/faberloom/effects-mail/tests/operation-contract.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A12",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/incident-suspend.spec.ts"
+      "prueba": "packages/faberloom/view/tests/incident-suspend.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A13",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/pause-gate.spec.ts"
+      "prueba": "packages/faberloom/view/tests/pause-gate.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A14",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/mcp-server/tests/pause.spec.ts"
+      "prueba": "packages/faberloom/mcp-server/tests/pause.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A15",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts"
+      "prueba": "packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "A21",
-      "estado": "no-comprobada",
-      "motivo": "la prueba cubre parte de la obligación",
+      "estado": "demostrada",
+      "prueba": "scripts/faberloom-daily/control_test.py",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
     },
     {
       "id": "A25",
-      "estado": "no-comprobada",
-      "motivo": "la prueba cubre parte de la obligación",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "prueba": "packages/faberloom/view/tests/propose-gate.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "A26",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/freshness.spec.ts"
+      "prueba": "packages/faberloom/view/tests/freshness.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "M01",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/mesa-dedup.spec.ts"
+      "prueba": "packages/faberloom/view/tests/mesa-dedup.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "M04",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/mesa-dedup.spec.ts"
+      "prueba": "packages/faberloom/view/tests/mesa-dedup.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "M11",
-      "estado": "no-comprobada",
-      "motivo": "la prueba cubre parte de la obligación",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "prueba": "packages/faberloom/view/tests/mesa-dedup.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "M15",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/archive-not-delete.spec.ts"
+      "prueba": "packages/faberloom/view/tests/archive-not-delete.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "M20",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/archive-not-delete.spec.ts"
+      "prueba": "packages/faberloom/view/tests/archive-not-delete.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "T01",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/access/tests/space-isolation-v22.spec.ts"
+      "prueba": "packages/faberloom/access/tests/space-isolation-v22.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "T02",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/access/tests/space-isolation-v22.spec.ts"
+      "prueba": "packages/faberloom/access/tests/space-isolation-v22.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "T10",
-      "estado": "no-comprobada",
-      "motivo": "la prueba cubre parte de la obligación",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "prueba": "packages/faberloom/tool-faberloom/tests/spaces-read-isolation.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "Q01",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/spaces/tests/no-inheritance.spec.ts"
+      "prueba": "packages/faberloom/spaces/tests/no-inheritance.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "Q04",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/connections/tests/context-cut.spec.ts"
+      "prueba": "packages/faberloom/connections/tests/context-cut.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "Q06",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts"
+      "prueba": "packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "Q07",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts"
+      "prueba": "packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "CA-01",
-      "estado": "no-comprobada",
-      "motivo": "carril externo a este repositorio",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "prueba": "scripts/faberloom-daily/control_test.py",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "CA-02",
-      "estado": "no-comprobada",
-      "motivo": "carril externo a este repositorio",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "prueba": "scripts/faberloom-daily/control_test.py",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "CA-03",
-      "estado": "no-comprobada",
-      "motivo": "carril externo a este repositorio",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md"
     },
     {
       "id": "CA-08",
-      "estado": "no-comprobada",
-      "motivo": "carril externo a este repositorio",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "prueba": "scripts/faberloom-daily/control_test.py",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "CA-09",
-      "estado": "no-comprobada",
-      "motivo": "carril externo a este repositorio",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md"
     },
     {
       "id": "CA-10",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/operation-contract.spec.ts"
+      "prueba": "packages/faberloom/view/tests/operation-contract.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "CA-11",
-      "estado": "no-comprobada",
-      "motivo": "carril externo a este repositorio",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md"
     },
     {
       "id": "CA-16",
-      "estado": "no-comprobada",
-      "motivo": "carril externo a este repositorio",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md"
     },
     {
       "id": "CA-23",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md",
-      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs"
+      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md"
     },
     {
       "id": "CA-25",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md#tramos",
-      "prueba": "packages/faberloom/view/tests/donde-quedo-e1.spec.ts"
+      "prueba": "packages/faberloom/view/tests/donde-quedo-e1.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md#tramos"
     },
     {
       "id": "CA-29",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/decision-read.spec.ts"
+      "prueba": "packages/faberloom/view/tests/decision-read.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     },
     {
       "id": "CA-37",
       "estado": "demostrada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md",
-      "prueba": "packages/faberloom/view/tests/incident-suspend.spec.ts"
+      "prueba": "packages/faberloom/view/tests/incident-suspend.spec.ts",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/CLOSE_E1.md"
     }
   ]
 }

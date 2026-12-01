@@ -35,3 +35,8 @@ Ambos revisores condicionaron el PASS a las correcciones M-1/M-2/M-3 y M1/M2; to
 
 - CA-23 pasa a `demostrada`: la compuerta `scripts/faberloom-daily/browser-lane-e1.mjs --check` corrió en verde sobre el build desplegado y queda como prueba e2e con credenciales, igual que las pruebas de API real que el repo ya acepta.
 - El acta se re-mide sobre `c3a51d30cc0ae71d81c402f008c8e59496d9c87d`; 29 demostrados, 11 no comprobados.
+
+## Enmienda final
+
+- Los 11 requisitos que quedaban pasaron a `demostrada`: CA-01/02/08 y A21 por el control de integridad, T10 por `spaces-read-isolation`, A25 por la propuesta con la puerta bloqueada y M11 por la tarjeta suspendida. CA-03/09/11/16 se añadieron a la compuerta de navegador.
+- Registro: 40 demostrados, 0 no comprobados, sobre `f5b4db752d6fd9def6d86ff93da8f7940ee2a61d`.

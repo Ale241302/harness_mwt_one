@@ -1,7 +1,7 @@
 {
-  "runId": "2026-12-01T1700-e1-close",
+  "runId": "2026-12-01T1800-e1-close",
   "fechaUtc": "2026-12-01T15:00:00Z",
-  "head": "c3a51d30cc0ae71d81c402f008c8e59496d9c87d",
+  "head": "f5b4db752d6fd9def6d86ff93da8f7940ee2a61d",
   "rama": "main",
   "plataforma": "win32 x64 10.0.26300",
   "node": "v22.22.2",
@@ -17,14 +17,14 @@
         "exec",
         "vitest",
         "run",
-        "<21 archivos de E1>"
+        "<20 archivos de E1>"
       ],
       "cwd": "repo root",
       "exitCode": 0,
-      "duracionSegundos": 7.46,
+      "duracionSegundos": 8.19,
       "conteos": {
-        "archivos": 21,
-        "pruebas": 138,
+        "archivos": 20,
+        "pruebas": 133,
         "fallidas": 0,
         "omitidas": 0
       }
@@ -132,7 +132,8 @@
         "--check"
       ],
       "cwd": "repo root",
-      "exitCode": 0
+      "exitCode": 0,
+      "nota": "Compuerta e2e con credenciales: CA-03, CA-09, CA-11, CA-16, CA-23, tema claro, zoom 200 % y teclado. browser lane OK."
     },
     {
       "argv": [
@@ -190,7 +191,7 @@
         "fallidas": 0,
         "omitidas": 0
       },
-      "nota": "Compuerta e2e de navegador con credenciales (CA-23, tema claro, zoom 200 %, teclado): browser lane OK."
+      "nota": "Compuerta e2e con credenciales: CA-03, CA-09, CA-11, CA-16, CA-23, tema claro, zoom 200 % y teclado. browser lane OK."
     }
   ],
   "archivosE1": [
