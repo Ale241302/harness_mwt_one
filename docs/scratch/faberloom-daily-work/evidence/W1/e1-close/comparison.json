@@ -1,0 +1,29 @@
+{
+  "runId": "2026-12-01T1500-e1-close",
+  "antes": {
+    "sha": "e2b6bd5f930da1d496d170655c722eb726c86b19",
+    "archivosFaberloom": 226
+  },
+  "despues": {
+    "sha": "9627676791c45d250e14652cf1d40a2f7a17b3d1",
+    "archivosFaberloom": 230,
+    "pruebasE1": 138,
+    "archivosE1": 21
+  },
+  "capturasUi": [],
+  "diffDeTokens": "sin cambios de tokens en el cierre",
+  "diferencias": [
+    {
+      "clase": "pruebas-nuevas",
+      "detalle": "cuatro gates de E1 y el caso A21 del validador"
+    },
+    {
+      "clase": "pruebas-reapuntadas",
+      "detalle": "M01/M04 a mesa-dedup, CA-37 a incident-suspend, A15 a deny-v22"
+    },
+    {
+      "clase": "sin-capturas",
+      "detalle": "el recorrido visual de E1 sigue pendiente"
+    }
+  ]
+}

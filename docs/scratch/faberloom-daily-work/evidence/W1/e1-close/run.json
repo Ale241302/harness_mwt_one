@@ -1,0 +1,96 @@
+{
+  "runId": "2026-12-01T1500-e1-close",
+  "fechaUtc": "2026-12-01T15:00:00Z",
+  "head": "9627676791c45d250e14652cf1d40a2f7a17b3d1",
+  "rama": "main",
+  "plataforma": "win32 x64 10.0.26300",
+  "node": "v22.22.2",
+  "pnpm": "11.7.0",
+  "olaAutorizada": "W1.8",
+  "perfil": "base + faberloom",
+  "configuracionSaneada": "sin secretos ni rutas del operador",
+  "comandos": [
+    {
+      "argv": [
+        "corepack",
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "<21 archivos de E1>"
+      ],
+      "cwd": "repo root",
+      "exitCode": 0,
+      "duracionSegundos": 7.46,
+      "conteos": {
+        "archivos": 21,
+        "pruebas": 138,
+        "fallidas": 0,
+        "omitidas": 0
+      }
+    },
+    {
+      "argv": [
+        "corepack",
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "packages/faberloom"
+      ],
+      "cwd": "repo root",
+      "exitCode": 1,
+      "repeticiones": 2,
+      "conteos": {
+        "archivos": 230,
+        "pruebas": 2489,
+        "pasadas": 2484,
+        "fallidas": 1,
+        "omitidas": 4
+      },
+      "nota": "Las dos corridas fallan en pruebas distintas de mcp-server/tests/oauth.spec.ts; la revisión independiente observó dos fallos en mirror/tests/sync.spec.ts. Ambos archivos pasan aislados y ninguno pertenece al conjunto de E1."
+    },
+    {
+      "argv": [
+        "corepack",
+        "pnpm",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "repo root",
+      "exitCode": 0,
+      "duracionSegundos": 68.6
+    },
+    {
+      "argv": [
+        "corepack",
+        "pnpm",
+        "exec",
+        "tsx",
+        "scripts/verify-md-wrap.ts"
+      ],
+      "cwd": "repo root",
+      "exitCode": 0
+    },
+    {
+      "argv": [
+        "corepack",
+        "pnpm",
+        "exec",
+        "tsx",
+        "scripts/verify-md-links.ts"
+      ],
+      "cwd": "repo root",
+      "exitCode": 0
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "cwd": "repo root",
+      "exitCode": 0
+    }
+  ]
+}

@@ -1,0 +1,246 @@
+{
+  "runId": "2026-12-01T1500-e1-close",
+  "sha": "9627676791c45d250e14652cf1d40a2f7a17b3d1",
+  "requirements": [
+    {
+      "id": "A01",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/approval-minimum.spec.ts",
+      "negativo": "aprobar con un resumen incompleto debe fallar"
+    },
+    {
+      "id": "A02",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/approval-minimum.spec.ts",
+      "negativo": "aprobar la versión vieja debe fallar"
+    },
+    {
+      "id": "A03",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/piece-fingerprint.spec.ts",
+      "negativo": "firmar con una huella vieja debe fallar"
+    },
+    {
+      "id": "A04",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/agent-plane/tests/subagent-authority.spec.ts",
+      "negativo": "autorizar por lista vacía debe fallar"
+    },
+    {
+      "id": "A05",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/routines/tests/pause-barrier.spec.ts",
+      "negativo": "una pausa que solo cambia la etiqueta debe fallar"
+    },
+    {
+      "id": "A06",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/routines/tests/pause-barrier.spec.ts",
+      "negativo": "reactivar con una frase del chat debe fallar"
+    },
+    {
+      "id": "A07",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/access/tests/space-isolation-v22.spec.ts",
+      "negativo": "una lectura cruzada debe fallar"
+    },
+    {
+      "id": "A09",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/operation-contract.spec.ts",
+      "negativo": "mostrar un parcial como total debe fallar"
+    },
+    {
+      "id": "A10",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/effects-mail/tests/operation-contract.spec.ts",
+      "negativo": "reenviar un efecto confirmado debe fallar"
+    },
+    {
+      "id": "A12",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/incident-suspend.spec.ts",
+      "negativo": "suspender dos veces el mismo incidente debe fallar"
+    },
+    {
+      "id": "A13",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/pause-gate.spec.ts",
+      "negativo": "pausar solo en la UI debe fallar"
+    },
+    {
+      "id": "A14",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/mcp-server/tests/pause.spec.ts",
+      "negativo": "ejecutar por MCP durante la pausa debe fallar"
+    },
+    {
+      "id": "A15",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts",
+      "negativo": "una vía sin guarda debe fallar"
+    },
+    {
+      "id": "A21",
+      "estado": "no-comprobada",
+      "motivo": "la prueba cubre parte de la obligación",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "A25",
+      "estado": "no-comprobada",
+      "motivo": "la prueba cubre parte de la obligación",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "A26",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/freshness.spec.ts",
+      "negativo": "mostrar un dato viejo como fresco debe fallar"
+    },
+    {
+      "id": "M01",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/mesa-dedup.spec.ts",
+      "negativo": "dos tarjetas para el mismo trabajo deben fallar"
+    },
+    {
+      "id": "M04",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/mesa-dedup.spec.ts",
+      "negativo": "una tarjeta ajena visible debe fallar"
+    },
+    {
+      "id": "M11",
+      "estado": "no-comprobada",
+      "motivo": "la prueba cubre parte de la obligación",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "M15",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/archive-not-delete.spec.ts",
+      "negativo": "un borrado definitivo debe fallar"
+    },
+    {
+      "id": "M20",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/archive-not-delete.spec.ts",
+      "negativo": "un archivado irrecuperable debe fallar"
+    },
+    {
+      "id": "T01",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/access/tests/space-isolation-v22.spec.ts",
+      "negativo": "leer sin ámbito vigente debe fallar"
+    },
+    {
+      "id": "T02",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/access/tests/space-isolation-v22.spec.ts",
+      "negativo": "actuar sin ámbito vigente debe fallar"
+    },
+    {
+      "id": "T10",
+      "estado": "no-comprobada",
+      "motivo": "la prueba cubre parte de la obligación",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "Q01",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/spaces/tests/no-inheritance.spec.ts",
+      "negativo": "heredar sin aprobación debe fallar"
+    },
+    {
+      "id": "Q04",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/connections/tests/context-cut.spec.ts",
+      "negativo": "una sesión vieja que aporta contexto ajeno debe fallar"
+    },
+    {
+      "id": "Q06",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts",
+      "negativo": "una llamada directa a la herramienta oculta debe fallar"
+    },
+    {
+      "id": "Q07",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts",
+      "negativo": "el control positivo no debe leer fuera de su espacio"
+    },
+    {
+      "id": "CA-01",
+      "estado": "no-comprobada",
+      "motivo": "carril externo a este repositorio",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "CA-02",
+      "estado": "no-comprobada",
+      "motivo": "carril externo a este repositorio",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "CA-03",
+      "estado": "no-comprobada",
+      "motivo": "carril externo a este repositorio",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "CA-08",
+      "estado": "no-comprobada",
+      "motivo": "carril externo a este repositorio",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "CA-09",
+      "estado": "no-comprobada",
+      "motivo": "carril externo a este repositorio",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "CA-10",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/operation-contract.spec.ts",
+      "negativo": "un efecto que sale sin intento anotado debe fallar"
+    },
+    {
+      "id": "CA-11",
+      "estado": "no-comprobada",
+      "motivo": "carril externo a este repositorio",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "CA-16",
+      "estado": "no-comprobada",
+      "motivo": "carril externo a este repositorio",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "CA-23",
+      "estado": "no-comprobada",
+      "motivo": "carril externo a este repositorio",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+    },
+    {
+      "id": "CA-25",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/donde-quedo-e1.spec.ts",
+      "negativo": "un ancla que abre el objeto genérico debe fallar"
+    },
+    {
+      "id": "CA-29",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/decision-read.spec.ts",
+      "negativo": "bloquear por una lectura de contexto debe fallar"
+    },
+    {
+      "id": "CA-37",
+      "estado": "demostrada",
+      "evidencia": "run.json#comandos[0] + packages/faberloom/view/tests/incident-suspend.spec.ts",
+      "negativo": "un aviso grave que exige un clic para contener debe fallar"
+    }
+  ]
+}

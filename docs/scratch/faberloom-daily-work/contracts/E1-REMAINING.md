@@ -1,6 +1,6 @@
 # Contratos pendientes de E1 · W1.4a a W1.8
 
-- Estado: **W1.1 a W1.8 CLOSED**. E1 cerrada sobre el commit medido `63cb631957`.
+- Estado: **W1.1 a W1.7 CLOSED**; **W1.8 READY_FOR_CEO**: cerrada la medición, falta la segunda pasada de las revisiones.
 - Autor: sesión principal, 30-nov-2026; actualizado el 1-dic-2026.
 - Regla: un contrato no se cierra por narrativa. Cada fila dice qué falta y qué prueba lo demuestra.
 
@@ -11,7 +11,7 @@
 | W1.5 | **CLOSED** | `evidence/W1.5/space.md` |
 | W1.6 | **CLOSED** | `evidence/W1.6/mesa.md` |
 | W1.7 | **CLOSED** | `evidence/W1.7/donde-quedo.md` |
-| W1.8 | **CLOSED** | `evidence/W1/CLOSE_E1.md` |
+| W1.8 | READY_FOR_CEO | `evidence/W1/CLOSE_E1.md` |
 
 ## W1.4a · Mínimo para aprobar, huella de piezas y lectura que decide
 
@@ -58,6 +58,6 @@
 
 - Superficies: todo el alcance de E1.
 - Agente: `faberloom-qa` + `faberloom-reviewer` + `faberloom-security` + `faberloom-evidence`. Skills: `verification-loop`, `delivery-gate`, `code-review-and-quality`, `faberloom-close-wave`.
-- Estado: **CLOSED**. Contrato: `contracts/W1.8.md`. Evidencia: `evidence/W1/CLOSE_E1.md`; acta y artefactos en `.artifacts/faberloom-v22/2026-12-01T1445-e1-close/`.
-- Lo que ya está: W1.1–W1.7 cerradas con evidencia, revisión independiente y firma del CEO; los 32 requisitos con carril en este árbol demostrados sobre `63cb631957` (128 pruebas de E1, 2485 en FaberLoom); 8 requisitos de carril externo en `no-comprobada` con excepción firmada.
-- Siguiente paso: E1 entregada. Las excepciones pendientes (carril de navegador, `control.py`, Astra y retroceso) quedan con dueño y ventana asignada.
+- Estado: **READY_FOR_CEO**. Contrato: `contracts/W1.8.md`. Evidencia: `evidence/W1/CLOSE_E1.md`; artefactos durables en `evidence/W1/e1-close/`.
+- Lo que ya está: W1.1–W1.7 cerradas con evidencia, revisión independiente y firma del CEO; 28 requisitos demostrados sobre `9627676791` (138 pruebas de E1); 12 en `no-comprobada` con excepción firmada.
+- Siguiente paso: segunda pasada de código y seguridad; al emitir PASS, el acta pasa a `CLOSED`.
