@@ -1,0 +1,58 @@
+{
+  "ola": "E2",
+  "revision": "13cb64054181a48128418ded5b6fd236acbca786",
+  "fecha": "2026-12-01",
+  "comandos": [
+    {
+      "argv": ["corepack", "pnpm", "exec", "vitest", "run", "packages/faberloom/connections/tests", "packages/faberloom/backup/tests", "packages/faberloom/mcp-server/tests/mcp.spec.ts", "packages/faberloom/view/tests/share-single-user.spec.ts"],
+      "cwd": "C:/Users/ale13/OneDrive/Documents/DeepSeek-Harnees/deepseek-harness",
+      "exit": 0,
+      "archivos": 20,
+      "pruebas": 158,
+      "fallidas": 0,
+      "omitidas": 0
+    },
+    {
+      "argv": ["corepack", "pnpm", "exec", "vitest", "run", "packages/faberloom/view/tests/approval-minimum.spec.ts", "packages/faberloom/routines/tests/pause-barrier.spec.ts", "packages/faberloom/access/tests/space-isolation-v22.spec.ts", "packages/faberloom/view/tests/pause-gate.spec.ts", "packages/faberloom/mcp-server/tests/pause.spec.ts", "packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts", "packages/faberloom/view/tests/propose-gate.spec.ts"],
+      "cwd": "C:/Users/ale13/OneDrive/Documents/DeepSeek-Harnees/deepseek-harness",
+      "exit": 0,
+      "archivos": 7,
+      "pruebas": 46,
+      "fallidas": 0,
+      "omitidas": 0,
+      "nota": "regresiones A02, A05, A07, A13, A14, A15 y A25 pertinentes"
+    },
+    {
+      "argv": ["corepack", "pnpm", "exec", "tsc", "-b", "tsconfig.host.json"],
+      "cwd": "C:/Users/ale13/OneDrive/Documents/DeepSeek-Harnees/deepseek-harness",
+      "exit": 0
+    },
+    {
+      "argv": ["corepack", "pnpm", "run", "build:lib:host"],
+      "cwd": "C:/Users/ale13/OneDrive/Documents/DeepSeek-Harnees/deepseek-harness",
+      "exit": 0
+    },
+    {
+      "argv": ["corepack", "pnpm", "exec", "tsx", "scripts/faberloom-daily/check-v22.ts", "--closure", "docs/scratch/faberloom-daily-work/evidence/W2/closure.json"],
+      "cwd": "C:/Users/ale13/OneDrive/Documents/DeepSeek-Harnees/deepseek-harness",
+      "exit": 0,
+      "nota": "registro E1 OK, registro E2 OK, acta OK"
+    },
+    {
+      "argv": ["python", "scripts/faberloom-daily/control.py", "--registro", "scripts/faberloom-daily/requirements.e2.json", "--digest", "scripts/faberloom-daily/requirements.e2.digest", "--inventario", "docs/scratch/faberloom-daily-work/evidence/W2/aplicabilidad.md"],
+      "cwd": "C:/Users/ale13/OneDrive/Documents/DeepSeek-Harnees/deepseek-harness",
+      "exit": 0,
+      "nota": "CA-01, CA-02 y CA-08 en verde"
+    }
+  ],
+  "nuevas": {
+    "packages/faberloom/connections/tests/catalog-v22.spec.ts": 11,
+    "packages/faberloom/connections/tests/registry-v22.spec.ts": 8,
+    "packages/faberloom/backup/tests/restore-authority.spec.ts": 14
+  },
+  "regresiones": {
+    "packages/faberloom/backup/tests/backup.spec.ts": "5, con la expectativa de restauración de concesiones corregida a REVOKED",
+    "packages/faberloom/view/tests/share-single-user.spec.ts": "5, con la prueba de construcción sin escritura de concesiones",
+    "packages/faberloom/mcp-server/tests/mcp.spec.ts": "lista de herramientas con faberloom_connection_catalog"
+  }
+}

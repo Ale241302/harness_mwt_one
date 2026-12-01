@@ -1,0 +1,33 @@
+{
+  "ola": "E2",
+  "revision": "13cb64054181a48128418ded5b6fd236acbca786",
+  "fecha": "2026-12-01T16:46:00.000Z",
+  "entorno": {
+    "os": "Windows",
+    "node": "22.x",
+    "runner": "vitest 4.1.8",
+    "typecheck": "tsc -b tsconfig.host.json"
+  },
+  "resultado": {
+    "archivos": 20,
+    "pruebas": 158,
+    "fallidas": 0,
+    "omitidas": 0,
+    "typecheck": 0,
+    "build": 0,
+    "regresiones": {
+      "archivos": 7,
+      "pruebas": 46,
+      "fallidas": 0
+    },
+    "compuertas": {
+      "check_v22": 0,
+      "control_ca": 0
+    }
+  },
+  "alcance": {
+    "w2_1": "catálogo exportable y descubrimiento filtrado",
+    "w2_2": "registro durable, idempotente y de revisión monótona",
+    "w2_3": "restauración que no revive autoridad, previa y exportación inerte"
+  }
+}

@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: active · Fase 0 cerrada (7 de 7) y W0.8 cerrada; E1 cerrada (W1.1–W1.8); E2 y E3 (W3.1) siguientes
+status: active · Fase 0 cerrada (7 de 7) y W0.8 cerrada; E1 cerrada (W1.1–W1.8); E2 cerrada (W2.1–W2.3); E3 (W3.1) siguiente
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -19,7 +19,7 @@ scope: deepseek-harness · docs/scratch y packages/faberloom
 
 **La regla que no se negocia.** Toda pantalla nueva **se tiene que sentir nativa y hacer parte del producto**. Si parece una aplicación pegada dentro de otra, no está terminada. El §2 de este documento es el contrato de diseño y se aplica a cada ola de UI.
 
-**Estado real del punto de partida.** El plan se escribió sobre `7c19c31f`. Hoy la Fase 0 está cerrada y E1 también: W1.1–W1.8 `CLOSED`, acta `CLOSED`/`PASS` sobre `f5b4db752d`, 40 de 40 requisitos demostrados y el mismo código publicado en producción (`2cfb12f0`). W0.8 convirtió los 34 lienzos en mapa y fichas. Lo que sigue es E2 (W2.1–W2.3) y E3, que empieza en W3.1.
+**Estado real del punto de partida.** El plan se escribió sobre `7c19c31f`. Hoy la Fase 0 está cerrada, E1 también y E2 también: W1.1–W1.8 `CLOSED`, acta `CLOSED`/`PASS` sobre `f5b4db752d`, 40 de 40 requisitos demostrados y el mismo código publicado en producción (`2cfb12f0`); E2 `CLOSED` sobre `13cb640541` con 158 pruebas en verde. W0.8 convirtió los 34 lienzos en mapa y fichas. Lo que sigue es E3, que empieza en W3.1.
 
 **Decisiones de arranque.** Resueltas: R2-D1 = B, R2-D3 = sí y D5 = 3. El fundamento y lo que cambia están en §14.1. Las decisiones de E3, E5 y E4 también están resueltas en §14.2: no quedan decisiones de producto abiertas. La orden de E1 se emitió sobre estas decisiones y E1 está cerrada; las de E2 y E3 se emiten sobre las mismas. Si cambia una, se reabre antes de la orden.
 
@@ -380,7 +380,7 @@ Para UI se agrega el e2e del navegador que corresponda. Para correo, el laborato
 | W7.2 | E7 | Aceptación en teléfono de las pantallas expuestas | W7.1 |
 | W7.3 | E7 | Semana Q11, CA-24 y release de aceptación | W7.2 |
 
-**Paralelismo permitido.** W0.1, W0.2 y W0.3 pueden correr a la vez con dueños distintos. E1 está `CLOSED`, así que W2.x y W3.x ya pueden avanzar en paralelo solo si comparten contratos y versiones estables y tienen un responsable por cambio. W6 no se adelanta: cada forma tiene su puerta.
+**Paralelismo permitido.** W0.1, W0.2 y W0.3 pueden correr a la vez con dueños distintos. E1 y E2 están `CLOSED`, así que W3.x y siguientes pueden avanzar en paralelo solo si comparten contratos y versiones estables y tienen un responsable por cambio. W6 no se adelanta: cada forma tiene su puerta.
 
 ### 6.1 · Mapa de los briefs v3
 
@@ -818,6 +818,22 @@ Cada ola usa la misma checklist canónica de §10. Las pruebas y los casos se to
 
 **Cierre de E2.** F31 completo y F32/exportar; T11, T12 y Q05; comparación de autoridad antes y después; revisión independiente. No se activa ninguna conexión.
 
+**Estado al 1-dic-2026.** `CLOSED`. W2.1, W2.2 y W2.3 cerradas sobre `13cb64054181a48128418ded5b6fd236acbca786`; 20 archivos y 158 pruebas en verde (0 fallidas, 0 omitidas), 33 de ellas nuevas; `tsc -b tsconfig.host.json` en 0. Contratos en `contracts/W2.1.md`, `W2.2.md` y `W2.3.md`; acta, comandos y comparación de autoridad en `evidence/W2/CLOSE_E2.md`. F31/crear, verificar, previa y restaurar construidas; F31/retirar sigue bloqueada con dueño (`faberloom-release`, hoy borra); F32/exportar construida. El registro `requirements.e2.json` declara 20 requisitos: 17 demostrados y 3 no comprobados con dueño y ola de cierre. La revisión independiente se registra en el acta.
+
+**Lo que E2 deja para una ola posterior.** Ninguna excepción se hereda sin dueño y ola. Esta tabla es la fuente; el acta y `evidence/W2/aplicabilidad.md` la repiten.
+
+| Pendiente | Por qué no se cierra en E2 | Se cierra en |
+|---|---|---|
+| A25 · capacidad bloqueada con su motivo | La prueba cubre la denegación, no que la capacidad conserve su lugar; falta la pantalla | E6; dueño `faberloom-learning` |
+| CA-23 · referencias sin cortar | E2 no dibuja pantalla; no hay referencia visible que medir a 375 px | E3, con la primera pantalla de la Mesa; dueño `faberloom-ui` |
+| F31/retirar · retirar un respaldo | Hoy `deleteBackup` borra; retirar exige archivo y ventana de recuperación | E6, con la pantalla F31; dueño `faberloom-release` |
+| S-4 · aprobación por MCP con adaptador | El adaptador de `mail.send` no se habilita hasta que la aprobación fije el cuerpo exacto y el firmante sea humano | E6, al montar el efecto; dueño `faberloom-security` |
+| S-5 · credencial en código de confianza | El transporte aún lee la clave en proceso; `withSecret` no se interpone | E6, con el adaptador de efectos; dueño `faberloom-security` |
+| S-7 · subagente con modelo real | Necesita proveedor y clave; el ejecutor hijo ya es el mismo | E7, con las pruebas de capacidad real; dueño `faberloom-security` |
+| Grant comodín por MCP | Un cliente con el token del dueño puede emitir un grant sin contexto, agente ni caducidad | E6, con la aprobación de conexiones; dueño `faberloom-security` |
+| S-6 · credenciales y copias expuestas | Rotación de buzones, Hostinger, proveedor y root del VPS | Fuera de E2; dueño CEO; es lo urgente |
+| Suite completa y lint del repo | CI posee la suite; el lint completo tiene errores preexistentes en `apps/web/tests` y `view/tests` ajenos a E2 | CI y `faberloom-qa` |
+
 ### 9.2 · E3 · Mesa que prioriza
 
 **W3.1 · Prioridad y «desde tu última visita».** Objetivo: prioridad 1–10 con motivo, base y cobertura; tres destinos de «desde tu última visita». Superficies: `board`, `view`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `antislop-ui`, `test-driven-development`. Pruebas: M02, M03, M05–M10, M12–M14, M16–M19; CA-28; A11, A17, A18, A20. Evidencia: captura de la Mesa con la prioridad y su motivo; lista de nuevas, resueltas y cambio de prioridad; vuelta a la Mesa sin perder estado. Cierra si la prioridad no es un número decorativo y los tres destinos abren su lista.
@@ -1082,7 +1098,7 @@ La segunda opción tiene menos superficie de riesgo y no retrasa E1. La primera 
 
 ## 14.5 · Estado de las olas de E1
 
-Actualizado al 1-dic-2026 sobre `main`. Solo `CLOSED` cuenta como cierre. **E1 está cerrada** y la Fase 0 también (W0.1 a W0.7, más W0.8). Lo siguiente es E2 y E3.
+Actualizado al 1-dic-2026 sobre `main`. Solo `CLOSED` cuenta como cierre. **E1 está cerrada**, **E2 está cerrada** y la Fase 0 también (W0.1 a W0.7, más W0.8). Lo siguiente es E3, que empieza en W3.1.
 
 | Ola | Estado | Qué la sostiene | Evidencia |
 |---|---|---|---|
@@ -1096,7 +1112,7 @@ Actualizado al 1-dic-2026 sobre `main`. Solo `CLOSED` cuenta como cierre. **E1 e
 | W1.7 | **CLOSED** | Tabla «Antes / Ahora / Qué pasó» con una fila por ola, entrada en Configurar y anclas que abren el panel correcto; la pausa de un flujo abre Rutinas y declara la unificación pendiente | `evidence/W1.7/donde-quedo.md` |
 | W1.8 | **CLOSED** | E1 cerrada: 40 de 40 requisitos demostrados, acta `CLOSED`/`PASS` sobre `f5b4db752d`, control en `inventario íntegro`; el mismo código corre en producción (`2cfb12f0`, `/healthz` conforme, `manifestDrift: false`) | `evidence/W1/CLOSE_E1.md`, `evidence/W1/post-cierre.md` |
 
-**Lo que sigue abierto no es de E1.** La rotación de las credenciales expuestas (S-6, del CEO) es lo urgente y no bloquea código; S-4, S-5, S-7 y el grant comodín se atienden en E2; el foco del diálogo de «¿Dónde quedó?» y el chip «Suspendido», que está desplegado pero sin ninguna fila real que lo pinte, son mejoras de interfaz y no reabren E1.
+**Lo que sigue abierto no es de E1.** La rotación de las credenciales expuestas (S-6, del CEO) es lo urgente y no bloquea código; S-4, S-5, S-7 y el grant comodín quedan con ola y dueño en §9.1 y no se atienden en W2.1–W2.3; el foco del diálogo de «¿Dónde quedó?» y el chip «Suspendido», que está desplegado pero sin ninguna fila real que lo pinte, son mejoras de interfaz y no reabren E1.
 
 **Requisito que W1.5 hereda para multi-usuario.** W1.1 se cierra para el despliegue de un solo dueño: la sesión del dueño es la frontera de confianza y la superficie de datos por Space ya respeta el binding. W1.5 persiste `spaceId`/`agentId` en la metadata durable de la sesión (proyección `faberloomSessionScope`), la valida contra la carpeta al reabrir, pone en cuarentena el conflicto y prueba la lectura de listados, búsqueda y memoria entre Spaces con la matriz A1/A2/B1. Queda como límite declarado la metadata multiusuario por persona: un segundo usuario exige sesiones propias y tokens con Space, no la metadata de un solo dueño.
 
@@ -1104,7 +1120,7 @@ Actualizado al 1-dic-2026 sobre `main`. Solo `CLOSED` cuenta como cierre. **E1 e
 
 1. **La Fase 0 está cerrada** (7 de 7) y **E1 también**: W1.1 a W1.8 `CLOSED`, acta `CLOSED`/`PASS` sobre `f5b4db752d`, 40 de 40 requisitos demostrados, control en `inventario íntegro`, y el mismo código publicado en `faberloom.ai` con `/healthz` conforme.
 2. **W0.8 está `CLOSED`**: mapa de los 34 lienzos con 144 variantes medidas, diez fichas de E3 aprobadas y capturas de los diez lienzos sin errores de consola, en `MAPA_LIENZOS.md` y `FICHAS_E3/`. Los siete fuera del alcance original entran en W3.6 por decisión del CEO.
-3. **E2 arranca en W2.1** (catálogo y clasificación de recursos), con W2.2 y W2.3 detrás. Ninguna de las tres es una ola de pantalla: su aporte visual es el estado de una conexión y el resultado de una restauración.
+3. **E2 está `CLOSED`** (W2.1, W2.2 y W2.3) sobre `13cb640541`: catálogo exportable con descubrimiento filtrado, registro durable e idempotente de revisión monótona, y restauración que no revive conexiones ni concesiones revocadas, con previa y exportación inerte. 158 pruebas en verde y `tsc` en 0; el acta está en `evidence/W2/CLOSE_E2.md`. F31/retirar sigue bloqueada con dueño.
 4. **E3 empieza en W3.1** (prioridad 1–10 y «desde tu última visita») con la ficha de la Mesa aprobada; siguen W3.2 (menús ⋯ y vista), W3.3 (`Ctrl+K`), W3.4 (avisos), W3.5 (P13 completa) y W3.6 (las siete pantallas fuera del alcance original). Es la primera entrega que diseña pantallas nuevas de punta a punta.
 5. **W3.1 puede empezar**: la ficha de la Mesa está aprobada. W3.3 y W3.4 no tienen lienzo y necesitan su propia ficha, escrita con el brief. W3.6 lleva los siete lienzos que el alcance original no tenía y escribe sus fichas antes de programar.
 6. **W0.5 sigue siendo requisito de E3**: los 13 hallazgos de capas tienen dueño y destino; la cuarta ronda de Astra no existe.
