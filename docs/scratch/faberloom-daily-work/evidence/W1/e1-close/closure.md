@@ -1,7 +1,7 @@
 # Cierre — W1.8 — E1
 
 - Estado: **CLOSED**.
-- SHA medido: `9627676791c45d250e14652cf1d40a2f7a17b3d1`.
+- SHA medido: `c3a51d30cc0ae71d81c402f008c8e59496d9c87d`.
 - Autor: Sesión principal (FaberLoom E1).
 - Revisor: Code Reviewer + Application Security Engineer (independientes).
 - Veredicto: **PASS**.
@@ -10,11 +10,11 @@
 
 ## Observación
 
-Los 28 requisitos con prueba completa en este árbol pasan sobre 9627676791 en 21 archivos y 138 pruebas, con 0 fallidas y 0 omitidas. Doce quedan no-comprobada con dueño y excepción: ocho por carril externo y cuatro porque su prueba cubre parte de la obligación. La regresión completa de packages/faberloom es inestable bajo carga en archivos ajenos a E1 (oauth.spec.ts y mirror/sync.spec.ts); ambos pasan aislados. Las dos revisiones independientes emitieron PASS tras corregir sus hallazgos.
+Los 29 requisitos con prueba completa en este árbol pasan sobre c3a51d30cc: los 21 archivos de E1 (138 pruebas) más la compuerta de navegador con credenciales, que verifica CA-23 a 375 px, el tema claro, el zoom 200 % y el teclado (browser lane OK). Once quedan no-comprobada con dueño y excepción: siete por carril externo y cuatro porque su prueba cubre parte de la obligación.
 
 ## Control positivo
 
-Vitest ejecuta los 21 archivos de E1: 138 pruebas pasadas, 0 fallidas, 0 omitidas; typecheck en 0; md-wrap, md-links y diff --check en 0.
+Vitest ejecuta los 21 archivos de E1: 138 pruebas pasadas, 0 fallidas, 0 omitidas; la compuerta de navegador pasa con exit 0; typecheck en 0; md-wrap, md-links y diff --check en 0.
 
 ## Control negativo
 

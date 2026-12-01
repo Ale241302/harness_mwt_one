@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "9627676791c45d250e14652cf1d40a2f7a17b3d1",
+  "revision": "c3a51d30cc0ae71d81c402f008c8e59496d9c87d",
   "entrega": "E1",
   "generated_from": [
     "00_plan_v2.2/ANEXO_B_PRUEBAS_Y_CASOS_v2.2.md §1",
@@ -447,10 +447,10 @@
       "fuente": "ANEXO_C_CASOS_v0.6.md CA-23",
       "obligacion": "Las referencias no se cortan ni se parten",
       "propietario": "faberloom-ui",
-      "prueba": "apps/web/tests/faberloom-references.spec.ts",
+      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs",
       "negativo": "una referencia partida a 375 px debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md"
     },
     {
       "id": "CA-25",

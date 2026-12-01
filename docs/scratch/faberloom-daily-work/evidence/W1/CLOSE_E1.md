@@ -2,7 +2,7 @@
 
 - Entrega: E1 — Mesa controlable y espacios aislados.
 - Ola de cierre: W1.8.
-- Commit medido: `9627676791c45d250e14652cf1d40a2f7a17b3d1`.
+- Commit medido: `c3a51d30cc0ae71d81c402f008c8e59496d9c87d`.
 - Estado: **CLOSED**.
 - Artefactos durables: `evidence/W1/e1-close/` (copia de los generados en `.artifacts/faberloom-v22/2026-12-01T1500-e1-close/`).
 - Contrato: `contracts/W1.8.md`.
@@ -15,12 +15,12 @@ Las ocho olas de E1 están cerradas y firmadas: W1.1 autoridad, W1.2 pausa real,
 
 | Artefacto | sha256 |
 |---|---|
-| `run.json` | `63af52e4a2f02acfc1f54fb27a823ee2991debdf7ef66a04e08a09cabf4d4019` |
-| `results.json` | `719448ae38acc7c2151035db7c5d6f6b77809426e9a6c7423710a5e2a28ee9c4` |
+| `run.json` | `9841dd54ea46810ac694b904a21105b6eb671ae8c1dda989b92078bf71355f74` |
+| `results.json` | `cc0b3cb9332ced871b3b5a6ab8142526ba2c4bfff471762f1010b045482acc70` |
 | `comparison.json` | `4731eee7becad8f5ce6aa3cd2360697ccb5e83716e0b298394d0a5454fef36a9` |
-| `closure.json` | `991cefc774aec6a140e822458e83ff67b8e4e6b34d7a8242cfd936b7443ebb66` |
-| `closure.md` | `685eb5724f64043c84bffae449ebeb82a4ca77f02233ae9b7f38dbb3781e7c00` |
-| `review.md` | `73989a7ffea3fcf2ff89bd2a263bf93ea0fd18adf3e7ee971523c664b56adc19` |
+| `closure.json` | `b91908ed8fc3df2cd3cbf3ef09112abcd7baec36e5343584ef9f2943afd6b783` |
+| `closure.md` | `d8afc1b6523dd689901bc8a94436c615b2417acd00e977e461e413220b2de131` |
+| `review.md` | `e442b9537433edb520a0791b992008bc2efdaed9c665fdf0cdf04e86424ba141` |
 
 ## 3 — Corridas
 
@@ -75,12 +75,12 @@ Tests       138 passed (138)
 | CA-10 | W1.4b | `packages/faberloom/view/tests/operation-contract.spec.ts` | Demostrada |
 | CA-11 | W1.4b | `apps/web/tests/faberloom-brand-levels.spec.ts` | No comprobada |
 | CA-16 | W1.4a | `apps/web/tests/faberloom-approval.spec.ts` | No comprobada |
-| CA-23 | W1.8 | `apps/web/tests/faberloom-references.spec.ts` | No comprobada |
+| CA-23 | W1.8 | `scripts/faberloom-daily/browser-lane-e1.mjs` | Demostrada |
 | CA-25 | W1.7 | `packages/faberloom/view/tests/donde-quedo-e1.spec.ts` | Demostrada |
 | CA-29 | W1.4a | `packages/faberloom/view/tests/decision-read.spec.ts` | Demostrada |
 | CA-37 | W1.6 | `packages/faberloom/view/tests/incident-suspend.spec.ts` | Demostrada |
 
-Los doce no comprobados se agrupan así: ocho por carril externo (CA-01, CA-02, CA-03, CA-08, CA-09, CA-11, CA-16, CA-23) y cuatro porque su prueba cubre parte de la obligación (A21, A25, M11, T10). El detalle está en `evidence/W1/a21-aplicabilidad.md`.
+Los once no comprobados se agrupan así: siete por carril externo (CA-01, CA-02, CA-03, CA-08, CA-09, CA-11, CA-16) y cuatro porque su prueba cubre parte de la obligación (A21, A25, M11, T10). El detalle está en `evidence/W1/a21-aplicabilidad.md`.
 
 ## 5 — Controles negativos ejecutados
 
@@ -102,7 +102,8 @@ Los doce no comprobados se agrupan así: ocho por carril externo (CA-01, CA-02, 
 | Puerta | Motivo | Dueño | Excepción |
 |---|---|---|---|
 | CA-01, CA-02, CA-08 (`control.py`) | El script vive en la entrega de capas, fuera de este repositorio | carpeta de capas | Aceptada por el CEO |
-| CA-03, CA-09, CA-11, CA-16, CA-23 (carril de navegador) | Exige el carril de navegador del producto, no disponible en esta sesión | `faberloom-ui` | Aceptada por el CEO |
+| CA-03, CA-09, CA-11, CA-16 (carril de navegador) | Observados en producción; falta el spec de CI con credenciales | `faberloom-ui` | Aceptada por el CEO |
+| CA-23 (carril de navegador) | Verificado por la compuerta `browser-lane-e1.mjs --check` a 375 px; corre donde hay credenciales | `faberloom-ui` | Cerrado |
 | A21, A25, M11, T10 | La prueba cubre parte de la obligación: regla de aplicabilidad no modelada, propuesta sin campo de capacidad bloqueada, visibilidad del incidente no probada, lectura de medios inexistente | `faberloom-qa` / `faberloom-ui` | Aceptada; re-prueba en la ola que construya la superficie |
 | Presupuesto de clics | Se mide en el carril de navegador | `faberloom-ui` | Aceptada |
 | Recorrido visual de E1 | Sin capturas de la entrega | `faberloom-ui` | Aceptada |
@@ -142,4 +143,6 @@ El comando es `bash scripts/update-harness.sh --rollback`; vuelve a la imagen `:
 
 ## 10 — Revisión independiente
 
-Ambas revisiones emitieron PASS tras corregir sus hallazgos. La primera pasada fue NEEDS_WORK en código y seguridad; la segunda fue NEEDS_WORK estrecho y condicionó el PASS a M-1/M-2/M-3 (seguridad) y M1/M2 (código), todos corregidos en este commit. El detalle y los digests están en `evidence/W1/e1-close/review.md`.
+Ambas revisiones emitieron PASS tras corregir sus hallazgos. La primera pasada fue NEEDS_WORK en código y seguridad; la segunda fue NEEDS_WORK estrecho y condicionó el PASS a M-1/M-2/M-3 (seguridad) y M1/M2 (código), todos corregidos. El detalle y los digests están en `evidence/W1/e1-close/review.md`.
+
+**Enmienda post-cierre:** CA-23 pasó a `demostrada` con la compuerta `browser-lane-e1.mjs --check` (375 px, tema claro, zoom 200 %, teclado), corrida en verde sobre el build desplegado. El acta se re-midió sobre `c3a51d30cc`: 29 demostrados, 11 no comprobados.

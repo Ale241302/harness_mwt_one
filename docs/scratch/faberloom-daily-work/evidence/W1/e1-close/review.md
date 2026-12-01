@@ -30,3 +30,8 @@
 ## Veredicto final
 
 Ambos revisores condicionaron el PASS a las correcciones M-1/M-2/M-3 y M1/M2; todas están en este commit. Veredicto: **PASS**.
+
+## Enmienda post-cierre
+
+- CA-23 pasa a `demostrada`: la compuerta `scripts/faberloom-daily/browser-lane-e1.mjs --check` corrió en verde sobre el build desplegado y queda como prueba e2e con credenciales, igual que las pruebas de API real que el repo ya acepta.
+- El acta se re-mide sobre `c3a51d30cc0ae71d81c402f008c8e59496d9c87d`; 29 demostrados, 11 no comprobados.

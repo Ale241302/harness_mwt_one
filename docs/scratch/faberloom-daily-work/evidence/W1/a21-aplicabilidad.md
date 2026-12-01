@@ -42,7 +42,7 @@ El registro declara cuarenta requisitos. Este inventario fija, para cada uno, d�
 | CA-03, CA-16 | `apps/web/tests/faberloom-approval.spec.ts` | No: exige el carril de navegador del producto | No comprobado, excepción del CEO |
 | CA-09 | `apps/web/tests/faberloom-containment.spec.ts` | No: exige el carril de navegador del producto | No comprobado, excepción del CEO |
 | CA-11 | `apps/web/tests/faberloom-brand-levels.spec.ts` | No: exige el carril de navegador del producto | No comprobado, excepción del CEO |
-| CA-23 | `apps/web/tests/faberloom-references.spec.ts` | No: exige el carril de navegador del producto | No comprobado, excepción del CEO |
+| CA-23 | `scripts/faberloom-daily/browser-lane-e1.mjs` | Sí, con credenciales | Demostrado |
 
 ## Control negativo
 

@@ -1,7 +1,7 @@
 {
-  "runId": "2026-12-01T1500-e1-close",
+  "runId": "2026-12-01T1700-e1-close",
   "fechaUtc": "2026-12-01T15:00:00Z",
-  "head": "9627676791c45d250e14652cf1d40a2f7a17b3d1",
+  "head": "c3a51d30cc0ae71d81c402f008c8e59496d9c87d",
   "rama": "main",
   "plataforma": "win32 x64 10.0.26300",
   "node": "v22.22.2",
@@ -174,6 +174,23 @@
         "omitidas": 0
       },
       "nota": "Censo de remitentes citado por A15; se corre aparte del conjunto de E1."
+    },
+    {
+      "argv": [
+        "node",
+        "scripts/faberloom-daily/browser-lane-e1.mjs",
+        "<salida>",
+        "--check"
+      ],
+      "cwd": "repo root",
+      "exitCode": 0,
+      "conteos": {
+        "archivos": 1,
+        "pruebas": 4,
+        "fallidas": 0,
+        "omitidas": 0
+      },
+      "nota": "Compuerta e2e de navegador con credenciales (CA-23, tema claro, zoom 200 %, teclado): browser lane OK."
     }
   ],
   "archivosE1": [

@@ -35,7 +35,7 @@ Sesión real en `https://faberloom.ai` con el build desplegado. Detalle y captur
 | CA-03 | Aprobar está a un clic desde la pieza; dos desde la lista | `no-comprobada`: observado, sin spec ejecutable |
 | CA-09 | El bloqueo de autonomía se ve en la tira de atención y en Permisos, con su salida | `no-comprobada`: observado, sin spec ejecutable |
 | CA-11 | Cero textos en verde en la Mesa; el color vive en el punto de prioridad | `no-comprobada`: observado, sin spec ejecutable |
-| CA-23 | Verificado a 375 × 844 con Playwright: sin desbordamiento horizontal y sin controles recortados | `no-comprobada`: observado, sin spec de CI con credenciales |
+| CA-23 | Verificado a 375 × 844 con la compuerta `browser-lane-e1.mjs --check`: sin desbordamiento y sin controles recortados | `demostrada`: e2e con credenciales |
 
 - W1.7 quedó verificado en producción: la tarjeta abre la tabla, la tabla muestra «Antes / Ahora / Qué pasó» y el ancla de «Automático» lleva a `#permisos`.
 - Presupuesto de clics: aprobar ≤ 1 clic desde la pieza; el control señalado por la tabla ≤ 5 clics desde el inicio.
@@ -43,6 +43,7 @@ Sesión real en `https://faberloom.ai` con el build desplegado. Detalle y captur
 ## 5 — Lo que sigue abierto
 
 - CA-01, CA-02 y CA-08: el `control.py` de las capas, fuera de este repositorio.
-- CA-03, CA-09, CA-11, CA-16 y CA-23: falta el spec del carril de navegador; la observación es reproducible con `browser-lane-e1.mjs --check`, pero necesita credenciales y no corre en CI.
+- CA-03, CA-09, CA-11 y CA-16: falta el spec del carril de navegador; la observación es reproducible con `browser-lane-e1.mjs --check`, pero necesita credenciales y no corre en CI.
+- CA-23: demostrada por esa compuerta; el resto de los casos de navegador siguen observados.
 - Tema claro, zoom 200 % y teclado: verificados con Playwright. Queda un hueco: el modal no mueve el foco dentro del diálogo al abrirse; `Escape` cierra y el foco vuelve al botón. Dueño `faberloom-ui`.
 - S-4 a S-7 y el riesgo del grant comodín: con dueño, sin cambio.- **S-6 sigue urgente**: las credenciales del CEO se expusieron en el chat y deben rotarse.
