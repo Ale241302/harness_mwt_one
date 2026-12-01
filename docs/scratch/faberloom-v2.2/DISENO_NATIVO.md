@@ -2,8 +2,8 @@
 
 - Ola: W0.2 · Contrato de diseño nativo
 - Revisión medida: `855068aaf65c3275e8b9054717ce86a4ba9efa30`
-- Fuentes: `packages/client/ui-theme/src/theme-palettes.ts`, `packages/client/ui-theme/src/styles/{app-type-scale.css,corner-shape.css,design-platform.css}`, `packages/client/ui-layout/src/client/AppFrame.tsx`, `packages/client/ui-faberloom/src/client/**`, `04_P13_y_contratos/PATRONES.md` v3.6, `05_capas_v3/`.
-- Estado: `READY_FOR_CEO`. Falta la firma de dirección de Álvaro.
+- Fuentes: `packages/client/ui-theme/src/theme-palettes.ts`, `packages/client/ui-theme/src/styles/{app-type-scale.css,corner-shape.css,design-platform.css}`, `packages/client/ui-layout/src/client/AppFrame.tsx`, `packages/client/ui-faberloom/src/client/**`, `04_P13_y_contratos/PATRONES.md` v3.6, `05_capas_v3/` y la propuesta de 34 lienzos.
+- Estado: `CLOSED`. Dirección de diseño firmada por Álvaro el 30-nov-2026; la referencia de 34 lienzos entra como anexo en W0.8 y no cambia este contrato.
 - Autor: pase de diseño sobre el árbol real.
 
 ## 1 · La regla, en una frase
@@ -39,15 +39,27 @@ Los briefs v3 hablan de Faro. Faro es una referencia de color, no un segundo sis
 |---|---|---|---|
 | Fondo de la aplicación | `canvas` | `--dsw-alias-bg-base` | Lienzo |
 | Superficie de tarjeta o panel | `surface`, `raised` | `--dsw-alias-bg-layer-1`, `-2` | Tarjeta, panel, modal |
-| Texto principal y secundario | `textPrimary`, `textSecondary`, `textMuted` | `--dsw-alias-label-*` | Jerarquía de lectura |
+| Texto principal y secundario | `textPrimary`, `textSecondary`, `textMuted` | `--dsw-alias-label-primary`, `-secondary`, `-tertiary` | Jerarquía de lectura |
 | Separadores y bordes | `borderSubtle`, `borderDefault`, `borderStrong` | `--dsw-alias-border-l1` a `-l4` | Fila, tarjeta, foco |
-| Acción principal | `coral`, `coralSurface` | `--dsw-alias-button-primary-*` | Una sola acción rellena por elemento |
-| Confirmado por el sistema | `sage` | `--dsw-alias-*` de éxito | Verde solo con evidencia |
-| Hecho según vos / pendiente de reconciliar | `amber` | `--dsw-alias-*` de aviso | Ámbar, nunca verde |
-| Riesgo, error, descarte | `vino` | `--dsw-alias-*` de peligro | Falló, eliminado |
-| Bloqueado, candado | `slate` | `--dsw-alias-*` neutro | Candado con chip lavanda y motivo |
+| Acción principal | `coral`, `coralSurface` | `--dsw-alias-button-primary-fill` | Una sola acción rellena por elemento |
+| Confirmado por el sistema | `sage` | `--dsw-alias-state-success-primary` | Verde solo con evidencia |
+| Hecho según vos / pendiente de reconciliar | `amber` | `--dsw-alias-state-warn-primary` | Ámbar, nunca verde |
+| Riesgo, error, descarte | `vino` | `--dsw-alias-state-error-primary` | Falló, eliminado |
+| Bloqueado, candado | `slate` | `--dsw-alias-bg-layer-2`, `--dsw-alias-border-l2` | Candado con chip lavanda y motivo |
 
 **La regla que no se rompe.** Verde solo para lo confirmado por el sistema o por su evidencia. Lo que el usuario marcó como hecho es ámbar. Lo bloqueado conserva su lugar, con candado y una línea de motivo visible sin clic. El color nunca es la única señal: todo estado lleva texto, icono o forma.
+
+### 4.1 · La referencia de 34 lienzos
+
+**Qué aporta.** Un export de 34 lienzos —F01 a F33 y N1— con 144 variantes, hecho el 27-nov-2026 sobre el código real y con tres rondas de Astra. Aporta disposición, agrupación, densidad, jerarquía, forma de los estados y copy de referencia. Vive en una carpeta local junto al repositorio y no se sube ni se copia al producto: carga Inter desde Google Fonts y trae su propio runtime.
+
+**Qué no aporta.** No aporta piel: su oscuro cálido no es Faro ni una paleta del producto. Su fuente es Inter, que no es la del shell. Sus etiquetas `compatible`, `ajustar`, `bloqueada` y `no verificado` describen el estado del código frente al lienzo, no estados de la interfaz, y no se pintan. Su dibujo es de 1440 × 900 y solo en oscuro: no prueba 1024 × 768, 390 × 844, zoom 200 %, tema claro, teclado ni consola.
+
+**Cómo se traduce.** Cada valor del lienzo se lee como un rol y el rol se resuelve con tokens de `ui-theme`. El mapa operativo está en el §2.5 del plan de olas y W0.8 lo confirma contra `theme-palettes.ts` al escribir las fichas. Vale la regla de siempre: si el rol existe, se usa el token; si falta, se agrega una vez en `ui-theme` con claro y oscuro, no en la pantalla.
+
+**La diferencia de lavanda.** El lienzo usa lavanda para su banda de «ejemplo ilustrativo»; este contrato la reserva para lo bloqueado. En el producto, la marca de ejemplo es texto y el lavanda queda para el candado con su motivo.
+
+**El límite.** Un lienzo no es una ficha: no autoriza a programar. La ficha del Anexo A del plan se escribe aparte, con sus tokens y sus estados, y se aprueba antes de la primera línea.
 
 ## 5 · Tipografía y densidad
 
@@ -107,10 +119,13 @@ Se prueba en 1440 × 900, 1024 × 768 y 390 × 844, más zoom 200 %. Sin desbord
 
 **Caso.** Objetivo: decidir con todo a la vista. Etapa y versión arriba; cada efecto con su destinatario y la opción de quitarlo; si se deshace y qué queda escrito; «Decidir» fijo al pie, sin que Historial o Dibujo lo tapen. Quitar un efecto crea la versión N+1 e invalida la N.
 
+**De la ficha al lienzo.** La Mesa se lee con los lienzos F06, F19 y F08; el Caso con F01 a F04, F21 y F22. El resto de los lienzos se asigna en W0.8 y el mapa vive en el §6.3 del plan. Cuando el lienzo y la ficha no coinciden, manda la ficha: el lienzo es referencia, no especificación.
+
 ## 12 · Lo que este contrato no hace
 
 - No importa la paleta literal de Faro ni los valores del prototipo v3: los roles se resuelven con tokens existentes.
-- No convierte un brief de Stitch en especificación cerrada.
+- No convierte un brief de Stitch ni un lienzo de la propuesta de pantallas en especificación cerrada.
+- No copia la fuente ni los valores hexadecimales de la propuesta de 34 lienzos: sus roles se traducen a tokens existentes y su Inter no entra al producto.
 - No autoriza una segunda paleta, una fuente externa, un `iframe` ni una pantalla que solo se alcanza por URL.
 - No reemplaza la aprobación visual de Álvaro ni la revisión de diseño de cada ola.
 

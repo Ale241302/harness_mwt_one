@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: proposed · Fase 0 cerrada (7 de 7); E1: W1.1–W1.6 cerradas; W1.7 siguiente
+status: active · Fase 0 cerrada (7 de 7); E1 cerrada (W1.1–W1.8); E2 y el diseño de E3 (W0.8) siguientes
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -11,7 +11,7 @@ scope: deepseek-harness · docs/scratch y packages/faberloom
 
 ## 0 · Decisión en una página
 
-**Qué versión se hace.** Se implementa **el plan v2.2**, no las capas v3 ni el prototipo. El plan v2.2 manda sobre el qué y el cuándo; `05_capas_v3` y `06_pantallas_v3` mandan sobre cómo se ve y cómo se navega, y solo desde E3. El prototipo `07_prototipo_react/prototipo_v3.html` es una simulación de comportamiento: se lee, no se copia.
+**Qué versión se hace.** Se implementa **el plan v2.2**, no las capas v3 ni el prototipo. El plan v2.2 manda sobre el qué y el cuándo; `05_capas_v3` y `06_pantallas_v3` mandan sobre cómo se ve y cómo se navega, y solo desde E3. La propuesta de pantallas de 34 lienzos y 144 variantes es la referencia de detalle para disposición, jerarquía y agrupación; su paleta y su fuente no se copian (§2.5). El prototipo `07_prototipo_react/prototipo_v3.html` es una simulación de comportamiento: se lee, no se copia.
 
 **Qué se construye.** Siete entregas, E1 a E7, en el orden del plan: primero contener y aislar, después registrar, priorizar, medir autonomía, ajustar la página del espacio, conectar espacios y aceptar. Cada entrega se puede usar al terminar y se cierra con pruebas reproducidas, revisión independiente y aprobación cuando corresponde.
 
@@ -19,9 +19,9 @@ scope: deepseek-harness · docs/scratch y packages/faberloom
 
 **La regla que no se negocia.** Toda pantalla nueva **se tiene que sentir nativa y hacer parte del producto**. Si parece una aplicación pegada dentro de otra, no está terminada. El §2 de este documento es el contrato de diseño y se aplica a cada ola de UI.
 
-**Estado real del punto de partida.** El repositorio está en `7c19c31f`, la HEAD que cita el plan v2.2. Ya existen los paquetes `packages/faberloom/*`, la configuración `.opencode` con 11 agentes, 7 comandos y 10 skills, y el arnés `scripts/faberloom-daily`. Las olas O3 y O4 de la etapa E1 anterior cerraron autoridad y lectura; **no cierran E1 de la v2.2**: la pausa, las tres puertas abiertas, el mínimo para aprobar, el contrato por operación y el aislamiento de espacios siguen abiertos. Este plan no rehace lo cerrado: lo usa como base y lo verifica de nuevo sobre el commit integrado.
+**Estado real del punto de partida.** El plan se escribió sobre `7c19c31f`. Hoy la Fase 0 está cerrada y E1 también: W1.1–W1.8 `CLOSED`, acta `CLOSED`/`PASS` sobre `f5b4db752d`, 40 de 40 requisitos demostrados y el mismo código publicado en producción (`2cfb12f0`). Lo que sigue es E2 (W2.1–W2.3), la conversión de los 34 lienzos en fichas (W0.8) y el diseño de E3.
 
-**Decisiones de arranque.** Resueltas: R2-D1 = B, R2-D3 = sí y D5 = 3. El fundamento y lo que cambia están en §14.1. Las decisiones de E3, E5 y E4 también están resueltas en §14.2: no quedan decisiones de producto abiertas. La orden de E1 se emite sobre estas decisiones; la firma de Álvaro se registra en el acta de W0.1. Si cambia una, se reabre antes de la orden.
+**Decisiones de arranque.** Resueltas: R2-D1 = B, R2-D3 = sí y D5 = 3. El fundamento y lo que cambia están en §14.1. Las decisiones de E3, E5 y E4 también están resueltas en §14.2: no quedan decisiones de producto abiertas. La orden de E1 se emitió sobre estas decisiones y E1 está cerrada; las de E2 y E3 se emiten sobre las mismas. Si cambia una, se reabre antes de la orden.
 
 ## 1 · Jerarquía de fuentes y estado de cada una
 
@@ -32,7 +32,8 @@ scope: deepseek-harness · docs/scratch y packages/faberloom
 | `04_P13_y_contratos/PATRONES.md` v3.6 | Los 12 patrones, los tres niveles de marca, la regla de referencias | Aprobado | Obligatorio en toda pantalla |
 | `04_P13_y_contratos/DECISION_APROBACION.md` | Se aprueba por etapa | Decidido | Forma de aprobación de P13 |
 | `05_capas_v3/` | Menús ⋯, capas, presupuesto de clics, casos CA-01 a CA-37 | Astra cerró en «NO LISTA»: 13 hallazgos abiertos y 7 correcciones sin revisar | Referencia de E3, E5 y E7; sus hallazgos se cierran antes de esas órdenes |
-| `06_pantallas_v3/` | Los 10 briefs de Stitch | No pasaron por Astra; no son especificación cerrada | Referencia visual de E3, E5 y E7 |
+| `06_pantallas_v3/` | Los 10 briefs de Stitch | No pasaron por Astra; no son especificación cerrada | Referencia de alcance de E3, E5 y E7 |
+| `Propuesta de pantallas — FaberLoom-project/` (carpeta local, junto al repositorio) | 34 lienzos y 144 variantes: disposición, jerarquía, agrupación, estados, copy de referencia y qué controles del código llegan a cada uno | Export del 27-nov-2026 con tres rondas de Astra cerradas y la cuarta en curso; no es especificación | Referencia de detalle de toda pantalla; W0.8 la convierte en mapa y fichas. Se lee en local y **no se sube**: carga Inter desde Google Fonts y trae su propio runtime |
 | `07_prototipo_react/prototipo_v3.html` | Simulación con datos ficticios | Referencia, no producto | Se lee para estados y gestos; nunca se copia código, CDN ni tokens |
 | `03_acuerdos_base/` | Reglas de negocio y pantallas FINAL | Aprobado como fuente; contiene datos reales | Se consulta; **no se sube** al repositorio público |
 
@@ -94,10 +95,10 @@ scope: deepseek-harness · docs/scratch y packages/faberloom
 
 Ninguna ola de UI empieza a programar sin esta ficha, aprobada por el diseñador y por el revisor de diseño. La plantilla completa está en el Anexo A. Como mínimo:
 
-- Ola, entrega, pantalla y brief de referencia.
+- Ola, entrega, pantalla, brief de referencia y lienzo.
 - Objetivo del usuario y estado inicial.
 - Dónde vive: navegación, ruta, entrada y salida.
-- Tokens usados (solo nombres) y mapa Faro → token cuando el brief hable de Faro.
+- Tokens usados (solo nombres) y mapa de roles a tokens cuando el brief hable de Faro.
 - Componentes reutilizados y componentes nuevos, con motivo.
 - Estados: vacío, carga, error, bloqueado, por verificar, pendiente de reconciliar, confirmado.
 - Copy exacto, con claves de `locales.ts`; nada de texto suelto.
@@ -121,6 +122,37 @@ El ciclo del paquete v3 se adapta a la implementación real, sin convertir Stitc
 7. **Puerta.** Aprobación visual de Álvaro y paso a la checklist canónica.
 
 **Regla de las tres rondas.** La cuarta ronda no existe: o se acepta con límites escritos, o se replantea la pantalla. Repetir una revisión sin cambio de evidencia es un bucle, no un avance.
+
+### 2.5 · La referencia de 34 lienzos
+
+**Qué es.** Un export de 34 lienzos —F01 a F33 y N1— con 144 variantes, hecho el 27-nov-2026 sobre el código real: cada lienzo declara qué controles del código llegan ahí, en qué estado están y qué tiene que cambiar. Tiene tres rondas de Astra cerradas y la cuarta en curso. Es la referencia de detalle para disposición, jerarquía y agrupación; no es la especificación y no autoriza a programar.
+
+**Dónde vive.** En una carpeta local junto al repositorio, `Propuesta de pantallas — FaberLoom-project`, con `Main.dc.html` como índice y `SP_F01.dc.html` a `SP_N1.dc.html` como lienzos. Se abre con un servidor local (`python -m http.server`) porque los `.dc.html` no cargan por `file://`. No se sube al repositorio ni a la evidencia: carga Inter desde Google Fonts y trae su propio runtime de React. Tampoco se copia al producto.
+
+**Qué se toma.** La disposición y el agrupamiento de cada panel; qué información va antes de decidir; la densidad de las filas; la jerarquía de títulos; la forma de cada estado; el copy de referencia; y los gestos que el lienzo declara para su control.
+
+**Qué no se toma.** La fuente Inter, los valores hexadecimales, los radios de 8 a 14 px, el runtime del lienzo ni sus etiquetas de auditoría. Las etiquetas `compatible`, `ajustar`, `bloqueada` y `no verificado` describen el estado del código frente al lienzo, no estados del producto: no se pintan en la interfaz.
+
+**La paleta del lienzo, traducida a roles.** La propuesta usa un oscuro cálido propio; no es Faro ni una segunda paleta. Sus grises están casi en los valores de la paleta `dark` del shell (`#F4F1ED`, `#B8B0A4`, `#8A8278`), así que la traducción no cambia el tono: cambia de dónde sale el valor. Cada color se lee como un rol y el rol se resuelve con tokens de `ui-theme`:
+
+| Valor del lienzo | Dónde aparece | Rol de producto | Token |
+|---|---|---|---|
+| `#1b1916` | Fondo | Lienzo | `--dsw-alias-bg-base` |
+| `#25221e`, `#211f1b`, `#1f1d1a`, `#2a2622` | Tarjeta, panel, marco, opción | Superficie | `--dsw-alias-bg-layer-1`, `-2` |
+| `#ede7dd`, `#b3aa9c`, `#8f877b` | Texto | Principal, secundario, apagado | `--dsw-alias-label-primary`, `-secondary`, `-tertiary` |
+| `#4a443c`, `#2a2722` | Bordes y separadores | Borde | `--dsw-alias-border-l1` a `-l4` |
+| `#e8833a` | Botón relleno | Acción principal | `--dsw-alias-button-primary-fill` |
+| `#c9a24a` | Borde de «Aprobar» y de la banda de aviso | Aviso y acento de decisión | `--dsw-alias-state-warn-primary`, `--dsw-alias-border-l4` |
+| `#9fd8a8`, `#e8c77a`, `#f0a0a0` | Solo en etiquetas de auditoría | No son estados del producto | `--dsw-alias-state-success-primary`, `-warn-primary`, `-error-primary` cuando la pantalla real confirma, avisa o falla |
+| `#6b5a8a`, `#c4b5e6` | Banda de «ejemplo ilustrativo» | Candado y motivo de lo bloqueado | Neutro del tema, con chip lavanda |
+
+**Lo que la tabla no dice.** El lienzo casi no ejercita estados de producto: verde, ámbar y rojo aparecen sobre todo en sus etiquetas de auditoría. La traducción fija el rol para cuando la pantalla real muestre confirmado, por verificar o falló; no autoriza a pintar una etiqueta de auditoría en la interfaz.
+
+**La diferencia que se resuelve en W0.8.** El lienzo usa lavanda para su banda de «ejemplo ilustrativo»; el producto la usa para lo bloqueado. En la interfaz, el candado y su motivo son lo único lavanda; la marca de ejemplo es texto, no color. El lienzo también deja clases sin usar (`.trays`, `.tabs`, `c-dec`, `c-hac`, `c-sis`, `c-curso`): son residuo de su plantilla y no se leen como intención.
+
+**El límite del lienzo.** Está dibujado a 1440 × 900 y solo en oscuro. No prueba 1024 × 768, 390 × 844, zoom 200 % ni el tema claro: eso lo aporta la ola con capturas propias, y una captura del lienzo no sustituye el recorrido de teclado ni la consola.
+
+**Cómo entra en una ola.** W0.8 convierte los 34 lienzos en un mapa con destino y en las fichas de E3. Desde ahí, cada ola de UI lee su lienzo, escribe la ficha del §2.3 y la aprueba antes de programar. Un lienzo sin ficha no habilita una línea de código.
 
 ## 3 · Equipo, agentes y skills
 
@@ -315,6 +347,7 @@ Para UI se agrega el e2e del navegador que corresponda. Para correo, el laborato
 | W0.5 | — | Hallazgos de capas v0.6 cerrados para E3/E5/E7 | W0.2 |
 | W0.6 | — | Pre-push regenera Typert; un `lib/` viejo no produce un fallo falso | W0.1 |
 | W0.7 | — | md-wrap y formato de notas verdes; puertas documentales ajenas con dueño | W0.1 |
+| W0.8 | — | Los 34 lienzos con destino y las fichas de E3 | W0.2 |
 | W1.1 | E1 | Autoridad que falla cerrada en UI, API y MCP | W0.1, W0.3 |
 | W1.2 | E1 | La pausa detiene de verdad y reactivar tiene puerta | W1.1 |
 | W1.3 | E1 | Las tres puertas abiertas quedan contenidas con motivo | W1.1 |
@@ -346,11 +379,11 @@ Para UI se agrega el e2e del navegador que corresponda. Para correo, el laborato
 | W7.2 | E7 | Aceptación en teléfono de las pantallas expuestas | W7.1 |
 | W7.3 | E7 | Semana Q11, CA-24 y release de aceptación | W7.2 |
 
-**Paralelismo permitido.** W0.1, W0.2 y W0.3 pueden correr a la vez con dueños distintos. W2.x y W3.x no se paralelizan hasta que E1 esté `CLOSED`. Después de E2, E3 y E4 pueden avanzar en paralelo solo si comparten contratos y versiones estables y tienen un responsable por cambio. W6 no se adelanta: cada forma tiene su puerta.
+**Paralelismo permitido.** W0.1, W0.2 y W0.3 pueden correr a la vez con dueños distintos. E1 está `CLOSED`, así que W2.x y W3.x ya pueden avanzar en paralelo solo si comparten contratos y versiones estables y tienen un responsable por cambio. W0.8 es la excepción: va antes de W3.1 y no se paraleliza con ella. W6 no se adelanta: cada forma tiene su puerta.
 
 ### 6.1 · Mapa de los briefs v3
 
-Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia visual. Cada uno entra en una ola, con su brecha y su gate. Ninguno se implementa antes de W0.5.
+Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia de alcance. Cada uno entra en una ola, con su brecha y su gate. La propuesta de 34 lienzos (§6.3) aporta el detalle de disposición de cada uno; W0.8 la asigna a olas antes de W3.1.
 
 | Brief | Brecha que cubre | Ola | Qué aporta | Gate |
 |---|---|---|---|---|
@@ -367,6 +400,8 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 
 **Errores del lienzo que el brief corrige y que no se reintroducen.** Modelos inventados (se usan SA-4410, SA-4415 y SA-5020), remitente real (se usa `tomas@tallernorte.example`), cifras medidas en `faberloom.ai` (se usan los datos ficticios de la sección 14 de `DATOS_EJEMPLO.md`), «Aprobar y enviar a Lucía Prado» en el teléfono (la etapa 3 sale a Calzados Serra Alta), «Mover a Botas Andina (sugerido)» (Serra Alta no comparte con Botas Andina) y la paleta propia del lienzo (se usan tokens Faro mapeados a `ui-theme`).
 
+**Brief y lienzo, cada uno con su trabajo.** El brief dice qué pantalla hace falta y qué caso cubre; el lienzo de 34 dice cómo se dispone y qué control del código llega ahí. Cuando chocan, manda el brief en alcance y el shell en piel, y la diferencia se escribe en la ficha. Ninguno de los dos autoriza a programar sin ficha aprobada.
+
 ### 6.2 · Mapa de las capas v0.6
 
 | Capa | Qué contiene | Ola | Regla que no se rompe |
@@ -380,6 +415,51 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 | K · `Ctrl+K` | Lleva al control canónico | W3.3 | No ejecuta por su cuenta ni filtra antes de autorizar |
 
 **Presupuesto de clics.** Resolver en 1, revisar en 1, ajustar en 2, corregir una falla en 1; lo administrativo no tiene tope. Las excepciones se registran por pieza, con su motivo, y no se heredan. El método de conteo es el de `TAREA_CAPAS` §2.1.
+
+### 6.3 · Mapa de los 34 lienzos
+
+Cada lienzo de la propuesta se asigna a la ola que lo usa. «Por asignar» no es un destino: W0.8 lo resuelve con el CEO antes de que su ola se emita. Un lienzo sin ola no se dibuja en el producto.
+
+| Lienzo | Qué resuelve | Ola | Nota |
+|---|---|---|---|
+| F01 · Aprobar una propuesta | Una acción principal con la huella y el efecto a la vista | W1.4a y W3.5 | Aplicado en E1; el lienzo guía la versión completa |
+| F02 · Corregir y decidir | Corregir antes de aprobar, sin perder la versión | W1.4a y W3.5 | Aplicado en E1 |
+| F03 · Iterar con el agente | Pedir otro intento y volver con la propuesta | W1.4a y W3.5 | Aplicado en E1 |
+| F04 · Descartar una propuesta | Descartar con motivo en tres gestos | W3.2 y W3.5 | D5: menú, motivo, confirmar |
+| F05 · Recordarme un pedido | Recordar un pedido para más tarde | Por asignar | No está en E1–E7 |
+| F06 · Cambiar prioridad | Prioridad 1–10 con motivo y base | W3.1 | |
+| F07 · Mover de espacio | Mover un trabajo de espacio | Por asignar | Toca el aislamiento de E1 y las conexiones de E6 |
+| F08 · Archivar o reabrir | Archivar recuperable en lugar de borrar | W1.6 | Aplicado en E1 |
+| F09 · Revisar juntos | Revisión conjunta de una pieza | Por asignar | Se cruza con F18 |
+| F10 · Pedir por correo / responder | Pedir, responder y seguir el hilo | W5.4 y W3.4 | |
+| F11 · Afinar la certeza | Certeza con aguja, sin porcentaje inventado | W4.1 | |
+| F12 · Lección: revisar, probar y aprobar | Revisar y aprobar una lección | W5.3 | |
+| F13 · Proponer un cambio | Borrador separado de la versión que corre | W5.3 | |
+| F14 · Cargar y activar un documento | Documento inerte hasta activarlo | W5.1 y W5.3 | |
+| F15 · Pausar y reactivar una rutina | Pausa como barrera y reactivación con puerta | W1.2 | Aplicado en E1 |
+| F16 · Incidente grave | Suspensión automática como banda, no modal | W1.6 | Aplicado en E1 |
+| F17 · Cambiar permiso o acceso | Permisos con dueño único y revocación | W1.3, W5.1 y W6.1 | W1.3 aplicado en E1 |
+| F18 · Confirmar espacios en revisión conjunta | Confirmar el espacio antes de compartir | Por asignar | Se cruza con F09 |
+| F19 · Desde tu última visita | Nuevas, resueltas y cambio de prioridad | W3.1 | |
+| F20 · Ver estado de conexión o MCP | Estado de una conexión sin revelar contenido | W2.2 | Solo el estado visible; el registro es del servidor |
+| F21 · Envío pendiente o incierto | Por verificar y pendiente de reconciliar | W1.4b | Aplicado en E1 |
+| F22 · Resolver una versión nueva que llegó | Versión N+1 que invalida la N | W1.4a | Aplicado en E1 |
+| F23 · Ver corrida y dibujo | Dibujo desde la definición real | W5.2 | |
+| F24 · Preparar, probar o retirar conexión | Cada forma con su puerta | W6.1 y W6.3 | |
+| F25 · Crear o retirar rutina, espacio, agente o flujo | Crear deja un borrador inactivo | W1.3 y W5.4 | W1.3 aplicado en E1 |
+| F26 · Memoria: no aplica o retirar uso | Declarar que la memoria no aplica | Por asignar | Falta la ola de memoria |
+| F27 · Crear pedido o espacio desde una entrada | Crear desde correo o chat sin salir | Por asignar | No está en E1–E7 |
+| F28 · Renombrar o mover un documento | Documentos: abrir, renombrar, mover, archivar | W5.1 | |
+| F29 · Abrir fuente, continuar o actuar sobre el correo | Buzón por operación con Deshacer | W5.4 y W3.2 | |
+| F30 · Costos y modelos (administración) | Costo medido o «no disponible» | W4.3 | |
+| F31 · Respaldos (administración) | Restaurar sin revivir permisos | W2.3 | |
+| F32 · Exportar o publicar (administración) | Exportar con su puerta | Cierre de E2 | |
+| F33 · Resultados para autonomía | Resultados por rutina y versión | W4.1 y W4.3 | |
+| N1 · Correr una rutina a mano | Correr a mano una rutina | Por asignar | Capacidad nueva: la decide el CEO |
+
+**Los siete sin ola.** F05, F07, F09, F18, F26, F27 y N1 no tienen ola en E1–E7. W0.8 los resuelve con el CEO: o entran en una ola con su contrato, o quedan fuera con motivo escrito. No se usan como excusa para agregar alcance a E2 ni a E3.
+
+**El conteo.** El índice del lienzo declara 34 subpantallas y 144 variantes; el §0 de este plan hablaba de 156. W0.8 cuenta variante por variante y fija el número con evidencia. Contar no cambia el alcance: lo que entra sigue siendo lo que tenga ola y ficha.
 
 ## 7 · Fase 0 · preparación
 
@@ -527,6 +607,28 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 | translation pairing | Tres pares de README de paquetes fuera de sincronía | Dueños de esos paquetes | Fuera de E1; se trae el otro idioma y se re-graba con `--write` |
 
 **Gate documental de E1.** Se exige `verify-md-wrap` y `verify-agent-note-format` verdes sobre todo el árbol, `verify-md-links` sobre los archivos tocados y `control.py`/`check4.py` cuando correspondan. No se exige el `doc-sync` completo hasta que las cuatro puertas ajenas tengan su commit de cierre. Un rojo ajeno se registra con dueño y no bloquea una ola que no lo tocó; un rojo propio sí la bloquea.
+
+### W0.8 · Referencia de pantallas y fichas de E3
+
+| Campo | Valor |
+|---|---|
+| Entrega | Preparación de E3; no reabre E1 ni cambia el alcance de E2 |
+| Objetivo | Convertir los 34 lienzos en un mapa con destino y en las fichas de E3, antes de diseñar o programar una pantalla |
+| Depende de | W0.2 (contrato de diseño firmado) |
+| Superficies | `docs/scratch/faberloom-v2.2/**`; lectura de `packages/client/ui-theme`, `packages/client/ui-faberloom` y de la carpeta local `Propuesta de pantallas — FaberLoom-project` |
+| Agente | Sesión principal con `UI Designer` y `UX Architect`; consulta `faberloom-ui`; firma Álvaro |
+| Skills | `ui-ux-pro-max`, `design-taste-frontend`, `impeccable`, `design-system`, `antislop`, `antislop-ui`, `antislop-human`, `antislop-layoutmobile`, `antislop-copywriting` |
+| Trabajo | Inventariar los 34 lienzos y contar sus variantes; llenar el mapa del §6.3 y resolver los siete sin ola; escribir la ficha del Anexo A para los lienzos de E3 (W3.1 a W3.5); confirmar el mapa de la paleta del §2.5 contra `theme-palettes.ts`; marcar en cada lienzo los datos, modelos y nombres que no se reintroducen |
+| Pruebas | Cada lienzo tiene fila con ola o motivo de exclusión; cada ficha cita tokens y componentes existentes y no inventa un rol; auditoría de tokens de las fichas: cero literales; conteo de variantes reproducible |
+| Casos | N1–N10; A1–A9; §2.2 y §2.5 |
+| Evidencia | `docs/scratch/faberloom-v2.2/MAPA_LIENZOS.md` con los 34 destinos y el conteo; `docs/scratch/faberloom-v2.2/FICHAS_E3/` con una ficha por lienzo de E3; captura de cada lienzo de E3 a 1440 × 900 |
+| Aprueba si | Los 34 lienzos tienen destino; los siete sin ola quedan fuera con motivo o entran con decisión del CEO; ninguna ficha copia hexadecimales, Inter ni el runtime; el mapa de roles cubre cada color que el lienzo usa; Álvaro acepta la dirección por pantalla |
+| No cierra si | Un lienzo se toma como especificación sin ficha, se copia su CSS, queda una pantalla sin ola o el conteo no se puede reproducir |
+| Retroceso | No aplica: documentos y fichas |
+
+**Por qué esta ola existe.** El contrato de W0.2 fija la piel, pero no dice qué se dispone en cada pantalla. Los 34 lienzos sí lo dicen, y llegan con tres rondas de Astra. Sin este paso, W3.1 empezaría interpretando un HTML en cada sesión y cada ola dibujaría distinto. La ola no agrega producto: fija qué lienzo se usa, con qué tokens y en qué ola.
+
+**Por qué no la ejecuta un agente del loop.** Es la misma razón de §14.4: las fichas son el contrato de las olas de UI y su dueño es la dirección de diseño. La sesión principal las escribe con revisión humana; el loop empieza después, con la ficha aprobada.
 
 ## 8 · E1 · Mesa controlable y espacios aislados
 
@@ -969,7 +1071,7 @@ La segunda opción tiene menos superficie de riesgo y no retrasa E1. La primera 
 
 **Fundamento.** Un permiso nuevo queda como precedente y sobrevive a la ola que lo pidió. Y un job de CI sin probar, agregado a `all-checks-passed`, puede bloquear todos los PR del repositorio. Las dos cosas se evitan ejecutando la preparación donde el cambio se puede revisar de punta a punta.
 
-**Qué cambia.** W0.2, W0.4 y W0.5 no se asignan a agentes: se ejecutan por la sesión principal cuando su gate externo esté disponible. W0.1, W0.3, W0.6 y W0.7 quedan cerradas.
+**Qué cambia.** W0.2, W0.4, W0.5 y W0.8 no se asignan a agentes: se ejecutan por la sesión principal cuando su gate externo esté disponible. W0.1, W0.3, W0.6 y W0.7 quedan cerradas.
 
 **Qué no cambia.** La revisión independiente sigue siendo obligatoria y el autor no firma su propio trabajo. Las puertas humanas de `authorizations.md` siguen intactas.
 
@@ -978,14 +1080,14 @@ La segunda opción tiene menos superficie de riesgo y no retrasa E1. La primera 
 **Límites que este plan declara.**
 
 - No certifica la Consola, un IdP, MinIO desplegado, cuentas de hosts ni producción.
-- No convierte una captura de Stitch en una prueba de producto.
+- No convierte una captura de Stitch ni un lienzo de la propuesta de pantallas en una prueba de producto.
 - No considera que pasar `check4.py` o `control.py` habilite un botón.
 - No promete que un correo salga exactamente una vez: si no hay confirmación, queda «Por verificar».
 - No adelanta la lectura entre espacios, el automático ni la restauración segura.
 
 ## 14.5 · Estado de las olas de E1
 
-Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
+Actualizado al 1-dic-2026 sobre `main`. Solo `CLOSED` cuenta como cierre. **E1 está cerrada** y la Fase 0 también (W0.1 a W0.7). Lo siguiente es W0.8 y E2.
 
 | Ola | Estado | Qué la sostiene | Evidencia |
 |---|---|---|---|
@@ -997,24 +1099,21 @@ Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
 | W1.5 | **CLOSED** | Procedencia durable de sesión leída antes de `cwd`; cuarentena que corta el pipeline; ámbito de lectura por sesión y escritura por subárbol; concesiones de solo lectura; menciones, borradores, catálogo de agentes y tools de operador confinados; matriz A1/A2/B1 | `evidence/W1.5/space.md` |
 | W1.6 | **CLOSED** | Una tarjeta por trabajo, empresa y Space; archivar recuperable sin borrado; suspensión idempotente por incidente con historial y liberación humana; aviso por ítem y dueño sin «Contener» | `evidence/W1.6/mesa.md` |
 | W1.7 | **CLOSED** | Tabla «Antes / Ahora / Qué pasó» con una fila por ola, entrada en Configurar y anclas que abren el panel correcto; la pausa de un flujo abre Rutinas y declara la unificación pendiente | `evidence/W1.7/donde-quedo.md` |
-| W1.8 | **CLOSED** | E1 cerrada: 40 requisitos demostrados, revisiones PASS | `evidence/W1/CLOSE_E1.md` |
+| W1.8 | **CLOSED** | E1 cerrada: 40 de 40 requisitos demostrados, acta `CLOSED`/`PASS` sobre `f5b4db752d`, control en `inventario íntegro`; el mismo código corre en producción (`2cfb12f0`, `/healthz` conforme, `manifestDrift: false`) | `evidence/W1/CLOSE_E1.md`, `evidence/W1/post-cierre.md` |
+
+**Lo que sigue abierto no es de E1.** La rotación de las credenciales expuestas (S-6, del CEO) es lo urgente y no bloquea código; S-4, S-5, S-7 y el grant comodín se atienden en E2; el foco del diálogo de «¿Dónde quedó?» y el chip «Suspendido», que está desplegado pero sin ninguna fila real que lo pinte, son mejoras de interfaz y no reabren E1.
 
 **Requisito que W1.5 hereda para multi-usuario.** W1.1 se cierra para el despliegue de un solo dueño: la sesión del dueño es la frontera de confianza y la superficie de datos por Space ya respeta el binding. W1.5 persiste `spaceId`/`agentId` en la metadata durable de la sesión (proyección `faberloomSessionScope`), la valida contra la carpeta al reabrir, pone en cuarentena el conflicto y prueba la lectura de listados, búsqueda y memoria entre Spaces con la matriz A1/A2/B1. Queda como límite declarado la metadata multiusuario por persona: un segundo usuario exige sesiones propias y tokens con Space, no la metadata de un solo dueño.
 
 ## 15 · Arranque inmediato
 
-1. Las decisiones de arranque están resueltas (B, sí, 3). La orden de E1 se emite sobre ellas y la firma se registra en el acta de W0.1.
-2. **W0.1 está cerrada**: `e1/inventory-v22.md` y `e1/baseline-v22.json`, con 31 superficies (13 compatibles, 9 por ajustar, 6 por verificar, 3 por construir). Revisión adversarial en `reviews/W0.1-review-round-1.md`: 3 hallazgos, 3 corregidos, PASS con límites.
-3. **Decisión de permisos tomada** (§14.4): la Fase 0 se ejecuta fuera del loop; el loop de agentes empieza en W1.1.
-4. **W0.3 cerrada**: registro v2.2 con 40 requisitos de E1, validador, 11 pruebas y paso en el carril `node-24`. Es la puerta de E1: sin ella, un cierre no se puede verificar.
-5. **W0.6 y W0.7 cerradas** tras revisión adversarial, con el diff del hook y el word-diff de las notas adjuntos.
-6. **W0.2, W0.4 y W0.5 están cerradas**: contrato de diseño firmado, ensayo de despliegue con `:prev` creado e intercambio probado, y triaje de capas con excepción del CEO. La Fase 0 queda completa y E1 arranca por W1.1.
-7. Empieza E1 por la contención: W1.1, W1.2 y W1.3. Son las que evitan que algo salga sin permiso.
-8. Sigue W1.4a y W1.4b: el mínimo para aprobar y el contrato por operación.
-9. Sigue W1.5: aislamiento de espacios, con revisión Astra.
-10. Cierran W1.6 y W1.7: Mesa, archivar, incidente y «¿Dónde quedó?».
-11. W1.8 cierra E1 con pruebas, revisión y retroceso, y publica en el VPS.
-12. Se emiten las órdenes de E2 y E3; W0.5 debe estar cerrado antes de E3. Las decisiones de E3, E5 y E4 están resueltas en §14.2 y no son una espera.
+1. **La Fase 0 está cerrada** (7 de 7) y **E1 también**: W1.1 a W1.8 `CLOSED`, acta `CLOSED`/`PASS` sobre `f5b4db752d`, 40 de 40 requisitos demostrados, control en `inventario íntegro`, y el mismo código publicado en `faberloom.ai` con `/healthz` conforme.
+2. **W0.8 abre el diseño gráfico**: convierte los 34 lienzos y sus 144 variantes en el mapa del §6.3 y en las fichas de E3. No reabre E1 y no cambia el alcance de E2.
+3. **E2 arranca en W2.1** (catálogo y clasificación de recursos), con W2.2 y W2.3 detrás. Ninguna de las tres es una ola de pantalla: su aporte visual es el estado de una conexión y el resultado de una restauración.
+4. **E3 empieza en W3.1** (prioridad 1–10 y «desde tu última visita») con la ficha de la Mesa aprobada; siguen W3.2 (menús ⋯ y vista), W3.3 (`Ctrl+K`), W3.4 (avisos) y W3.5 (P13 completa). Es la primera entrega que diseña pantallas nuevas de punta a punta.
+5. **Antes de emitir W3.1** hace falta W0.8 cerrado: sin mapa de lienzos, cada ola dibujaría su propia versión.
+6. **W0.5 sigue siendo requisito de E3**: los 13 hallazgos de capas tienen dueño y destino; la cuarta ronda de Astra no existe.
+7. La rotación de credenciales (S-6) sigue en manos del CEO y no bloquea ninguna ola de código.
 
 **Lo que se puede mostrar al CEO al final de cada corte.** Una pantalla que se usa, una prueba que se repite, un comprobante que se lee y un rollback que se ensayó. Nada más.
 
@@ -1024,7 +1123,7 @@ Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
 # Ficha · <pantalla> · <ola>
 
 - Ola y entrega:
-- Brief de referencia (V3 / Stitch):
+- Brief de referencia (V3) y lienzo de la propuesta de pantallas (F01–F33, N1):
 - Objetivo del usuario:
 - Estado inicial y datos (solo DATOS_EJEMPLO):
 - Dónde vive: navegación, ruta, entrada, salida:
@@ -1032,7 +1131,7 @@ Actualizado al 30-nov-2026 sobre `main`. Solo `CLOSED` cuenta como cierre.
 
 ## Piel
 - Tokens usados (solo nombres):
-- Mapa Faro → token (si el brief habla de Faro):
+- Mapa de roles a tokens (§2.5; Faro si el brief lo usa):
 - Tipografía y densidad:
 - Componentes reutilizados:
 - Componentes nuevos y motivo (máximo 2; si hay más, se justifica):
