@@ -174,7 +174,7 @@ describe('W1.6 archiving keeps the work recoverable', () => {
 
   it('keeps discard as a decision and archive as the recoverable action', async () => {
     const { view, board } = harness({ items: [item('item-1')] })
-    vi.spyOn(view as unknown as { boardDetail: (id: string) => Promise<unknown> }, 'boardDetail')
+    const detail = vi.spyOn(view as unknown as { boardDetail: (id: string) => Promise<unknown> }, 'boardDetail')
       .mockResolvedValue(undefined)
 
     await view.boardDiscard('item-1', {
@@ -183,6 +183,7 @@ describe('W1.6 archiving keeps the work recoverable', () => {
       note: 'el correo traía otra OC',
     })
 
+    expect(detail).toHaveBeenCalledWith('item-1')
     expect(board.discard).toHaveBeenCalledWith(
       expect.objectContaining({ id: OWNER }),
       'item-1',

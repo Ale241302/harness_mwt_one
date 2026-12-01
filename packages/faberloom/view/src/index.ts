@@ -9475,12 +9475,14 @@ export class FaberLoomViewService extends TypertRemoteService {
 
   /**
    * Suspend one item for a serious incident and raise its notice, once per
-   * incident key. The suspension and the notice are both durable; repeating the
-   * key returns the same suspension and the same unread notice.
+   * incident key while the item stays suspended. The suspension and the notice
+   * are both durable; a key whose item was released suspends again and returns a
+   * new notice when the previous one was read. A closed item refuses the
+   * incident.
    * @param itemId - board item id.
    * @param incidentKey - idempotency key of the incident.
    * @param reason - why the item is suspended; becomes the notice body.
-   * @returns the notice, whether the call added the suspension, and the refreshed operations.
+   * @returns the notice (null when nothing was suspended), whether the call added the suspension, and the refreshed operations.
    */
   @Remote('boardSuspendForIncident')
   async boardSuspendForIncident(

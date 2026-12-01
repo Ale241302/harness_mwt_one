@@ -131,7 +131,7 @@ describe('suspendForIncident', () => {
     expect(await notices.list(OWNER)).toHaveLength(2)
   })
 
-  it('does not raise a notice when the key was released and nothing suspended', async () => {
+  it('re-suspends after a release and ignores an older key while another incident is active', async () => {
     const { notices } = await harness()
     const board = boardDouble()
     const first = await suspendForIncident(board, notices, OWNER, ITEM, FIRST_KEY, REASON)

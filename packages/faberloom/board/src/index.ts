@@ -6470,6 +6470,9 @@ export class FaberLoomBoard extends Service {
     if (key.length > MAX_INCIDENT_KEY) {
       throw new Error(`faberloom: INCIDENT_KEY_TOO_LONG — the incident key is capped at ${String(MAX_INCIDENT_KEY)} characters`)
     }
+    if (/[\u0000-\u001f]/u.test(key)) {
+      throw new Error('faberloom: INCIDENT_KEY_INVALID — the incident key cannot contain control characters')
+    }
     const detail = reason.trim()
     if (detail.length === 0) {
       throw new Error('faberloom: REASON_REQUIRED — a suspension records what happened')
@@ -6479,7 +6482,13 @@ export class FaberLoomBoard extends Service {
     }
     const current = await this.requireItem(id)
     this.authorizeWrite(current, writer)
-    const suspended = stateOf(current) === 'SUSPENDIDO'
+    const currentState = stateOf(current)
+    // A closed work has nothing to stop: suspending it would reopen it and block
+    // its business key until a person released it.
+    if (currentState === 'EJECUTADO' || currentState === 'DESCARTADO' || currentState === 'SUSTITUIDO') {
+      throw new Error(`faberloom: ITEM_CLOSED — ${currentState} does not accept an incident`)
+    }
+    const suspended = currentState === 'SUSPENDIDO'
     if (suspended && current.incidentKey === key) return toItem(id, current)
     // While another incident is active, an older key is already recorded and
     // must not rewrite the item. After a release the work is live again, so the
@@ -6495,7 +6504,7 @@ export class FaberLoomBoard extends Service {
         status: legacyStatusOf('SUSPENDIDO'),
         incidentKey: key,
         suspendedAt: at,
-        suspensions: [...record.suspensions, { key, at }].slice(-MAX_INCIDENT_HISTORY),
+        suspensions: [...record.suspensions, { key, at, from: before === 'SUSPENDIDO' ? null : before }].slice(-MAX_INCIDENT_HISTORY),
         suspendedFrom: record.suspendedFrom ?? (before === 'SUSPENDIDO' ? 'PENDIENTE_CRITERIO' : before),
       }
     }, { reason: detail })
@@ -6519,8 +6528,12 @@ export class FaberLoomBoard extends Service {
       // Another command may have written the work while it was suspended; the
       // release clears the incident but keeps that later decision.
       const persisted = record.state as BoardState | null
+      // The wire projection drops `suspendedFrom`; the suspension history keeps
+      // the prior state per entry, so a release in remote mode restores it too.
+      const fromHistory = [...record.suspensions].reverse().find(entry => entry.from !== null && entry.from !== 'SUSPENDIDO')?.from
+      const prior: BoardState | null = (record.suspendedFrom as BoardState | null) ?? (fromHistory as BoardState | undefined) ?? null
       const restored = record.state === 'SUSPENDIDO' || persisted === null
-        ? (record.suspendedFrom === null ? 'PENDIENTE_CRITERIO' : record.suspendedFrom as BoardState)
+        ? (prior === null ? 'PENDIENTE_CRITERIO' : prior)
         : persisted
       return {
         ...record,

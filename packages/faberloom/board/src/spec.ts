@@ -96,8 +96,13 @@ export const boardItemRecord = z.object({
   incidentKey: z.string().nullable().default(null),
   /** Instant the current incident suspended the item, or null. */
   suspendedAt: z.string().nullable().default(null),
-  /** Every incident that suspended the item, oldest first; the same key is never appended twice. */
-  suspensions: z.array(z.object({ key: z.string(), at: z.string() })).default([]),
+  /** Every incident that suspended the item, oldest first; the same key may recur after a release. */
+  suspensions: z.array(z.object({
+    key: z.string(),
+    at: z.string(),
+    /** State the item had before this suspension, when it was live. */
+    from: z.string().nullable().default(null),
+  })).default([]),
   /** State the item had before its first suspension, restored when a person releases it. */
   suspendedFrom: z.string().nullable().default(null),
   /** Optimistic concurrency token. */

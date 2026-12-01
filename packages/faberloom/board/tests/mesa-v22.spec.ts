@@ -125,6 +125,32 @@ describe('FaberLoomBoard W1.6 suspensión por incidente', () => {
     expect(released.events.filter(event => event.command === 'suspend_incident')).toHaveLength(1)
   })
 
+  it('refuses to suspend a closed item', async () => {
+    const harness = await bootBoard()
+    const item = await oneItem(harness.board)
+    await harness.board.discard(ACTOR_A, item.id, { expectedRowVersion: item.rowVersion, reason: 'ERROR_ORIGEN' })
+
+    await expect(harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo salió dos veces'))
+      .rejects.toThrow('ITEM_CLOSED')
+    expect((await harness.board.get(ACTOR_A, item.id)).state).toBe('DESCARTADO')
+  })
+
+  it('restores the approved state after a release', async () => {
+    const harness = await bootBoard()
+    const item = await oneItem(harness.board)
+    const approved = await harness.board.approve(ACTOR_A, item.id, {
+      expectedRowVersion: item.rowVersion,
+      expectedArtifactVersion: item.version,
+      expectedArtifactHash: item.artifactHash ?? '',
+    })
+    expect(approved.state).toBe('APROBADO')
+
+    await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo salió dos veces')
+    const released = await harness.board.releaseIncident(ACTOR_A, item.id)
+
+    expect(released.state).toBe('APROBADO')
+  })
+
   it('suspends again with the same key after a release', async () => {
     const harness = await bootBoard()
     const item = await oneItem(harness.board)

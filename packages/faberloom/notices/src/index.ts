@@ -174,6 +174,7 @@ export class FaberLoomNotices extends Service {
     const key = input.incidentKey.trim()
     if (key === '') throw new Error('faberloom: an incident notice needs an incident key')
     if (key.length > 200) throw new Error('faberloom: the incident key is capped at 200 characters')
+    if (/[\u0000-\u001f]/u.test(key)) throw new Error('faberloom: the incident key cannot contain control characters')
     // The item belongs to the key: one incident that suspends two items must
     // leave two notices, each pointing at its own item.
     return this.publish({
