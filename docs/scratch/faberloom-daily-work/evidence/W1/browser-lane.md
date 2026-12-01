@@ -1,7 +1,7 @@
 # Carril de navegador — E1 sobre `faberloom.ai`
 
 - Entorno: `https://faberloom.ai`, build `00ed0daaafe9b36dbcb7f91267c0a2b79e381732` (verificado en `/healthz`).
-- Sesión: identidad del CEO, tema oscuro, ventana de 1920 × 900; Chromium del navegador integrado.
+- Sesión: identidad del CEO, tema oscuro y claro, ventanas de 1440 × 900 y 375 × 844; Chromium 149 vía Playwright.
 - Fecha: 1-dic-2026.
 - Capturas: `evidence/W1/browser/01-*.jpeg` a `10-*.jpeg`.
 
@@ -32,10 +32,36 @@ Con la pieza seleccionada en la Mesa, **Aprobar** está a un clic; el recorrido 
 - Barrido de estilos calculados sobre la Mesa: **cero** elementos de texto con color verde (criterio `g > 120`, `g > r + 40`, `g > b + 40`).
 - Las etiquetas de prioridad (`Crítica`, `Alta`, `Sin cuenta`) usan texto neutro; el color vive en el punto de prioridad, no en una afirmación de confirmación.
 
-## Lo que no se pudo verificar
+## CA-23 — referencias a 375 px
 
-- **CA-23 (referencias a 375 px):** este navegador no expone un cambio de viewport; la ventana es de escritorio y no hay carril móvil. Queda `no-comprobada` con dueño `faberloom-ui`.
-- **Tema claro, teclado/foco y zoom 200 %:** no se recorrieron en esta sesión; la captura es de tema oscuro.
+Corrida con Playwright (Chromium 149) sobre la misma sesión, viewport 375 × 844:
+
+- `document.documentElement.scrollWidth - innerWidth = 0`: sin desbordamiento horizontal.
+- La tabla modal queda entre 24 y 351 px dentro de un viewport de 375: cabe entera.
+- Cero enlaces o botones con texto recortado (`scrollWidth <= clientWidth + 1`), tanto en la sección de configuración como dentro de la tabla.
+- Capturas: `run-e1/mobile-space-375.jpeg`, `run-e1/mobile-modal-375.jpeg`.
+
+## Tema claro
+
+- `emulateMedia({ colorScheme: 'light' })`: el fondo de la página pasa a `rgb(237, 232, 223)` y la tabla a fondo blanco con texto `rgb(31, 30, 28)`.
+- Capturas: `run-e1/desktop-space-light.jpeg`, `run-e1/desktop-modal-light.jpeg`.
+
+## Zoom 200 %
+
+- Con `document.documentElement.style.zoom = '200%'`, el ancho de scroll no supera el viewport (`0` px de desbordamiento horizontal).
+- Captura: `run-e1/desktop-zoom200.jpeg`.
+- Método: zoom CSS sobre el documento; no es el zoom nativo del navegador, pero ejerce el mismo reflujo de la interfaz.
+
+## Teclado y foco
+
+- Foco en **Ver qué cambió** + `Enter`: abre la tabla con sus 11 filas.
+- `Escape`: cierra la tabla y devuelve el foco al botón que la abrió.
+- **Hallazgo:** al abrir, el foco no se mueve dentro del diálogo (`document.activeElement` sigue fuera). El primitivo de modal no mueve ni atrapa el foco; se declara como deuda del componente compartido, no de esta ola.
+- Captura: `run-e1/desktop-modal-dark.jpeg`.
+
+## Compuerta
+
+`node scripts/faberloom-daily/browser-lane-e1.mjs <salida> --check` falla si hay desbordamiento a 375, un control recortado, la tabla fuera del viewport, el tema claro sin cambiar, o si `Escape` no cierra o el foco no vuelve. Corrida: `browser lane OK` (0).
 - **Aprobar una pieza real:** no se pulsó **Aprobar** para no producir un efecto de producto; la verificación es de superficie y de conteo de clics.
 - **Archivar, suspender y aviso de incidente:** no había en la Mesa una pieza archivada ni un incidente grave que los mostrara; sus pruebas automatizadas son la evidencia de W1.6.
 
@@ -48,4 +74,4 @@ Con la pieza seleccionada en la Mesa, **Aprobar** está a un clic; el recorrido 
 
 ## Límites
 
-Una sola observación por caso, un solo tema y una sola resolución de escritorio. La evidencia es reproducible a mano; no sustituye una prueba automatizada del carril de navegador del producto.
+Dos resoluciones (1440 × 900 y 375 × 844), tema oscuro y claro, y zoom CSS al 200 %; no se probó el zoom nativo del navegador ni un lector de pantalla. El foco no entra en el diálogo al abrirse. La aprobación real no se ejecutó para no producir un efecto de producto. El script necesita credenciales y no corre en CI.

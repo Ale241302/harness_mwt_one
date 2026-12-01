@@ -1,0 +1,35 @@
+{
+  "base": "https://faberloom.ai",
+  "at": "2026-12-01T16:50:50.277Z",
+  "cases": {
+    "keyboard": {
+      "focusedBefore": "Ver qué cambió",
+      "insideDialog": false,
+      "rows": 11,
+      "escapeClosed": true,
+      "focusReturned": true
+    },
+    "zoom200": {
+      "horizontalOverflowPx": 0
+    },
+    "light": {
+      "bodyBackground": "rgb(237, 232, 223)",
+      "modalContrast": {
+        "color": "rgb(31, 30, 28)",
+        "background": "rgb(255, 255, 255)"
+      }
+    },
+    "mobile375": {
+      "horizontalOverflowPx": 0,
+      "modalOverflowPx": 0,
+      "clippedSpace": [],
+      "modalBox": {
+        "left": 24,
+        "right": 351,
+        "width": 327,
+        "viewport": 375
+      },
+      "clippedModal": []
+    }
+  }
+}
