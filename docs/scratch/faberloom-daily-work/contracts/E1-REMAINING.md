@@ -1,6 +1,6 @@
 # Contratos pendientes de E1 · W1.4a a W1.8
 
-- Estado: **W1.1 a W1.7 CLOSED**; **W1.8 BLOCKED** solo por la ejecución del cierre de E1.
+- Estado: **W1.1 a W1.8 CLOSED**. E1 cerrada sobre el commit medido `63cb631957`.
 - Autor: sesión principal, 30-nov-2026; actualizado el 1-dic-2026.
 - Regla: un contrato no se cierra por narrativa. Cada fila dice qué falta y qué prueba lo demuestra.
 
@@ -11,7 +11,7 @@
 | W1.5 | **CLOSED** | `evidence/W1.5/space.md` |
 | W1.6 | **CLOSED** | `evidence/W1.6/mesa.md` |
 | W1.7 | **CLOSED** | `evidence/W1.7/donde-quedo.md` |
-| W1.8 | BLOCKED | depende de la ejecución del cierre de E1 |
+| W1.8 | **CLOSED** | `evidence/W1/CLOSE_E1.md` |
 
 ## W1.4a · Mínimo para aprobar, huella de piezas y lectura que decide
 
@@ -58,6 +58,6 @@
 
 - Superficies: todo el alcance de E1.
 - Agente: `faberloom-qa` + `faberloom-reviewer` + `faberloom-security` + `faberloom-evidence`. Skills: `verification-loop`, `delivery-gate`, `code-review-and-quality`, `faberloom-close-wave`.
-- Estado: **READY**. W1.1–W1.7 están cerradas y firmadas; falta repetir los casos y firmar el cierre de E1.
-- Lo que ya está: W1.1–W1.7 cerradas con evidencia, revisión independiente y firma del CEO; 180 pruebas en el foco de W1.7 y la regresión de E1 en verde.
-- Siguiente paso: repetir A01–A07, A09–A10, A13–A15, A12 grave, A25/A26, CA-09, CA-10 y los tramos de E1 sobre el commit integrado; después `CLOSE_E1.md`, acta y retroceso.
+- Estado: **CLOSED**. Contrato: `contracts/W1.8.md`. Evidencia: `evidence/W1/CLOSE_E1.md`; acta y artefactos en `.artifacts/faberloom-v22/2026-12-01T1445-e1-close/`.
+- Lo que ya está: W1.1–W1.7 cerradas con evidencia, revisión independiente y firma del CEO; los 32 requisitos con carril en este árbol demostrados sobre `63cb631957` (128 pruebas de E1, 2485 en FaberLoom); 8 requisitos de carril externo en `no-comprobada` con excepción firmada.
+- Siguiente paso: E1 entregada. Las excepciones pendientes (carril de navegador, `control.py`, Astra y retroceso) quedan con dueño y ventana asignada.
