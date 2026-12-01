@@ -474,8 +474,9 @@ export interface FaberLoomBoardItem {
   readonly archivedReason: string | null
   /**
    * Incident that suspended the item, or null while no incident did. Suspension
-   * is idempotent by this key: the same incident applied twice keeps the first
-   * instant and records no second suspension (W1.6).
+   * is idempotent by this key while the item stays suspended: the same incident
+   * applied twice keeps the first instant and records no second suspension. After
+   * a release the same key suspends again (W1.6).
    */
   readonly incidentKey: string | null
   /** Instant the current incident suspended the item, or null. */

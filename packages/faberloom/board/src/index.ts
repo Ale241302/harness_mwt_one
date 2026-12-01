@@ -1835,6 +1835,16 @@ export class FaberLoomBoard extends Service {
     const actor = this.actorOf(writer)
     return await this.commitItem(id, command, actor.id, (current) => {
       this.authorizeWrite(current, writer)
+      // While a suspension owns the item, a command cannot write another state:
+      // the projection would hide it and, in remote mode, the wire would never
+      // carry it. Releasing or re-suspending are the only state writers.
+      if (stateOf(current) === 'SUSPENDIDO' && command !== 'release_incident' && command !== 'suspend_incident') {
+        const next = transform(current, actor)
+        if (next.state !== current.state) {
+          throw new Error('faberloom: ITEM_SUSPENDED — release the incident before writing another state')
+        }
+        return next
+      }
       return transform(current, actor)
     }, options)
   }

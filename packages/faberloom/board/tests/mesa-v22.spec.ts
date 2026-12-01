@@ -4,7 +4,8 @@
  * on, and none of them reaches the UI package.
  */
 import { describe, expect, it } from 'vitest'
-import { ACTOR_A, ACTOR_B, COMPANY_A, bootBoard } from './helpers/harness.ts'
+import { ACTOR_A, ACTOR_B, COMPANY_A, bootBoard, rawBoardItem, seedRawItem } from './helpers/harness.ts'
+import { MemoryMediaPool } from '../../../storage/storage-domain/tests/helpers/memory-backend.ts'
 import type { FaberLoomBoard, FaberLoomBoardItem } from '../src/index.ts'
 
 /**
@@ -126,12 +127,17 @@ describe('FaberLoomBoard W1.6 suspensión por incidente', () => {
   })
 
   it('refuses to suspend a closed item', async () => {
-    const harness = await bootBoard()
+    const pool = new MemoryMediaPool()
+    const ejecutado = await seedRawItem(pool, rawBoardItem({ state: 'EJECUTADO', status: 'completed' }))
+    const sustituido = await seedRawItem(pool, rawBoardItem({ state: 'SUSTITUIDO', status: 'completed' }))
+    const harness = await bootBoard({ pool })
     const item = await oneItem(harness.board)
     await harness.board.discard(ACTOR_A, item.id, { expectedRowVersion: item.rowVersion, reason: 'ERROR_ORIGEN' })
 
-    await expect(harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo salió dos veces'))
-      .rejects.toThrow('ITEM_CLOSED')
+    for (const closed of [item.id, ejecutado, sustituido]) {
+      await expect(harness.board.suspendForIncident(ACTOR_A, closed, 'inc-1', 'El correo salió dos veces'))
+        .rejects.toThrow('ITEM_CLOSED')
+    }
     expect((await harness.board.get(ACTOR_A, item.id)).state).toBe('DESCARTADO')
   })
 
@@ -164,15 +170,36 @@ describe('FaberLoomBoard W1.6 suspensión por incidente', () => {
     expect(again.suspensions.filter(entry => entry.key === 'inc-1')).toHaveLength(2)
   })
 
-  it('keeps a decision written while the item was suspended', async () => {
+  it('refuses a state write while suspended and releases to the prior state', async () => {
     const harness = await bootBoard()
     const item = await oneItem(harness.board)
     const suspended = await harness.board.suspendForIncident(ACTOR_A, item.id, 'inc-1', 'El correo salió dos veces')
-    await harness.board.discard(ACTOR_A, item.id, { expectedRowVersion: suspended.rowVersion, reason: 'ERROR_ORIGEN' })
+
+    await expect(harness.board.discard(ACTOR_A, item.id, {
+      expectedRowVersion: suspended.rowVersion, reason: 'ERROR_ORIGEN',
+    })).rejects.toThrow('ITEM_SUSPENDED')
 
     const released = await harness.board.releaseIncident(ACTOR_A, item.id)
+    expect(released.state).toBe('PENDIENTE_CRITERIO')
+    expect(released.incidentKey).toBeNull()
+  })
 
-    expect(released.state).toBe('DESCARTADO')
+  it('restores the prior state from the history when the wire dropped the field', async () => {
+    const pool = new MemoryMediaPool()
+    const at = '2026-11-30T10:00:00.000Z'
+    const id = await seedRawItem(pool, rawBoardItem({
+      state: 'SUSPENDIDO',
+      status: 'needs_review',
+      incidentKey: 'inc-1',
+      suspendedAt: at,
+      suspendedFrom: null,
+      suspensions: [{ key: 'inc-1', at, from: 'APROBADO' }],
+    }))
+    const harness = await bootBoard({ pool })
+
+    const released = await harness.board.releaseIncident(ACTOR_A, id)
+
+    expect(released.state).toBe('APROBADO')
     expect(released.incidentKey).toBeNull()
   })
 })
