@@ -1,0 +1,87 @@
+{
+  "at": "2026-12-01T19:21:00.941Z",
+  "viewport": "1440x900",
+  "lienzos": [
+    {
+      "id": "F01",
+      "title": "Subpantalla F01 · Aprobar una propuesta",
+      "textChars": 2609,
+      "width": 1440,
+      "height": 1054,
+      "sanitized": 0
+    },
+    {
+      "id": "F02",
+      "title": "Subpantalla F02 · Corregir y decidir",
+      "textChars": 2138,
+      "width": 1440,
+      "height": 944,
+      "sanitized": 0
+    },
+    {
+      "id": "F03",
+      "title": "Subpantalla F03 · Iterar con el agente",
+      "textChars": 2336,
+      "width": 1440,
+      "height": 1074,
+      "sanitized": 0
+    },
+    {
+      "id": "F04",
+      "title": "Subpantalla F04 · Descartar una propuesta",
+      "textChars": 1720,
+      "width": 1440,
+      "height": 955,
+      "sanitized": 0
+    },
+    {
+      "id": "F06",
+      "title": "Subpantalla F06 · Cambiar prioridad",
+      "textChars": 2390,
+      "width": 1440,
+      "height": 1148,
+      "sanitized": 0
+    },
+    {
+      "id": "F08",
+      "title": "Subpantalla F08 · Archivar o reabrir",
+      "textChars": 1986,
+      "width": 1440,
+      "height": 982,
+      "sanitized": 0
+    },
+    {
+      "id": "F19",
+      "title": "Subpantalla F19 · Desde tu última visita",
+      "textChars": 1614,
+      "width": 1440,
+      "height": 900,
+      "sanitized": 0
+    },
+    {
+      "id": "F21",
+      "title": "Subpantalla F21 · Envío pendiente o incierto",
+      "textChars": 2976,
+      "width": 1440,
+      "height": 1378,
+      "sanitized": 0
+    },
+    {
+      "id": "F22",
+      "title": "Subpantalla F22 · Resolver una versión nueva que llegó",
+      "textChars": 1576,
+      "width": 1440,
+      "height": 900,
+      "sanitized": 0
+    },
+    {
+      "id": "F29",
+      "title": "Subpantalla F29 · Abrir fuente, continuar o actuar sobre el correo",
+      "textChars": 2463,
+      "width": 1440,
+      "height": 1304,
+      "sanitized": 0
+    }
+  ],
+  "consoleErrors": []
+}

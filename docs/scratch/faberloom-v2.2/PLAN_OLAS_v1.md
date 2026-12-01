@@ -15,7 +15,7 @@ scope: deepseek-harness · docs/scratch y packages/faberloom
 
 **Qué se construye.** Siete entregas, E1 a E7, en el orden del plan: primero contener y aislar, después registrar, priorizar, medir autonomía, ajustar la página del espacio, conectar espacios y aceptar. Cada entrega se puede usar al terminar y se cierra con pruebas reproducidas, revisión independiente y aprobación cuando corresponde.
 
-**Qué no se hace.** No se implementan las 156 variantes de una vez, no se construye la pantalla P13 completa en E1 (R2-D1 = B), no se habilitan capacidades por pasar un script, no se sube `03_acuerdos_base/` al repositorio público y no se inventan fechas. La estimación sale del inventario de cada entrega.
+**Qué no se hace.** No se implementan las 144 variantes de una vez, no se construye la pantalla P13 completa en E1 (R2-D1 = B), no se habilitan capacidades por pasar un script, no se sube `03_acuerdos_base/` al repositorio público y no se inventan fechas. La estimación sale del inventario de cada entrega.
 
 **La regla que no se negocia.** Toda pantalla nueva **se tiene que sentir nativa y hacer parte del producto**. Si parece una aplicación pegada dentro de otra, no está terminada. El §2 de este documento es el contrato de diseño y se aplica a cada ola de UI.
 
@@ -418,48 +418,36 @@ Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia
 
 ### 6.3 · Mapa de los 34 lienzos
 
-Cada lienzo de la propuesta se asigna a la ola que lo usa. «Por asignar» no es un destino: W0.8 lo resuelve con el CEO antes de que su ola se emita. Un lienzo sin ola no se dibuja en el producto.
+Cada lienzo de la propuesta se asigna a la ola que lo usa. El mapa detallado —título, variantes, estado de cada variante, controles del código que llegan y motivo de exclusión— vive en `MAPA_LIENZOS.md`, con el conteo reproducible y las capturas de los lienzos de E3. Acá queda el reparto por ola, que es lo que cada contrato lee.
 
-| Lienzo | Qué resuelve | Ola | Nota |
-|---|---|---|---|
-| F01 · Aprobar una propuesta | Una acción principal con la huella y el efecto a la vista | W1.4a y W3.5 | Aplicado en E1; el lienzo guía la versión completa |
-| F02 · Corregir y decidir | Corregir antes de aprobar, sin perder la versión | W1.4a y W3.5 | Aplicado en E1 |
-| F03 · Iterar con el agente | Pedir otro intento y volver con la propuesta | W1.4a y W3.5 | Aplicado en E1 |
-| F04 · Descartar una propuesta | Descartar con motivo en tres gestos | W3.2 y W3.5 | D5: menú, motivo, confirmar |
-| F05 · Recordarme un pedido | Recordar un pedido para más tarde | Por asignar | No está en E1–E7 |
-| F06 · Cambiar prioridad | Prioridad 1–10 con motivo y base | W3.1 | |
-| F07 · Mover de espacio | Mover un trabajo de espacio | Por asignar | Toca el aislamiento de E1 y las conexiones de E6 |
-| F08 · Archivar o reabrir | Archivar recuperable en lugar de borrar | W1.6 | Aplicado en E1 |
-| F09 · Revisar juntos | Revisión conjunta de una pieza | Por asignar | Se cruza con F18 |
-| F10 · Pedir por correo / responder | Pedir, responder y seguir el hilo | W5.4 y W3.4 | |
-| F11 · Afinar la certeza | Certeza con aguja, sin porcentaje inventado | W4.1 | |
-| F12 · Lección: revisar, probar y aprobar | Revisar y aprobar una lección | W5.3 | |
-| F13 · Proponer un cambio | Borrador separado de la versión que corre | W5.3 | |
-| F14 · Cargar y activar un documento | Documento inerte hasta activarlo | W5.1 y W5.3 | |
-| F15 · Pausar y reactivar una rutina | Pausa como barrera y reactivación con puerta | W1.2 | Aplicado en E1 |
-| F16 · Incidente grave | Suspensión automática como banda, no modal | W1.6 | Aplicado en E1 |
-| F17 · Cambiar permiso o acceso | Permisos con dueño único y revocación | W1.3, W5.1 y W6.1 | W1.3 aplicado en E1 |
-| F18 · Confirmar espacios en revisión conjunta | Confirmar el espacio antes de compartir | Por asignar | Se cruza con F09 |
-| F19 · Desde tu última visita | Nuevas, resueltas y cambio de prioridad | W3.1 | |
-| F20 · Ver estado de conexión o MCP | Estado de una conexión sin revelar contenido | W2.2 | Solo el estado visible; el registro es del servidor |
-| F21 · Envío pendiente o incierto | Por verificar y pendiente de reconciliar | W1.4b | Aplicado en E1 |
-| F22 · Resolver una versión nueva que llegó | Versión N+1 que invalida la N | W1.4a | Aplicado en E1 |
-| F23 · Ver corrida y dibujo | Dibujo desde la definición real | W5.2 | |
-| F24 · Preparar, probar o retirar conexión | Cada forma con su puerta | W6.1 y W6.3 | |
-| F25 · Crear o retirar rutina, espacio, agente o flujo | Crear deja un borrador inactivo | W1.3 y W5.4 | W1.3 aplicado en E1 |
-| F26 · Memoria: no aplica o retirar uso | Declarar que la memoria no aplica | Por asignar | Falta la ola de memoria |
-| F27 · Crear pedido o espacio desde una entrada | Crear desde correo o chat sin salir | Por asignar | No está en E1–E7 |
-| F28 · Renombrar o mover un documento | Documentos: abrir, renombrar, mover, archivar | W5.1 | |
-| F29 · Abrir fuente, continuar o actuar sobre el correo | Buzón por operación con Deshacer | W5.4 y W3.2 | |
-| F30 · Costos y modelos (administración) | Costo medido o «no disponible» | W4.3 | |
-| F31 · Respaldos (administración) | Restaurar sin revivir permisos | W2.3 | |
-| F32 · Exportar o publicar (administración) | Exportar con su puerta | Cierre de E2 | |
-| F33 · Resultados para autonomía | Resultados por rutina y versión | W4.1 y W4.3 | |
-| N1 · Correr una rutina a mano | Correr a mano una rutina | Por asignar | Capacidad nueva: la decide el CEO |
+| Ola | Lienzos |
+|---|---|
+| W1.2 | F15 |
+| W1.4a | F01, F02, F03, F22 |
+| W1.4b | F21 |
+| W1.6 | F08, F16 |
+| W2.2 | F20 |
+| W2.3 | F31 |
+| Cierre de E2 | F32 |
+| W3.1 | F06, F19 |
+| W3.2 | F04, F08, F29 |
+| W3.5 | F01, F02, F03, F04, F21, F22 |
+| W4.1 | F11, F33 |
+| W4.3 | F30, F33 |
+| W5.1 | F14, F17, F28 |
+| W5.2 | F23 |
+| W5.3 | F12, F13, F14 |
+| W5.4 | F10, F25, F29 |
+| W6.1 | F17, F24 |
+| W6.3 | F24 |
 
-**Los siete sin ola.** F05, F07, F09, F18, F26, F27 y N1 no tienen ola en E1–E7. W0.8 los resuelve con el CEO: o entran en una ola con su contrato, o quedan fuera con motivo escrito. No se usan como excusa para agregar alcance a E2 ni a E3.
+**Las olas sin lienzo.** W1.3, W1.5, W1.7, W3.3, W3.4 y W7.2 no tienen lienzo en la propuesta. Se diseñan con su brief, su ficha y las reglas de §2; la ausencia se declara en la ficha y no se compensa inventando uno.
 
-**El conteo.** El índice del lienzo declara 34 subpantallas y 144 variantes; el §0 de este plan hablaba de 156. W0.8 cuenta variante por variante y fija el número con evidencia. Contar no cambia el alcance: lo que entra sigue siendo lo que tenga ola y ficha.
+**Los siete fuera de E1–E7.** F05, F07, F09, F18, F26, F27 y N1 quedan fuera con el motivo escrito en `MAPA_LIENZOS.md` §6. Si el CEO quiere uno, entra como ola nueva con su contrato: no se cuela en E2 ni en E3.
+
+**El conteo medido.** 34 lienzos y 144 variantes: 41 compatibles, 53 por ajustar, 31 por construir, 15 bloqueadas y 4 prototipo. El §0 hablaba de 156; la cifra medida manda y la reproduce `extraer-lienzos.mjs`.
+
+**Las fichas de E3.** Diez, en `FICHAS_E3/`: F01, F02, F03, F04, F06, F08, F19, F21, F22 y F29. W3.3 y W3.4 no tienen lienzo; su ficha se escribe con el brief y las reglas, sin inventar referencia.
 
 ## 7 · Fase 0 · preparación
 
@@ -629,6 +617,8 @@ Cada lienzo de la propuesta se asigna a la ola que lo usa. «Por asignar» no es
 **Por qué esta ola existe.** El contrato de W0.2 fija la piel, pero no dice qué se dispone en cada pantalla. Los 34 lienzos sí lo dicen, y llegan con tres rondas de Astra. Sin este paso, W3.1 empezaría interpretando un HTML en cada sesión y cada ola dibujaría distinto. La ola no agrega producto: fija qué lienzo se usa, con qué tokens y en qué ola.
 
 **Por qué no la ejecuta un agente del loop.** Es la misma razón de §14.4: las fichas son el contrato de las olas de UI y su dueño es la dirección de diseño. La sesión principal las escribe con revisión humana; el loop empieza después, con la ficha aprobada.
+
+**Estado al 1-dic-2026.** `READY_FOR_CEO`. Escritos el mapa de los 34 lienzos (`MAPA_LIENZOS.md`) con su conteo medido y las diez fichas de E3 (`FICHAS_E3/`), y capturados los diez lienzos a 1440 × 900 sin errores de consola. Falta la firma de Álvaro sobre los siete que quedan fuera de alcance y sobre la dirección de cada ficha.
 
 ## 8 · E1 · Mesa controlable y espacios aislados
 
@@ -1108,10 +1098,10 @@ Actualizado al 1-dic-2026 sobre `main`. Solo `CLOSED` cuenta como cierre. **E1 e
 ## 15 · Arranque inmediato
 
 1. **La Fase 0 está cerrada** (7 de 7) y **E1 también**: W1.1 a W1.8 `CLOSED`, acta `CLOSED`/`PASS` sobre `f5b4db752d`, 40 de 40 requisitos demostrados, control en `inventario íntegro`, y el mismo código publicado en `faberloom.ai` con `/healthz` conforme.
-2. **W0.8 abre el diseño gráfico**: convierte los 34 lienzos y sus 144 variantes en el mapa del §6.3 y en las fichas de E3. No reabre E1 y no cambia el alcance de E2.
+2. **W0.8 está ejecutada y queda `READY_FOR_CEO`**: mapa de los 34 lienzos con 144 variantes medidas, diez fichas de E3 y capturas de los diez lienzos sin errores de consola, en `MAPA_LIENZOS.md` y `FICHAS_E3/`. Falta la firma de Álvaro sobre los siete fuera de alcance y sobre la dirección de las fichas.
 3. **E2 arranca en W2.1** (catálogo y clasificación de recursos), con W2.2 y W2.3 detrás. Ninguna de las tres es una ola de pantalla: su aporte visual es el estado de una conexión y el resultado de una restauración.
 4. **E3 empieza en W3.1** (prioridad 1–10 y «desde tu última visita») con la ficha de la Mesa aprobada; siguen W3.2 (menús ⋯ y vista), W3.3 (`Ctrl+K`), W3.4 (avisos) y W3.5 (P13 completa). Es la primera entrega que diseña pantallas nuevas de punta a punta.
-5. **Antes de emitir W3.1** hace falta W0.8 cerrado: sin mapa de lienzos, cada ola dibujaría su propia versión.
+5. **Antes de emitir W3.1** la firma de W0.8 tiene que estar puesta: sin la ficha aprobada, la ola no programa. W3.3 y W3.4 necesitan su propia ficha: no tienen lienzo y se escriben con el brief.
 6. **W0.5 sigue siendo requisito de E3**: los 13 hallazgos de capas tienen dueño y destino; la cuarta ronda de Astra no existe.
 7. La rotación de credenciales (S-6) sigue en manos del CEO y no bloquea ninguna ola de código.
 
