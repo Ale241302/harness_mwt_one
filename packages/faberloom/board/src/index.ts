@@ -3139,7 +3139,7 @@ export class FaberLoomBoard extends Service {
       throw new Error('faberloom: ITEM_SUSPENDED — release the incident before assigning the item to a space')
     }
     if (TERMINAL.includes(stateOf(record))) {
-      throw new Error('faberloom: NO_ACCESS - a closed item cannot be assigned to a space')
+      throw new Error('faberloom: NO_ACCESS — a closed item cannot be assigned to a space')
     }
     const companyId = record.companyId
     const space = await this.requireTenantSpace(actor, companyId, workspaceId, 'NO_ACCESS')
