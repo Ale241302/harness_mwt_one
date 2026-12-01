@@ -1,8 +1,17 @@
 # Contratos pendientes de E1 · W1.4a a W1.8
 
-- Estado: **PLANNED**. No se firman como `CLOSED`: la implementación no existe o no tiene todavía la evidencia que la ola exige.
-- Autor: sesión principal, 30-nov-2026.
+- Estado: **W1.4a, W1.4b, W1.5 y W1.6 CLOSED**; **W1.7 PLANNED**; **W1.8 BLOCKED** por W1.7.
+- Autor: sesión principal, 30-nov-2026; actualizado el 1-dic-2026.
 - Regla: un contrato no se cierra por narrativa. Cada fila dice qué falta y qué prueba lo demuestra.
+
+| Ola | Estado | Evidencia |
+|---|---|---|
+| W1.4a | **CLOSED** | `evidence/W1.4a/approval.md` |
+| W1.4b | **CLOSED** | `evidence/W1.4b/operation.md` |
+| W1.5 | **CLOSED** | `evidence/W1.5/space.md` |
+| W1.6 | **CLOSED** | `evidence/W1.6/mesa.md` |
+| W1.7 | PLANNED | contrato por escribir |
+| W1.8 | BLOCKED | depende de W1.7 |
 
 ## W1.4a · Mínimo para aprobar, huella de piezas y lectura que decide
 
@@ -17,27 +26,24 @@
 - Estado: **CLOSED**.
 - Contrato: `contracts/W1.4b.md`. Evidencia: `evidence/W1.4b/operation.md`.
 - Implementado: `board/src/operations.ts` (ledger y dominio propio), `operationLedger()` en el board, `sendMailOperations` y `writeMwtOperation`, adaptadores de correo y MWT, y `boardOperations` en la vista.
-- Pruebas: cinco escenarios de §9.3, tres del adaptador de correo, cuatro de MWT, dos de durabilidad y dos de lectura; 46 pruebas.
+- Pruebas: cinco escenarios de §9.3, tres del adaptador de correo, cuatro de MWT, dos de durabilidad, la reconciliación y los bordes; 74 pruebas del foco en el cierre.
 - Límites: no garantiza exactamente una vez; el panel de operaciones es E3; el modo remoto/espejo no se ejercita.
 
 ## W1.5 · Aislamiento de espacios
 
+- Estado: **CLOSED**. Contrato: `contracts/W1.5.md`. Evidencia: `evidence/W1.5/space.md`.
 - Superficies: `access`, `connections`, `session-agent`, `context`, `knowledge-index`, `mcp-server`, `packages/api/session-controller`.
-- Agente: `faberloom-mail` + `faberloom-learning`. Skills: `security-and-hardening`, `faberloom-memory-gate`, `security-review`.
-- Lo que ya existe: `access.check` acota por agente y contexto; `connections` y `context` tienen pruebas de contenido externo; `board-isolation` y `board-tenant` existen.
-- Lo que falta: contexto de ejecución confiable (persistir `spaceId`/`agentId` en la metadata de la sesión y validarlo al crearla), autorización de lectura común, corte de sesiones, cachés y material heredado sin procedencia, y el negativo de una ruta no acreditada que devuelve metadatos.
-- Pruebas exigidas: `access/tests/space-isolation-v22.spec.ts` (extendida), `connections/tests/context-cut.spec.ts`, `session-agent/tests/space-scope.spec.ts`, regresión `access/tests/external-content.spec.ts`.
-- Bloqueo actual: la identidad de W1.1 se deriva de `cwd`. Cerrarlo exige un cambio en la creación de sesiones y en el header, con su nota de persistencia.
-- Siguiente paso: agregar `faberloomAgentId`/`faberloomSpaceId` al header de sesión al crearla desde una superficie autorizada y leerlo antes que `cwd`; prueba negativa de sesión creada con el `cwd` de otro Space.
+- Implementado: procedencia durable de sesión leída antes de `cwd`, cuarentena que corta el pipeline de tools, ámbito de lectura por sesión y escritura por subárbol, concesiones de solo lectura, menciones y catálogo de agentes confinados, tools de operador con dueño, y matriz A1/A2/B1.
+- Pruebas: `session-agent/tests/space-scope.spec.ts`, `access/tests/space-isolation-v22.spec.ts` (extendida), `connections/tests/context-cut.spec.ts`, `spaces/tests/isolation-matrix.spec.ts`, `tool-faberloom/tests/spaces-read-isolation.spec.ts` y la regresión de acceso.
+- Límites: un solo propietario; procedencia por sesión; sesiones previas resuelven por `cwd` una vez; cuarentena y ámbito fallido deniegan tools; historial y caché global del Knowledge Hub; banda y lista de archivados son de la UI.
 
 ## W1.6 · Mesa controlable, archivar y suspensión por incidente
 
+- Estado: **CLOSED**. Contrato: `contracts/W1.6.md`. Evidencia: `evidence/W1.6/mesa.md`.
 - Superficies: `board`, `view`, `packages/client/ui-faberloom`, `notices`.
-- Agente: `faberloom-learning` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `antislop-ui`, `faberloom-appearance-gate`, `test-driven-development`.
-- Lo que falta: deduplicación de tarjetas por trabajo, espacio correcto o «por confirmar», archivar en lugar de borrar con recuperación, suspensión automática e idempotente por incidente grave y aviso «Ver qué pasó» sin botón «Contener».
-- Pruebas exigidas: `board/tests/mesa-v22.spec.ts`, `view/tests/archive-not-delete.spec.ts`, `view/tests/incident-suspend.spec.ts`, regresión `board/tests/board-effects.spec.ts`.
-- Bloqueo actual: el board no tiene `archive` ni `suspend`; la Mesa es una proyección de UI que no existe en este árbol.
-- Siguiente paso: operaciones `archiveItem`, `restoreItem` y `suspendForIncident` en board, idempotentes por clave de incidente, antes de la captura de Mesa.
+- Implementado: una tarjeta por trabajo dentro de empresa y Space, archivar recuperable sin borrado, suspensión idempotente por incidente con historial y liberación humana, y aviso por ítem y dueño con «Ver qué pasó» y sin «Contener».
+- Pruebas: `board/tests/mesa-v22.spec.ts`, `view/tests/archive-not-delete.spec.ts`, `view/tests/mesa-dedup.spec.ts`, `view/tests/incident-suspend.spec.ts`, y la regresión `board/tests/board-effects.spec.ts` con la conciliación bloqueada durante la suspensión.
+- Límites: la banda visual y la lista de archivados con «Restaurar» aún no están montadas en el cliente; la suspensión congela el estado, no el contenido; `reconcile` espera a la liberación; historial de 50 entradas; filas previas al corte liberan a criterio.
 
 ## W1.7 · «¿Dónde quedó?» con las filas de E1
 
@@ -45,13 +51,13 @@
 - Agente: `faberloom-ui` + `faberloom-docs`. Skills: `frontend-ui-engineering`, `documentation-and-adrs`, `faberloom-appearance-gate`.
 - Lo que falta: entrada en Configurar, tabla «Antes / Ahora / Qué pasó» con ancla por fila, y que el ancla abra el objeto y control correctos; «Pausar» de un flujo apunta a su rutina.
 - Pruebas exigidas: `view/tests/donde-quedo-e1.spec.ts`, `control.py` sin fallas, recorrido de cada ancla.
-- Bloqueo actual: no existe la tabla ni la entrada; depende de que W1.1–W1.6 fijen los controles que se mueven.
-- Siguiente paso: inventario de filas de E1 y su ancla, antes de dibujar la tabla.
+- Bloqueo actual: no existe la tabla ni la entrada; las dependencias W1.1–W1.6 ya están cerradas.
+- Siguiente paso: inventario de filas de E1 y su ancla, contrato `contracts/W1.7.md`, y después la tabla.
 
 ## W1.8 · Cierre de E1
 
 - Superficies: todo el alcance de E1.
 - Agente: `faberloom-qa` + `faberloom-reviewer` + `faberloom-security` + `faberloom-evidence`. Skills: `verification-loop`, `delivery-gate`, `code-review-and-quality`, `faberloom-close-wave`.
-- Estado: **BLOCKED** por W1.4a, W1.4b, W1.5, W1.6 y W1.7. No se puede firmar el cierre de E1 con cinco olas abiertas.
-- Lo que ya está: W1.1, W1.2 y W1.3 cerradas con evidencia y 408 pruebas verdes en el conjunto afectado.
-- Siguiente paso: cerrar las cinco olas, repetir A01–A07, A09–A10, A13–A15, A12 grave, A25/A26, CA-09, CA-10 y los tramos de E1 sobre el commit integrado; después `CLOSE_E1.md`, acta y retroceso.
+- Estado: **BLOCKED** por W1.7. W1.1–W1.6 están cerradas y firmadas; falta la tabla «¿Dónde quedó?» y la repetición de casos.
+- Lo que ya está: W1.1–W1.6 cerradas con evidencia, revisión independiente y firma del CEO; 815 pruebas en las suites de W1.6 y la regresión de E1 en verde.
+- Siguiente paso: cerrar W1.7, repetir A01–A07, A09–A10, A13–A15, A12 grave, A25/A26, CA-09, CA-10 y los tramos de E1 sobre el commit integrado; después `CLOSE_E1.md`, acta y retroceso.
