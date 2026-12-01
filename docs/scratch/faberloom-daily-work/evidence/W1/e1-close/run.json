@@ -40,6 +40,48 @@
       ],
       "cwd": "repo root",
       "exitCode": 1,
+      "duracionSegundos": 53.5,
+      "conteos": {
+        "archivos": 230,
+        "pruebas": 2489,
+        "pasadas": 2484,
+        "fallidas": 1,
+        "omitidas": 4
+      },
+      "nota": "Corrida 1 de 2. Falla mcp-server/tests/oauth.spec.ts."
+    },
+    {
+      "argv": [
+        "corepack",
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "packages/faberloom"
+      ],
+      "cwd": "repo root",
+      "exitCode": 1,
+      "duracionSegundos": 61.7,
+      "conteos": {
+        "archivos": 230,
+        "pruebas": 2489,
+        "pasadas": 2484,
+        "fallidas": 1,
+        "omitidas": 4
+      },
+      "nota": "Corrida 2 de 2. Falla mcp-server/tests/oauth.spec.ts."
+    },
+    {
+      "argv": [
+        "corepack",
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "packages/faberloom"
+      ],
+      "cwd": "repo root",
+      "exitCode": 1,
       "repeticiones": 2,
       "conteos": {
         "archivos": 230,
@@ -91,6 +133,75 @@
       ],
       "cwd": "repo root",
       "exitCode": 0
+    },
+    {
+      "argv": [
+        "corepack",
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "packages/faberloom/mcp-server/tests/oauth.spec.ts",
+        "packages/faberloom/mirror/tests/sync.spec.ts"
+      ],
+      "cwd": "repo root",
+      "exitCode": 0,
+      "duracionSegundos": 19.54,
+      "conteos": {
+        "archivos": 2,
+        "pruebas": 52,
+        "fallidas": 0,
+        "omitidas": 0
+      },
+      "nota": "Corrida aislada de los archivos que fallan bajo carga; ambos verdes."
+    },
+    {
+      "argv": [
+        "corepack",
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "packages/faberloom/access/tests/effect-census.spec.ts"
+      ],
+      "cwd": "repo root",
+      "exitCode": 0,
+      "duracionSegundos": 1.07,
+      "conteos": {
+        "archivos": 1,
+        "pruebas": 3,
+        "fallidas": 0,
+        "omitidas": 0
+      },
+      "nota": "Censo de remitentes citado por A15; se corre aparte del conjunto de E1."
     }
-  ]
+  ],
+  "archivosE1": [
+    "packages/faberloom/view/tests/approval-minimum.spec.ts",
+    "packages/faberloom/view/tests/piece-fingerprint.spec.ts",
+    "packages/faberloom/agent-plane/tests/subagent-authority.spec.ts",
+    "packages/faberloom/routines/tests/pause-barrier.spec.ts",
+    "packages/faberloom/access/tests/space-isolation-v22.spec.ts",
+    "packages/faberloom/view/tests/operation-contract.spec.ts",
+    "packages/faberloom/effects-mail/tests/operation-contract.spec.ts",
+    "packages/faberloom/view/tests/incident-suspend.spec.ts",
+    "packages/faberloom/view/tests/pause-gate.spec.ts",
+    "packages/faberloom/mcp-server/tests/pause.spec.ts",
+    "packages/faberloom/tool-faberloom/tests/deny-v22.spec.ts",
+    "packages/faberloom/view/tests/propose-gate.spec.ts",
+    "packages/faberloom/view/tests/freshness.spec.ts",
+    "packages/faberloom/view/tests/mesa-dedup.spec.ts",
+    "packages/faberloom/board/tests/mesa-v22.spec.ts",
+    "packages/faberloom/view/tests/archive-not-delete.spec.ts",
+    "packages/faberloom/access/tests/media-denial.spec.ts",
+    "packages/faberloom/spaces/tests/no-inheritance.spec.ts",
+    "packages/faberloom/connections/tests/context-cut.spec.ts",
+    "apps/web/tests/faberloom-approval.spec.ts",
+    "apps/web/tests/faberloom-containment.spec.ts",
+    "apps/web/tests/faberloom-brand-levels.spec.ts",
+    "apps/web/tests/faberloom-references.spec.ts",
+    "packages/faberloom/view/tests/donde-quedo-e1.spec.ts",
+    "packages/faberloom/view/tests/decision-read.spec.ts"
+  ],
+  "notaConteo": "Las 138 pruebas cubren también dos archivos cuyos requisitos quedaron no-comprobada (media-denial y mesa-v22); los 28 requisitos demostrados se apoyan en el subconjunto que los cita."
 }

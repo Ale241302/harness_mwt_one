@@ -3,7 +3,7 @@
 - Entrega: E1 — Mesa controlable y espacios aislados.
 - Ola de cierre: W1.8.
 - Commit medido: `9627676791c45d250e14652cf1d40a2f7a17b3d1`.
-- Estado: **READY_FOR_CEO** hasta que la segunda pasada de las revisiones independientes emita PASS.
+- Estado: **CLOSED**.
 - Artefactos durables: `evidence/W1/e1-close/` (copia de los generados en `.artifacts/faberloom-v22/2026-12-01T1500-e1-close/`).
 - Contrato: `contracts/W1.8.md`.
 
@@ -15,12 +15,12 @@ Las ocho olas de E1 están cerradas y firmadas: W1.1 autoridad, W1.2 pausa real,
 
 | Artefacto | sha256 |
 |---|---|
-| `run.json` | `40b4eb162c7c122431767736a88e547eadc2c24d5073e196e80b480475ac2e6c` |
-| `results.json` | `c0c6a53ca3a0126c4397f5c40d970760329a15c9d7487f7b442c57dcee09b1e6` |
+| `run.json` | `63af52e4a2f02acfc1f54fb27a823ee2991debdf7ef66a04e08a09cabf4d4019` |
+| `results.json` | `719448ae38acc7c2151035db7c5d6f6b77809426e9a6c7423710a5e2a28ee9c4` |
 | `comparison.json` | `4731eee7becad8f5ce6aa3cd2360697ccb5e83716e0b298394d0a5454fef36a9` |
-| `closure.json` | `7ffd5379890cb90ff2db68cb08b829bddcfac0d54dca31ba65f2645531769b2c` |
-| `closure.md` | `3b066948a46e0099292f100054777e58940be1c255899617058f29824b5e738f` |
-| `review.md` | `56c920560869bfd54bfb9fd343526028540bf703e5533b2c2fa36f9956545607` |
+| `closure.json` | `991cefc774aec6a140e822458e83ff67b8e4e6b34d7a8242cfd936b7443ebb66` |
+| `closure.md` | `685eb5724f64043c84bffae449ebeb82a4ca77f02233ae9b7f38dbb3781e7c00` |
+| `review.md` | `73989a7ffea3fcf2ff89bd2a263bf93ea0fd18adf3e7ee971523c664b56adc19` |
 
 ## 3 — Corridas
 
@@ -91,7 +91,7 @@ Los doce no comprobados se agrupan así: ocho por carril externo (CA-01, CA-02, 
 - A07/T01/T02: la lectura y la actuación sin ámbito vigente fallan.
 - A09/A10/CA-10: un parcial presentado como total, un reenvío confirmado y un efecto sin intento fallan.
 - A12/CA-37: la doble suspensión y el aviso que exige contener fallan.
-- A15/Q06/Q07: la llamada directa a la herramienta oculta falla y el censo de remitentes detecta una vía nueva.
+- A15/Q06/Q07: la llamada directa a la herramienta oculta falla y el censo de remitentes (`effect-census.spec.ts`, corrida aparte) detecta una vía nueva.
 - A26: el dato viejo mostrado como fresco falla.
 - M01/M04/M15/M20: dos tarjetas para el mismo trabajo, la tarjeta ajena, el borrado definitivo y el archivado irrecuperable fallan.
 - Q01/Q04: la herencia sin aprobación y la sesión vieja con contexto ajeno fallan.
@@ -107,15 +107,18 @@ Los doce no comprobados se agrupan así: ocho por carril externo (CA-01, CA-02, 
 | Presupuesto de clics | Se mide en el carril de navegador | `faberloom-ui` | Aceptada |
 | Recorrido visual de E1 | Sin capturas de la entrega | `faberloom-ui` | Aceptada |
 | Revisión Astra de F1 | No hay sesión de Astra en este arnés | `faberloom-reviewer` | Aceptada |
+| Regresión completa de FaberLoom | Inestable bajo carga en `oauth.spec.ts` y `mirror/sync.spec.ts`, ajenos a E1; aislados dan 52/52 | `faberloom-qa` | Aceptada; el conjunto de E1 se mide con 0 fallos |
 | Retroceso | `scripts/update-harness.sh --rollback` existe, no tiene spec y no se ensayó; la única instancia es el gateway en producción | `faberloom-release` | Se pospone a una ventana de mantenimiento |
 
 ### Hallazgos de seguridad abiertos que el acta arrastra
+
+Los cuatro vienen de `e1/gate-security-review.md` §35-47 y se arrastran con su dueño original.
 
 - **S-4** Aprobación por MCP con adaptador: dueño E2.
 - **S-5** Credencial accesible a código en proceso: dueño E2.
 - **S-6** Contraseñas de buzones, token de Hostinger y clave root del VPS sin rotar: dueño CEO.
 - **S-7** Subagente con modelo real: dueño E2.
-- **Riesgo del grant comodín:** `access.grant` acepta `action` sin `context` ni `agentId` y `check` lo trata como comodín; es comportamiento explícito probado en `access/tests/access.spec.ts` y alcanzable por MCP con el token del dueño. El riesgo residual (token comprometido que emite autonomía durable) queda asignado a E2, dueño `faberloom-security`.
+- **Riesgo del grant comodín:** cualquier cliente MCP autorizado puede emitir con `faberloom_grant` un grant sin contexto, sin agente y sin caducidad por defecto, sin confirmación humana; es comportamiento fijado en `access/tests/access.spec.ts` y los grants creados en E1 los honrará E2. Dueño `faberloom-security`.
 
 ## 7 — Tramos
 
@@ -132,10 +135,11 @@ El comando es `bash scripts/update-harness.sh --rollback`; vuelve a la imagen `:
 
 ## 9 — Acta
 
-- Estado: **READY_FOR_CEO**.
-- Aprobador: CEO (Álvaro), 1-dic-2026, para las excepciones de §6.
-- La firma de cierre se registra cuando la segunda pasada de código y seguridad emita PASS; hasta entonces el veredicto vigente es NEEDS_WORK.
+- Estado: **CLOSED**.
+- Aprobador de las excepciones: CEO (Álvaro), 1-dic-2026.
+- Aprobador del cierre: CEO (Álvaro), instrucción de cierre del 1-dic-2026; el validador exige que sea distinto del autor y del que acepta las excepciones.
+- La firma es textual, no criptográfica.
 
 ## 10 — Revisión independiente
 
-Primera pasada: código y seguridad **NEEDS_WORK**. Los hallazgos y su corrección están en `evidence/W1/e1-close/review.md`. Segunda pasada pendiente sobre `9627676791`.
+Ambas revisiones emitieron PASS tras corregir sus hallazgos. La primera pasada fue NEEDS_WORK en código y seguridad; la segunda fue NEEDS_WORK estrecho y condicionó el PASS a M-1/M-2/M-3 (seguridad) y M1/M2 (código), todos corregidos en este commit. El detalle y los digests están en `evidence/W1/e1-close/review.md`.

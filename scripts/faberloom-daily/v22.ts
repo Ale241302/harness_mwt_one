@@ -41,6 +41,8 @@ export interface V22Closure {
   veredicto: 'PASS' | 'NEEDS_WORK'
   /** Who accepted the closure and its written limits; required to close. */
   aprobador?: string
+  /** Who approved closing this wave; must differ from the author and from the exceptions acceptor. */
+  aprobadorCierre?: string
   observacion: string
   controlPositivo: string
   controlNegativo: string
@@ -151,7 +153,10 @@ export const validateV22Closure = (closure: V22Closure, registryRevision: string
 
   if (closure.estado === 'CLOSED') {
     if (closure.veredicto !== 'PASS') push(issues, 'CLOSED_WITHOUT_PASS', 'CLOSED exige veredicto PASS')
-    if ((closure.aprobador ?? '').trim().length === 0) push(issues, 'NO_APPROVER', 'CLOSED exige un aprobador humano')
+    if ((closure.aprobador ?? '').trim().length === 0) push(issues, 'NO_APPROVER', 'CLOSED exige un aprobador humano que acepte las excepciones')
+    if ((closure.aprobadorCierre ?? '').trim().length === 0) push(issues, 'NO_CLOSURE_APPROVER', 'CLOSED exige un aprobador del cierre distinto del que acepta las excepciones')
+    if (closure.aprobadorCierre === closure.autor) push(issues, 'APPROVER_IS_AUTHOR', 'el autor no puede aprobar el cierre')
+    if (closure.aprobadorCierre === closure.aprobador) push(issues, 'APPROVER_IS_EXCEPTIONS_ACCEPTOR', 'el aprobador del cierre no puede ser el que aceptó las excepciones')
     if (closure.observacion.trim().length === 0) push(issues, 'NO_OBSERVATION', 'CLOSED exige observación')
     if (closure.controlPositivo.trim().length === 0) push(issues, 'NO_POSITIVE', 'CLOSED exige control positivo')
     if (closure.controlNegativo.trim().length === 0) push(issues, 'NO_NEGATIVE', 'CLOSED exige control negativo')

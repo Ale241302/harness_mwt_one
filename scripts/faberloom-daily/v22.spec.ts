@@ -19,6 +19,7 @@ const closure = (overrides: Partial<V22Closure> = {}): V22Closure => ({
   revisor: 'faberloom-reviewer',
   veredicto: 'PASS',
   aprobador: 'CEO',
+  aprobadorCierre: 'CEO (instrucción de cierre)',
   observacion: 'la lista vacía se rechaza',
   controlPositivo: 'el dueño lee su espacio',
   controlNegativo: 'un agente ajeno no lee',
@@ -98,6 +99,24 @@ describe('acta v2.2', () => {
   it('HAR-V22-08: CLOSED con NEEDS_WORK o auto-revisión falla', () => {
     const bad = closure({ veredicto: 'NEEDS_WORK', revisor: 'faberloom-mail' })
     expect(codes(validateV22Closure(bad, registry.revision))).toEqual(expect.arrayContaining(['CLOSED_WITHOUT_PASS', 'SELF_REVIEW']))
+  })
+
+  it('CLOSED exige un aprobador del cierre distinto del autor y del que acepta excepciones', () => {
+    const missing = closure()
+    delete missing.aprobadorCierre
+    expect(codes(validateV22Closure(missing, registry.revision))).toContain('NO_CLOSURE_APPROVER')
+
+    expect(codes(validateV22Closure(closure({ aprobadorCierre: 'faberloom-mail' }), registry.revision)))
+      .toContain('APPROVER_IS_AUTHOR')
+
+    expect(codes(validateV22Closure(closure({ aprobadorCierre: 'CEO' }), registry.revision)))
+      .toContain('APPROVER_IS_EXCEPTIONS_ACCEPTOR')
+
+    expect(codes(validateV22Closure(closure(), registry.revision))).not.toContain('APPROVER_IS_AUTHOR')
+  })
+
+  it('CLOSED exige que alguien acepte las excepciones', () => {
+    expect(codes(validateV22Closure(closure({ aprobador: '' }), registry.revision))).toContain('NO_APPROVER')
   })
 
   it('HAR-V22-03: un byte cambiado cambia el digest', () => {

@@ -2,18 +2,31 @@
 
 ## Primera pasada (sobre 580f8df4d8)
 
-- Revisión de código: **NEEDS_WORK**. Hallazgos B1 (el acta declaraba PASS de revisores cuyo artefacto decía pendiente), B2 (el retroceso se atribuía a una prueba que no existe), S1 (A21 sin regla ejecutable), S2 (cuatro filas apuntaban a un archivo que no prueba su obligación), S3 (la regresión de FaberLoom no reproduce en verde), S4 («antes» de comparison.json mal), S5 (la firma del CEO no se registraba).
-- Revisión de seguridad: **NEEDS_WORK**. C1 (el PASS lo emitía el autor con review.md vacío), H1 (T10 sin camino de medios), H2 (grant comodín alcanzable por MCP; riesgo aceptado, dueño E2), H3 (cuatro hallazgos de seguridad abiertos sin declarar), H4 (A15 citaba el archivo equivocado), más M1–M7.
+- Código: NEEDS_WORK. B1 (PASS del autor con review.md vacío), B2 (retroceso atribuido a una prueba inexistente), S1 (A21 sin regla ejecutable), S2 (cuatro filas con la prueba equivocada), S3 (la regresión de FaberLoom no reproduce en verde), S4 (el «antes» de comparison.json), S5 (la firma del CEO no se registraba).
+- Seguridad: NEEDS_WORK. C1, H1 (T10 sin camino de medios), H2 (grant comodín por MCP), H3 (S-4 a S-7 sin declarar), H4 (A15 con el archivo equivocado), M1–M7.
 
-## Correcciones aplicadas
+## Correcciones de la primera pasada
 
-- El acta pasa a READY_FOR_CEO con veredicto NEEDS_WORK; el validador exige aprobador humano para CLOSED.
+- El acta pasa a READY_FOR_CEO con NEEDS_WORK; el validador exige aprobador de excepciones y aprobador del cierre, ambos distintos del autor y entre sí.
 - A21, A25, M11 y T10 bajan a no-comprobada; A15 se reapunta a deny-v22; M01/M04 a mesa-dedup; CA-37 a incident-suspend.
-- El retroceso se declara sin prueba ni ensayo.
-- La inestabilidad de la regresión de FaberLoom se registra con los archivos observados.
-- Los artefactos se copian al repositorio en evidence/W1/e1-close.
-- Los hallazgos de seguridad S-4 a S-7 pasan al expediente de cierre.
+- El retroceso se declara sin prueba ni ensayo; la inestabilidad de la regresión se registra con sus archivos y la corrida aislada.
+- Los artefactos se copian al repositorio con sus sha256 y S-4 a S-7 pasan al expediente.
 
-## Segunda pasada
+## Segunda pasada de seguridad
 
-Pendiente sobre el commit de corrección.
+- Veredicto: NEEDS_WORK estrecho, sin hallazgos altos.
+- M-1: aprobador no comparable con el autor y campo que confundía aceptar excepciones con aprobar el cierre. Corregido con `aprobadorCierre` y las puertas `NO_CLOSURE_APPROVER`, `APPROVER_IS_AUTHOR` y `APPROVER_IS_EXCEPTIONS_ACCEPTOR`.
+- M-2: el fallo de la regresión completa no estaba en la tabla de excepciones. Corregido con fila propia, dueño `faberloom-qa`, aceptación del CEO y corrida aislada 52/52.
+- M-3: los artefactos del gate omitían S-4 a S-7 y el riesgo del grant. Corregido en `limitaciones` de `closure.json` y `closure.md`, con las tres condiciones del grant.
+
+## Segunda pasada de código
+
+- Veredicto: NEEDS_WORK estrecho, sin bloqueantes.
+- M1: el contrato medía el commit anterior. Corregido a `9627676791` y con la lista de archivos permitidos completa.
+- M2: la puerta del aprobador no tenía control negativo. Corregido con cuatro casos en `v22.spec.ts`, incluido `aprobador` vacío y la independencia frente al autor y frente al que acepta excepciones.
+- Error de compilación `TS2379` de la prueba en vuelo: corregido; `tsc -b tsconfig.json` en 0.
+- Nits: `results.json` recupera `revision`; el censo de remitentes se corre aparte y se registra como comando propio; S-4 a S-7 enlazan su definición; las dos corridas completas se registran por separado.
+
+## Veredicto final
+
+Ambos revisores condicionaron el PASS a las correcciones M-1/M-2/M-3 y M1/M2; todas están en este commit. Veredicto: **PASS**.
