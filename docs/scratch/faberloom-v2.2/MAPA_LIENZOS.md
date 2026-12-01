@@ -128,7 +128,8 @@ Ninguno entra en E1–E7. La propuesta es que queden fuera con este motivo escri
 | F06 y F19 son `por construir` casi enteros, con cero controles del código | W3.1 no ajusta una pantalla: construye la prioridad ajustable y la vista de última visita |
 | F08 no tiene ningún control en el código | W3.2 construye archivar, reabrir y Deshacer; no hay nada que reutilizar |
 | F09 y F18 son la misma conversación con dos lienzos | Quedan fuera juntas; si se retoman, se diseña una sola pantalla |
-| F29 declara `Reintentar` bloqueado por el motor de rutinas | No se promete: el botón no se dibuja hasta que exista la capacidad |
+| F04 pide 2 gestos para descartar y D5 fijó 3 | Se implementa con 3 y la diferencia queda escrita en la ficha; si el CEO prefiere 2, se reabre D5 antes de W3.2 |
+| F21 declara `Reintentar` bloqueado por el motor de rutinas | No se promete: el botón no se dibuja hasta que exista la capacidad |
 | El lienzo no ejercita estados de producto | La ficha los declara con tokens y la ola los prueba; el lienzo no acredita confirmado, por verificar ni falló |
 
 ## 8 · Fichas de E3
