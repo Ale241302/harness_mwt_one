@@ -127,6 +127,7 @@ describe('FaberLoomMcpServer', () => {
     expect(tools).toContain('faberloom_grant')
     expect(tools).toContain('faberloom_backup_create')
     expect(tools).toContain('faberloom_migrations_run')
+    expect(tools).toContain('faberloom_connection_catalog')
     // The full product surface: skills, memory, context, workflows, email,
     // MCP connections, workspaces and chat sessions, routine CRUD, purge.
     expect(tools).toContain('faberloom_skills')

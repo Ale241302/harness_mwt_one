@@ -1032,6 +1032,7 @@ export interface FaberLoomMemoryRow {
 /** Consumer-facing types of the product connections service, re-exported so the
  * Remote boundary resolves them from this package's own public type subpath. */
 export type { FaberLoomConnection, ConnectionInput, ConnectionProbe } from '@deepseek-ai/dsh-faberloom-connections'
+export type { CatalogItem, CatalogPage, CatalogRequester, ConnectionRegistryEntry, ConnectionRegistryInput } from '@deepseek-ai/dsh-faberloom-connections'
 
 /** One routine step as the editor reads it. */
 export interface FaberLoomRoutineStepRow {

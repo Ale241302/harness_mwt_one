@@ -21,7 +21,7 @@ export const FABERLOOM_BACKUP_DOMAINS: Readonly<Record<string, readonly string[]
   faberloom_routines: ['routines', 'routine_versions', 'executions', 'effects', 'sources', 'event_keys'],
   faberloom_memory: ['teachings', 'teaching_versions', 'teaching_activations', 'capture_failures', 'performance', 'late_errors'],
   faberloom_grants: ['grants'],
-  faberloom_connections: ['connections'],
+  faberloom_connections: ['connections', 'registry'],
   faberloom_mcp: ['tokens'],
   faberloom_inbound: ['cursors'],
 }

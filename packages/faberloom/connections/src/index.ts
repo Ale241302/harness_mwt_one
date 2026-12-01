@@ -15,8 +15,10 @@ import { join } from 'node:path'
 import { connect as connectTcp, type Socket } from 'node:net'
 import { connect as connectTls } from 'node:tls'
 import { Context, Service } from '@deepseek-ai/cordis'
-import { connectionsDomainSpec, type ConnectionRecord, type DraftRecord, type DraftRevisionRecord, type EmailPolicyRecord, type MailThreadRecord, type SendIntentRecord, type SignatureRecord } from './spec.ts'
+import { connectionsDomainSpec, type CatalogResourceRecord, type ConnectionRecord, type ConnectionRegistryRecord, type DraftRecord, type DraftRevisionRecord, type EmailPolicyRecord, type MailThreadRecord, type SendIntentRecord, type SignatureRecord } from './spec.ts'
 import { DomainError, type Domain, type KvTable } from '@deepseek-ai/dsh-storage-domain'
+import { catalogPage, type CatalogPage, type CatalogRequester, type CatalogResource, type CatalogResourceInput } from './catalog.ts'
+import { applyRegistryEvent, type ConnectionRegistryEntry, type ConnectionRegistryInput } from './registry.ts'
 import { probeSmtp, sendSmtp, SmtpDeliveryError } from './smtp.ts'
 import { DRAFT_HTML_MAX_CHARS, messageHtml, plainTextFromHtml, sanitizeMailHtml } from './signature.ts'
 import { assertEgressAllowed, checkEgress, egressPolicyFromEnv } from './egress.ts'
@@ -24,6 +26,8 @@ import { mwtServerName, requestMwtDeviceToken, signInMwtConsole } from './mwt-on
 import type { ConnectionInput, ConnectionProbe, DraftDelivery, EmailAutoPolicy, EmailAutoPolicyInput, EmailDraftInput, EmailSignatureInput, FaberLoomConnection, FaberLoomEmailDraft, FaberLoomEmailDraftRevision, FaberLoomEmailSignature, FaberLoomMailThreadState, FaberLoomSendIntent, MailThreadWrite, DraftAttachment, DraftRevisionWriteResult, ImapCredentials, OutgoingMail, RecordDraftRevisionInput, RestoreDraftRevisionResult, SentMail, SmtpCredentials } from './types.ts'
 
 export type * from './types.ts'
+export type * from './catalog.ts'
+export type * from './registry.ts'
 export { draftHtml } from './signature.ts'
 export * from './mwt-oauth.ts'
 export * from './mwt-onboarding.ts'
@@ -1468,6 +1472,164 @@ export class FaberLoomConnections extends Service {
       return created
     })()
     return this.deviceIdPromise
+  }
+
+  /** The exportable resource catalog table. */
+  private async catalogTable(): Promise<KvTable<string, CatalogResourceRecord>> {
+    return (await this.domain()).table('catalog_resources')
+  }
+
+  /** The connection registry table. */
+  private async registryTable(): Promise<KvTable<string, ConnectionRegistryRecord>> {
+    return (await this.domain()).table('registry')
+  }
+
+  /** Per-connection write chains, so an idempotent event cannot race another. */
+  private readonly registryChains = new Map<string, Promise<unknown>>()
+
+  /**
+   * Run one registry operation after the earlier operations for the same
+   * connection, so a duplicate delivery and a stale revision are decided
+   * inside the same serialized slot.
+   * @param key - the owner-and-connection key.
+   * @param operation - the write to run.
+   * @returns the operation result.
+   */
+  private async serializeRegistry<T>(key: string, operation: () => Promise<T>): Promise<T> {
+    const previous = this.registryChains.get(key) ?? Promise.resolve()
+    const result = previous.then(operation)
+    const tail = result.then(() => undefined, () => undefined)
+    this.registryChains.set(key, tail)
+    try {
+      return await result
+    } finally {
+      if (this.registryChains.get(key) === tail) this.registryChains.delete(key)
+    }
+  }
+
+  /**
+   * Register or replace one exportable resource. The classification is stored
+   * as declared; an unclassified, unreviewed, mixed, or inherited resource is
+   * not exportable until its owner reviews it. The revision only goes up.
+   * @param ownerId - the owning identity.
+   * @param input - the resource, its class and its published descriptor.
+   * @returns the stored resource.
+   */
+  async registerCatalogResource(ownerId: string, input: CatalogResourceInput): Promise<CatalogResource> {
+    const table = await this.catalogTable()
+    const key = `${ownerId}|${input.id}`
+    const existing = table.get(key)
+    const now = new Date().toISOString()
+    const record: CatalogResourceRecord = {
+      ownerId,
+      id: input.id,
+      version: input.version,
+      provenance: input.provenance,
+      companyId: input.companyId,
+      distributorId: input.distributorId ?? null,
+      brandId: input.brandId ?? null,
+      spaceId: input.spaceId,
+      audiences: [...(input.audiences ?? [])],
+      dataClass: input.dataClass ?? null,
+      ceoOnly: input.ceoOnly === true,
+      mixed: input.mixed === true,
+      inherited: input.inherited === true,
+      reviewed: input.reviewed === true,
+      exportableFields: [...(input.exportableFields ?? [])],
+      descriptor: input.descriptor === undefined || input.descriptor === null
+        ? null
+        : {
+          alias: input.descriptor.alias,
+          purpose: input.descriptor.purpose,
+          audiences: [...input.descriptor.audiences],
+        },
+      revision: (existing?.revision ?? 0) + 1,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    }
+    if (existing === undefined) await table.put(key, record)
+    else await table.update(key, () => record)
+    return record
+  }
+
+  /**
+   * List the resources one actor may discover. The origin title, the hidden
+   * resources, and their counts never leave the service: the page contains only
+   * the descriptors published to the requester's audiences.
+   * @param requester - the actor and company fixed by the server.
+   * @returns the discoverable page.
+   */
+  async catalog(requester: CatalogRequester): Promise<CatalogPage> {
+    const table = await this.catalogTable()
+    const resources: CatalogResource[] = []
+    for (const [, record] of table.entries()) {
+      if (record.ownerId !== requester.ownerId) continue
+      if (!(await this.mayDiscover(requester, record))) continue
+      resources.push(record)
+    }
+    return catalogPage(resources, requester)
+  }
+
+  /**
+   * Whether one actor may read the catalog of one origin space. The owner sees
+   * its own catalog; another actor needs an active `connections.discover`
+   * grant for that origin space. A missing access service refuses.
+   * @param requester - the actor asking.
+   * @param resource - the resource whose origin is checked.
+   * @returns whether discovery is authorized.
+   */
+  private async mayDiscover(requester: CatalogRequester, resource: CatalogResource): Promise<boolean> {
+    if (requester.actorId === resource.ownerId) return true
+    const access = this.ctx.get('faberloomAccess') as {
+      readonly check?: (request: {
+        readonly ownerId: string
+        readonly action: string
+        readonly agentId?: string
+        readonly context?: string
+      }) => Promise<{ readonly allowed: boolean }>
+    } | undefined
+    if (access?.check === undefined) return false
+    const decision = await access.check({
+      ownerId: resource.ownerId,
+      action: 'connections.discover',
+      agentId: requester.actorId,
+      context: resource.spaceId,
+    })
+    return decision.allowed
+  }
+
+  /**
+   * Record one fact about one connection. The event id makes delivery
+   * idempotent: the same fact twice leaves one row and the same revision. A
+   * stale revision never lowers the stored one, and a revoked connection never
+   * returns to an active state.
+   * @param ownerId - the owning identity.
+   * @param input - the fact, its state and its declared revision.
+   * @returns the row kept after the write.
+   */
+  async recordConnectionEvent(ownerId: string, input: ConnectionRegistryInput): Promise<ConnectionRegistryEntry> {
+    const key = `${ownerId}|${input.connectionId}`
+    return await this.serializeRegistry(key, async () => {
+      const table = await this.registryTable()
+      const current = table.get(key)
+      const decision = applyRegistryEvent(current, ownerId, input, new Date().toISOString())
+      if (decision.accepted) await table.put(key, { ...decision.entry, fields: [...decision.entry.fields] })
+      return decision.entry
+    })
+  }
+
+  /**
+   * List one owner's registered connections, oldest id first.
+   * @param ownerId - the owning identity.
+   * @returns the registry rows.
+   */
+  async connectionRegistry(ownerId: string): Promise<readonly ConnectionRegistryEntry[]> {
+    const out: ConnectionRegistryEntry[] = []
+    for (const [, record] of (await this.registryTable()).entries()) {
+      if (record.ownerId === ownerId) out.push(record)
+    }
+    out.sort((left, right) => left.connectionId.localeCompare(right.connectionId))
+    return out
   }
 }
 

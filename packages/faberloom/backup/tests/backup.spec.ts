@@ -46,7 +46,7 @@ describe('FaberLoomBackup', () => {
     expect(grant.revoked).toBe(false)
   })
 
-  it('F20/F32 · restores a mutated record, and a dry run touches nothing', async () => {
+  it('F20/F32 · keeps a revoked grant across a restore, and a dry run touches nothing', async () => {
     const { access, backup } = await harness()
     const grant = await access.grant(OWNER, { action: 'mail.send' })
     const manifest = await backup.createBackup(OWNER)
@@ -55,13 +55,15 @@ describe('FaberLoomBackup', () => {
 
     const dry = await backup.restoreBackup(OWNER, manifest.id, { dryRun: true })
     expect(dry.dryRun).toBe(true)
-    expect(dry.tables).toEqual([expect.objectContaining({ domain: 'faberloom_grants', table: 'grants', written: 1 })])
+    expect(dry.tables).toEqual([expect.objectContaining({ domain: 'faberloom_grants', table: 'grants', written: 0 })])
     expect((await access.check({ ownerId: OWNER, action: 'mail.send' })).reason).toBe('REVOKED')
 
+    // W2.3: whichever side revoked the grant wins; a restore never revives it.
     const restored = await backup.restoreBackup(OWNER, manifest.id)
     expect(restored.skipped).toEqual([])
-    expect(restored.tables).toEqual([expect.objectContaining({ domain: 'faberloom_grants', table: 'grants', written: 1 })])
-    expect(await access.check({ ownerId: OWNER, action: 'mail.send' })).toMatchObject({ allowed: true, reason: 'GRANTED' })
+    expect(restored.tables).toEqual([expect.objectContaining({ domain: 'faberloom_grants', table: 'grants', written: 0 })])
+    expect(restored.plan.preservations).toEqual([expect.objectContaining({ reason: 'GRANT_REVOKED' })])
+    expect(await access.check({ ownerId: OWNER, action: 'mail.send' })).toMatchObject({ allowed: false, reason: 'REVOKED' })
   })
 
   it('refuses a snapshot whose payload no longer matches its digest', async () => {

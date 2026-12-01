@@ -192,6 +192,70 @@ export const mailThreadRecord = z.object({
 /** One stored mail-thread reply state, inferred from {@link mailThreadRecord}. */
 export type MailThreadRecord = z.infer<typeof mailThreadRecord>
 
+/** One discovery descriptor the owner published for one audience. */
+export const catalogDescriptorRecord = z.object({
+  alias: z.string(),
+  purpose: z.string(),
+  audiences: z.array(z.string()),
+})
+
+/** Durable catalog resource: class, projection, and published descriptor. */
+export const catalogResourceRecord = z.object({
+  ownerId: z.string(),
+  id: z.string(),
+  version: z.string(),
+  provenance: z.string(),
+  companyId: z.string(),
+  distributorId: z.string().nullable().default(null),
+  brandId: z.string().nullable().default(null),
+  spaceId: z.string(),
+  audiences: z.array(z.string()).default([]),
+  dataClass: z.enum(['N0', 'N1', 'N2', 'N3', 'N4']).nullable().default(null),
+  ceoOnly: z.boolean().default(false),
+  mixed: z.boolean().default(false),
+  inherited: z.boolean().default(false),
+  reviewed: z.boolean().default(false),
+  exportableFields: z.array(z.string()).default([]),
+  descriptor: catalogDescriptorRecord.nullable().default(null),
+  revision: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+/** One stored catalog resource, inferred from {@link catalogResourceRecord}. */
+export type CatalogResourceRecord = z.infer<typeof catalogResourceRecord>
+
+/** What the origin approved, with the version and fingerprint it saw. */
+export const connectionApprovalRecord = z.object({
+  approvedBy: z.string(),
+  approvedAt: z.string(),
+  version: z.string(),
+  fingerprint: z.string(),
+})
+
+/** Durable connection registry row: one connection with a monotonic revision. */
+export const connectionRegistryRecord = z.object({
+  ownerId: z.string(),
+  connectionId: z.string(),
+  originSpaceId: z.string(),
+  destinationSpaceId: z.string(),
+  form: z.enum(['extract', 'reference', 'copy']),
+  fields: z.array(z.string()).default([]),
+  purpose: z.string(),
+  caseId: z.string(),
+  validUntil: z.string().nullable().default(null),
+  approval: connectionApprovalRecord.nullable().default(null),
+  state: z.enum(['requested', 'approved', 'revoked', 'rejected', 'expired']),
+  revision: z.number().int().nonnegative(),
+  lastEventId: z.string(),
+  revokedAt: z.string().nullable().default(null),
+  revokedBy: z.string().nullable().default(null),
+  updatedAt: z.string(),
+})
+
+/** One stored connection registry row, inferred from {@link connectionRegistryRecord}. */
+export type ConnectionRegistryRecord = z.infer<typeof connectionRegistryRecord>
+
 /**
  * The connections domain spec: the `connections` table, the owner's email
  * drafts and revisions, send attempts and per-account signatures.
@@ -213,5 +277,7 @@ export const connectionsDomainSpec = defineDomain({
     send_intents: domainTable<string, SendIntentRecord>(sendIntentRecord),
     signatures: domainTable<string, SignatureRecord>(signatureRecord),
     mail_threads: domainTable<string, MailThreadRecord>(mailThreadRecord),
+    catalog_resources: domainTable<string, CatalogResourceRecord>(catalogResourceRecord),
+    registry: domainTable<string, ConnectionRegistryRecord>(connectionRegistryRecord),
   },
 })

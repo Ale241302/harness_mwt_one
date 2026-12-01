@@ -320,7 +320,7 @@ async function scopedWorkspace(
   companyId: string | undefined,
   spaceId: string,
 ): Promise<WorkspaceRow> {
-  const spaces = context.faberloomSpaces
+  const spaces = context.get('faberloomSpaces')
   if (spaces === undefined) throw new Error('the spaces service is not mounted in this process')
   const actor = { id: ownerId, role: 'client_b2b', companyId, readOnly: false }
   const space = (await spaces.list(actor)).find(entry => String(entry.id) === spaceId)
@@ -2334,6 +2334,20 @@ const CATALOGUE: readonly CatalogueEntry[] = [
       inputSchema: { type: 'object', additionalProperties: false, properties: {} },
     },
     run: async (context, ownerId) => context.faberloomConnections.list(ownerId),
+  },
+  {
+    definition: {
+      name: 'faberloom_connection_catalog',
+      description: 'Lista los recursos exportables que este actor puede descubrir; no revela nombres internos, conteos ni metadatos fuera de alcance.',
+      inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+    },
+    run: async (context, ownerId, _args, companyId, spaceId) => context.faberloomConnections.catalog({
+      ownerId,
+      actorId: ownerId,
+      companyId: companyId ?? '',
+      audiences: ['owner'],
+      ...spaceId === undefined ? {} : { spaceId },
+    }),
   },
   {
     definition: {

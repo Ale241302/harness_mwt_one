@@ -19,7 +19,7 @@ scope: deepseek-harness · docs/scratch y packages/faberloom
 
 **La regla que no se negocia.** Toda pantalla nueva **se tiene que sentir nativa y hacer parte del producto**. Si parece una aplicación pegada dentro de otra, no está terminada. El §2 de este documento es el contrato de diseño y se aplica a cada ola de UI.
 
-**Estado real del punto de partida.** El plan se escribió sobre `7c19c31f`. Hoy la Fase 0 está cerrada y E1 también: W1.1–W1.8 `CLOSED`, acta `CLOSED`/`PASS` sobre `f5b4db752d`, 40 de 40 requisitos demostrados y el mismo código publicado en producción (`2cfb12f0`). Lo que sigue es E2 (W2.1–W2.3), la conversión de los 34 lienzos en fichas (W0.8) y el diseño de E3.
+**Estado real del punto de partida.** El plan se escribió sobre `7c19c31f`. Hoy la Fase 0 está cerrada y E1 también: W1.1–W1.8 `CLOSED`, acta `CLOSED`/`PASS` sobre `f5b4db752d`, 40 de 40 requisitos demostrados y el mismo código publicado en producción (`2cfb12f0`). W0.8 convirtió los 34 lienzos en mapa y fichas. Lo que sigue es E2 (W2.1–W2.3) y E3, que empieza en W3.1.
 
 **Decisiones de arranque.** Resueltas: R2-D1 = B, R2-D3 = sí y D5 = 3. El fundamento y lo que cambia están en §14.1. Las decisiones de E3, E5 y E4 también están resueltas en §14.2: no quedan decisiones de producto abiertas. La orden de E1 se emitió sobre estas decisiones y E1 está cerrada; las de E2 y E3 se emiten sobre las mismas. Si cambia una, se reabre antes de la orden.
 
@@ -33,7 +33,7 @@ scope: deepseek-harness · docs/scratch y packages/faberloom
 | `04_P13_y_contratos/DECISION_APROBACION.md` | Se aprueba por etapa | Decidido | Forma de aprobación de P13 |
 | `05_capas_v3/` | Menús ⋯, capas, presupuesto de clics, casos CA-01 a CA-37 | Astra cerró en «NO LISTA»: 13 hallazgos abiertos y 7 correcciones sin revisar | Referencia de E3, E5 y E7; sus hallazgos se cierran antes de esas órdenes |
 | `06_pantallas_v3/` | Los 10 briefs de Stitch | No pasaron por Astra; no son especificación cerrada | Referencia de alcance de E3, E5 y E7 |
-| `Propuesta de pantallas — FaberLoom-project/` (carpeta local, junto al repositorio) | 34 lienzos y 144 variantes: disposición, jerarquía, agrupación, estados, copy de referencia y qué controles del código llegan a cada uno | Export del 27-nov-2026 con tres rondas de Astra cerradas y la cuarta en curso; no es especificación | Referencia de detalle de toda pantalla; W0.8 la convierte en mapa y fichas. Se lee en local y **no se sube**: carga Inter desde Google Fonts y trae su propio runtime |
+| `Propuesta de pantallas — FaberLoom-project/` (carpeta local, junto al repositorio) | 34 lienzos y 144 variantes: disposición, jerarquía, agrupación, estados, copy de referencia y qué controles del código llegan a cada uno | Export del 27-nov-2026 con tres rondas de Astra cerradas y la cuarta en curso; no es especificación | Referencia de detalle de toda pantalla; W0.8 la convirtió en mapa y fichas. Se lee en local y **no se sube**: carga Inter desde Google Fonts y trae su propio runtime |
 | `07_prototipo_react/prototipo_v3.html` | Simulación con datos ficticios | Referencia, no producto | Se lee para estados y gestos; nunca se copia código, CDN ni tokens |
 | `03_acuerdos_base/` | Reglas de negocio y pantallas FINAL | Aprobado como fuente; contiene datos reales | Se consulta; **no se sube** al repositorio público |
 
@@ -148,11 +148,11 @@ El ciclo del paquete v3 se adapta a la implementación real, sin convertir Stitc
 
 **Lo que la tabla no dice.** El lienzo casi no ejercita estados de producto: verde, ámbar y rojo aparecen sobre todo en sus etiquetas de auditoría. La traducción fija el rol para cuando la pantalla real muestre confirmado, por verificar o falló; no autoriza a pintar una etiqueta de auditoría en la interfaz.
 
-**La diferencia que se resuelve en W0.8.** El lienzo usa lavanda para su banda de «ejemplo ilustrativo»; el producto la usa para lo bloqueado. En la interfaz, el candado y su motivo son lo único lavanda; la marca de ejemplo es texto, no color. El lienzo también deja clases sin usar (`.trays`, `.tabs`, `c-dec`, `c-hac`, `c-sis`, `c-curso`): son residuo de su plantilla y no se leen como intención.
+**La diferencia de lavanda, resuelta en W0.8.** El lienzo usa lavanda para su banda de «ejemplo ilustrativo»; el producto la usa para lo bloqueado. En la interfaz, el candado y su motivo son lo único lavanda; la marca de ejemplo es texto, no color. El lienzo también deja clases sin usar (`.trays`, `.tabs`, `c-dec`, `c-hac`, `c-sis`, `c-curso`): son residuo de su plantilla y no se leen como intención.
 
 **El límite del lienzo.** Está dibujado a 1440 × 900 y solo en oscuro. No prueba 1024 × 768, 390 × 844, zoom 200 % ni el tema claro: eso lo aporta la ola con capturas propias, y una captura del lienzo no sustituye el recorrido de teclado ni la consola.
 
-**Cómo entra en una ola.** W0.8 convierte los 34 lienzos en un mapa con destino y en las fichas de E3. Desde ahí, cada ola de UI lee su lienzo, escribe la ficha del §2.3 y la aprueba antes de programar. Un lienzo sin ficha no habilita una línea de código.
+**Cómo entra en una ola.** W0.8 convirtió los 34 lienzos en un mapa con destino y en las fichas de E3: las diez de W3.1 a W3.5 están aprobadas y W3.6 escribe las siete suyas. Desde ahí, cada ola de UI lee su lienzo, escribe la ficha del §2.3 y la aprueba antes de programar. Un lienzo sin ficha no habilita una línea de código.
 
 ## 3 · Equipo, agentes y skills
 
@@ -366,7 +366,7 @@ Para UI se agrega el e2e del navegador que corresponda. Para correo, el laborato
 | W3.4 | E3 | Avisos de Mesa, Conversar y B11 si se aprueba | W3.3 |
 | W3.5 | E3 | P13 completa y cierre de E3 | W3.4 |
 | W3.6 | E3 | Las siete pantallas de la propuesta fuera del alcance original, cada una con su dependencia | W3.5 |
-| W4.1 | E4 | Resultados por rutina y versión, certeza con aguja | W3.5 |
+| W4.1 | E4 | Resultados por rutina y versión, certeza con aguja | W3.6 |
 | W4.2 | E4 | Suspensión por tasa e incidente y «Pedir corrección» | W4.1 |
 | W4.3 | E4 | Costo medido y cierre de E4 | W4.2 |
 | W5.1 | E5 | Página del espacio con nueve secciones y Configurar | W4.3 |
@@ -384,7 +384,7 @@ Para UI se agrega el e2e del navegador que corresponda. Para correo, el laborato
 
 ### 6.1 · Mapa de los briefs v3
 
-Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia de alcance. Cada uno entra en una ola, con su brecha y su gate. La propuesta de 34 lienzos (§6.3) aporta el detalle de disposición de cada uno; W0.8 la asigna a olas antes de W3.1.
+Los 10 briefs de `06_pantallas_v3/` no son la especificación: son la referencia de alcance. Cada uno entra en una ola, con su brecha y su gate. La propuesta de 34 lienzos (§6.3) aporta el detalle de disposición de cada uno, y W0.8 ya la asignó a olas.
 
 | Brief | Brecha que cubre | Ola | Qué aporta | Gate |
 |---|---|---|---|---|
@@ -449,7 +449,7 @@ Cada lienzo de la propuesta se asigna a la ola que lo usa. El mapa detallado —
 
 **El conteo medido.** 34 lienzos y 144 variantes: 41 compatibles, 53 por ajustar, 31 por construir, 15 bloqueadas y 4 prototipo. El §0 hablaba de 156; la cifra medida manda y la reproduce `extraer-lienzos.mjs`.
 
-**Las fichas de E3.** Diez, en `FICHAS_E3/`: F01, F02, F03, F04, F06, F08, F19, F21, F22 y F29. W3.3 y W3.4 no tienen lienzo; su ficha se escribe con el brief y las reglas, sin inventar referencia.
+**Las fichas de E3.** Diez aprobadas, en `FICHAS_E3/`: F01, F02, F03, F04, F06, F08, F19, F21, F22 y F29. W3.6 escribe las siete suyas antes de programar. W3.3 y W3.4 no tienen lienzo; su ficha se escribe con el brief y las reglas, sin inventar referencia.
 
 ## 7 · Fase 0 · preparación
 
@@ -986,7 +986,7 @@ La publicación es por entrega, no por ola. El orden es:
 
 **Credenciales.** El push usa el ayudante de credenciales local. Si no está disponible, se lee la credencial del VPS en memoria y se usa solo para esa operación; **nunca se escribe en el repositorio, en `.git/config`, en la evidencia ni en un mensaje**. Después de usarla se registra la rotación como pendiente del CEO. El repositorio es público: no se suben `.env`, tokens, datos reales ni `03_acuerdos_base/`.
 
-**El VPS actual.** El contenedor `mwt-one-harness-gateway` corre el build de `7c19c31f` y el manifiesto lo declara. La próxima publicación debe volver a verificar el SHA, no confiar en el manifiesto anterior. `deploy-vps.sh` reconstruye desde `vendor/deepseek-harness-src.tgz`; `update-harness.sh` conserva `:prev` y revierte solo si `/healthz` falla.
+**El VPS actual.** El contenedor `mwt-one-harness-gateway` corre el build de `2cfb12f0`, y `/healthz` lo confirma en `build.forkSha` con `manifestDrift: false`. La próxima publicación debe volver a verificar el SHA, no confiar en el manifiesto anterior. `deploy-vps.sh` reconstruye desde `vendor/deepseek-harness-src.tgz`; `update-harness.sh` conserva `:prev` y revierte solo si `/healthz` falla.
 
 ## 14 · Riesgos, decisiones y límites
 
@@ -1082,7 +1082,7 @@ La segunda opción tiene menos superficie de riesgo y no retrasa E1. La primera 
 
 ## 14.5 · Estado de las olas de E1
 
-Actualizado al 1-dic-2026 sobre `main`. Solo `CLOSED` cuenta como cierre. **E1 está cerrada** y la Fase 0 también (W0.1 a W0.7). Lo siguiente es W0.8 y E2.
+Actualizado al 1-dic-2026 sobre `main`. Solo `CLOSED` cuenta como cierre. **E1 está cerrada** y la Fase 0 también (W0.1 a W0.7, más W0.8). Lo siguiente es E2 y E3.
 
 | Ola | Estado | Qué la sostiene | Evidencia |
 |---|---|---|---|
@@ -1105,7 +1105,7 @@ Actualizado al 1-dic-2026 sobre `main`. Solo `CLOSED` cuenta como cierre. **E1 e
 1. **La Fase 0 está cerrada** (7 de 7) y **E1 también**: W1.1 a W1.8 `CLOSED`, acta `CLOSED`/`PASS` sobre `f5b4db752d`, 40 de 40 requisitos demostrados, control en `inventario íntegro`, y el mismo código publicado en `faberloom.ai` con `/healthz` conforme.
 2. **W0.8 está `CLOSED`**: mapa de los 34 lienzos con 144 variantes medidas, diez fichas de E3 aprobadas y capturas de los diez lienzos sin errores de consola, en `MAPA_LIENZOS.md` y `FICHAS_E3/`. Los siete fuera del alcance original entran en W3.6 por decisión del CEO.
 3. **E2 arranca en W2.1** (catálogo y clasificación de recursos), con W2.2 y W2.3 detrás. Ninguna de las tres es una ola de pantalla: su aporte visual es el estado de una conexión y el resultado de una restauración.
-4. **E3 empieza en W3.1** (prioridad 1–10 y «desde tu última visita») con la ficha de la Mesa aprobada; siguen W3.2 (menús ⋯ y vista), W3.3 (`Ctrl+K`), W3.4 (avisos) y W3.5 (P13 completa). Es la primera entrega que diseña pantallas nuevas de punta a punta.
+4. **E3 empieza en W3.1** (prioridad 1–10 y «desde tu última visita») con la ficha de la Mesa aprobada; siguen W3.2 (menús ⋯ y vista), W3.3 (`Ctrl+K`), W3.4 (avisos), W3.5 (P13 completa) y W3.6 (las siete pantallas fuera del alcance original). Es la primera entrega que diseña pantallas nuevas de punta a punta.
 5. **W3.1 puede empezar**: la ficha de la Mesa está aprobada. W3.3 y W3.4 no tienen lienzo y necesitan su propia ficha, escrita con el brief. W3.6 lleva los siete lienzos que el alcance original no tenía y escribe sus fichas antes de programar.
 6. **W0.5 sigue siendo requisito de E3**: los 13 hallazgos de capas tienen dueño y destino; la cuarta ronda de Astra no existe.
 7. La rotación de credenciales (S-6) sigue en manos del CEO y no bloquea ninguna ola de código.

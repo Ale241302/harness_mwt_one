@@ -129,6 +129,7 @@ import type {} from '@deepseek-ai/dsh-faberloom-assignment'
 import type {} from '@deepseek-ai/dsh-subprocess'
 import type {
   ConnectionInput, ConnectionProbe, FaberLoomConnection, FaberLoomMemoryRow, FaberLoomSpaceMemoryRow, FaberLoomOverview,
+  CatalogPage, ConnectionRegistryEntry,
   FaberLoomInboxPage, FaberLoomInboxFailure, FaberLoomInboxRow, FaberLoomMailboxGroup, FaberLoomMailboxFolder,
   FaberLoomEmailDraftRow, FaberLoomSendIntentRow,
   FaberLoomEmailSignatureRow,
@@ -4610,6 +4611,33 @@ export class FaberLoomViewService extends TypertRemoteService {
   @Remote('connections')
   async connections(): Promise<readonly FaberLoomConnection[]> {
     return await this.connectionsService().list(this.actor().id)
+  }
+
+  /**
+   * List the exportable resources this owner may discover. The service filters
+   * by the actor and company fixed here, never by arguments the panel sends, so
+   * a hidden resource changes neither the list nor its count.
+   * @returns the discoverable catalog page.
+   */
+  @Remote('connectionCatalog')
+  async connectionCatalog(): Promise<CatalogPage> {
+    const owner = this.actor().id
+    return await this.connectionsService().catalog({
+      ownerId: owner,
+      actorId: owner,
+      companyId: this.config.companyId ?? '',
+      audiences: ['owner'],
+    })
+  }
+
+  /**
+   * List the owner's registered connections with their monotonic revision and
+   * state. It reads the registry only; E2 never activates a connection.
+   * @returns the registry rows.
+   */
+  @Remote('connectionRegistry')
+  async connectionRegistry(): Promise<readonly ConnectionRegistryEntry[]> {
+    return await this.connectionsService().connectionRegistry(this.actor().id)
   }
 
   /**

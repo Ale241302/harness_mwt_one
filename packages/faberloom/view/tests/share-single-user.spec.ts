@@ -61,4 +61,14 @@ describe('W1.3 single-user sharing', () => {
     await expect(view.setSpacePermissions('sp-1', 'guest@example.com', ['view'])).resolves.toEqual([])
     expect(shares.updatePermissions).toHaveBeenCalled()
   })
+
+  it('constructing the service with sharing enabled writes no grant', () => {
+    // Leaving single-user mode is a boot-time config change, not a durable
+    // write. The guard is that building the service calls no share mutation;
+    // the only authority writer is an explicit share operation or a restore.
+    const { shares } = harness({ singleUserMode: false })
+    expect(shares.create).not.toHaveBeenCalled()
+    expect(shares.updatePermissions).not.toHaveBeenCalled()
+    expect(shares.revoke).not.toHaveBeenCalled()
+  })
 })

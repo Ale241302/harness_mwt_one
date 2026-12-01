@@ -30,6 +30,9 @@ INVENTARIO = "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md
 REGISTRO = "scripts/faberloom-daily/requirements.v22.json"
 DIGEST = "scripts/faberloom-daily/requirements.v22.digest"
 DUENOS = "scripts/faberloom-daily/owners.json"
+INVENTARIO_E2 = "docs/scratch/faberloom-daily-work/evidence/W2/aplicabilidad.md"
+REGISTRO_E2 = "scripts/faberloom-daily/requirements.e2.json"
+DIGEST_E2 = "scripts/faberloom-daily/requirements.e2.digest"
 
 
 @dataclass(frozen=True)
@@ -54,17 +57,22 @@ def ids_del_inventario(texto: str) -> set[str]:
         if not linea.startswith("|"):
             continue
         for celda in linea.split("|")[1:-1]:
-            for candidato in re.findall(r"\b(?:CA-\d{2}|[AMTQ]\d{2})\b", celda):
+            for candidato in re.findall(r"\b(?:CA-\d{2}|[AMTQ]\d{2}|F\d{2}(?:/[a-z-]+)?)\b", celda):
                 encontrados.add(candidato)
     return encontrados
 
 
-def revisar(raiz: Path) -> list[Defecto]:
-    """Evalúa CA-01, CA-02 y CA-08 sobre el árbol dado."""
+def revisar(
+    raiz: Path,
+    registro_rel: str = REGISTRO,
+    digest_rel: str = DIGEST,
+    inventario_rel: str = INVENTARIO,
+) -> list[Defecto]:
+    """Evalúa CA-01, CA-02 y CA-08 sobre el árbol y el registro dados."""
     defectos: list[Defecto] = []
-    registro = raiz / REGISTRO
-    digest = raiz / DIGEST
-    inventario = raiz / INVENTARIO
+    registro = raiz / registro_rel
+    digest = raiz / digest_rel
+    inventario = raiz / inventario_rel
     duenos = raiz / DUENOS
 
     for obligatorio in (registro, digest, inventario, duenos):
@@ -111,12 +119,15 @@ def revisar(raiz: Path) -> list[Defecto]:
 
 def main(argv: list[str] | None = None) -> int:
     """Ejecuta el control y devuelve el código de salida."""
-    parser = argparse.ArgumentParser(description="Control de integridad del inventario de E1.")
+    parser = argparse.ArgumentParser(description="Control de integridad del inventario de E1 o E2.")
     parser.add_argument("--root", default=".", help="raíz del repositorio")
+    parser.add_argument("--registro", default=REGISTRO, help="registro v2.2 a validar")
+    parser.add_argument("--digest", default=DIGEST, help="digest declarado del registro")
+    parser.add_argument("--inventario", default=INVENTARIO, help="inventario de aplicabilidad")
     parser.add_argument("--json", action="store_true", help="imprime el resultado como JSON")
     args = parser.parse_args(argv)
 
-    defectos = revisar(Path(args.root).resolve())
+    defectos = revisar(Path(args.root).resolve(), args.registro, args.digest, args.inventario)
     if args.json:
         print(json.dumps([{"codigo": d.codigo, "detalle": d.detalle} for d in defectos], ensure_ascii=False, indent=2))
     elif defectos:

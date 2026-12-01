@@ -78,6 +78,14 @@ export const E1_REQUIREMENTS = [
   'CA-01', 'CA-02', 'CA-03', 'CA-08', 'CA-09', 'CA-10', 'CA-11', 'CA-16', 'CA-23', 'CA-25', 'CA-29', 'CA-37',
 ]
 
+/** Los requisitos que E2 declara en su registro; quitarlos debe fallar. */
+export const E2_REQUIREMENTS = [
+  'T11', 'T12', 'Q05',
+  'A02', 'A05', 'A07', 'A13', 'A14', 'A15', 'A25',
+  'CA-01', 'CA-02', 'CA-08', 'CA-23',
+  'F31/crear', 'F31/verificar', 'F31/previa', 'F31/restaurar', 'F31/retirar', 'F32/exportar',
+]
+
 const push = (issues: V22Issue[], code: string, message: string): void => {
   issues.push({ code, message })
 }
@@ -106,6 +114,15 @@ export const validateV22Registry = (registry: V22Registry, knownOwners: readonly
     }
     for (const id of seen) {
       if (!E1_REQUIREMENTS.includes(id)) push(issues, 'UNKNOWN_ID', `${id} no pertenece al conjunto de E1`)
+    }
+  }
+
+  if (registry.entrega === 'E2') {
+    for (const id of E2_REQUIREMENTS) {
+      if (!seen.has(id)) push(issues, 'MISSING_ID', `falta el requisito ${id}`)
+    }
+    for (const id of seen) {
+      if (!E2_REQUIREMENTS.includes(id)) push(issues, 'UNKNOWN_ID', `${id} no pertenece al conjunto de E2`)
     }
   }
 

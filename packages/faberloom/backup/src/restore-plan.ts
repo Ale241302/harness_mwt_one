@@ -17,6 +17,35 @@ export type RestoreReviewReason =
   | 'TEACHINGS_REQUIRE_APPROVAL'
   | 'ACCESS_RESTORED'
   | 'COPIES_NOT_REPLICATED'
+  | 'AUTHORITY_PRESERVED'
+
+/** Why a live authority record beat the snapshot during a restore. */
+export type RestorePreservationReason =
+  | 'CONNECTION_REVOKED'
+  | 'REVISION_HIGHER'
+  | 'REVISION_EQUAL'
+  | 'GRANT_REVOKED'
+  | 'GRANT_EXPIRED'
+  | 'GRANT_EXPIRY_NOT_EXTENDED'
+  | 'ROUTINE_PAUSED'
+
+/** One live record the restore kept instead of writing the snapshot value. */
+export interface RestorePreservation {
+  /** Storage domain. */
+  readonly domain: string
+  /** Table inside the domain. */
+  readonly table: string
+  /** Record key. */
+  readonly key: string
+  /** Field that carried the authority. */
+  readonly field: string
+  /** Value the snapshot wanted to write. */
+  readonly snapshot: unknown
+  /** Value the live store already had. */
+  readonly live: unknown
+  /** Why the live value won. */
+  readonly reason: RestorePreservationReason
+}
 
 /** One field the plan changed, with the original value kept for the report. */
 export interface RestorePlanChange {
@@ -53,7 +82,10 @@ export interface FaberLoomRestorePlan {
     readonly teachingsProposed: number
     readonly accessRestored: number
     readonly copiesWithheld: number
+    readonly authorityPreserved: number
   }
+  /** Live authority rows the restore kept instead of the snapshot value. */
+  readonly preservations: readonly RestorePreservation[]
 }
 
 /** Read one record field without trusting the JSON. */
@@ -87,6 +119,7 @@ export function planDailyRestore(original: RestorePayload): { payload: RestorePa
     teachingsProposed: 0,
     accessRestored: 0,
     copiesWithheld: 0,
+    authorityPreserved: 0,
   }
 
   const routines = payload['faberloom_routines']?.['routines'] ?? {}
@@ -136,6 +169,164 @@ export function planDailyRestore(original: RestorePayload): { payload: RestorePa
 
   return {
     payload,
-    plan: { degraded: changes.length > 0, mode: 'read-only-until-review', review, changes, counts },
+    plan: { degraded: changes.length > 0, mode: 'read-only-until-review', review, changes, counts, preservations: [] },
   }
+}
+
+/** One table's processed count, enough to adjust it after a late preservation. */
+export interface RestoreTableCount {
+  /** Storage domain. */
+  readonly domain: string
+  /** Table inside the domain. */
+  readonly table: string
+  /** Records written or counted. */
+  written: number
+}
+
+/**
+ * Fold write-time preservations into the plan the restore returns. A revoke
+ * that lands between the decision pass and the write is not in the first plan;
+ * it is recorded here so `plan.preservations`, the review code, and the per-table
+ * count all agree with what the store kept.
+ * @param plan - the plan from the decision pass.
+ * @param tables - the per-table counts from the decision pass.
+ * @param late - preservations observed inside the write chain.
+ * @returns the updated plan and table counts.
+ */
+export function withPreservations(
+  plan: FaberLoomRestorePlan,
+  tables: readonly RestoreTableCount[],
+  late: readonly RestorePreservation[],
+): { plan: FaberLoomRestorePlan; tables: RestoreTableCount[] } {
+  if (late.length === 0) return { plan, tables: [...tables] }
+  for (const preservation of late) {
+    const row = tables.find(entry => entry.domain === preservation.domain && entry.table === preservation.table)
+    if (row !== undefined) row.written = Math.max(0, row.written - 1)
+  }
+  return {
+    plan: {
+      ...plan,
+      degraded: true,
+      review: [...new Set([...plan.review, 'AUTHORITY_PRESERVED' as const])],
+      counts: { ...plan.counts, authorityPreserved: plan.counts.authorityPreserved + late.length },
+      preservations: [...plan.preservations, ...late],
+    },
+    tables: [...tables],
+  }
+}
+
+/** Read one numeric field without trusting the JSON. */
+function numberField(record: unknown, name: string): number | null {
+  if (record === null || typeof record !== 'object') return null
+  const value = (record as Record<string, unknown>)[name]
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** Read one string field without trusting the JSON. */
+function stringField(record: unknown, name: string): string | null {
+  if (record === null || typeof record !== 'object') return null
+  const value = (record as Record<string, unknown>)[name]
+  return typeof value === 'string' ? value : null
+}
+
+/** Read one boolean field without trusting the JSON. */
+function booleanField(record: unknown, name: string): boolean | null {
+  if (record === null || typeof record !== 'object') return null
+  const value = (record as Record<string, unknown>)[name]
+  return typeof value === 'boolean' ? value : null
+}
+
+/** Keep the live record and explain which authority field won. */
+function keepLive(
+  domain: string,
+  table: string,
+  key: string,
+  live: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+  fieldName: string,
+  reason: RestorePreservationReason,
+): { value: Record<string, unknown>; preservation: RestorePreservation } {
+  return {
+    value: live,
+    preservation: {
+      domain,
+      table,
+      key,
+      field: fieldName,
+      snapshot: field(incoming, fieldName),
+      live: field(live, fieldName),
+      reason,
+    },
+  }
+}
+
+/**
+ * Decide one restored record against the live one. A restore may add records
+ * the live store lacks, but it may not revive a revoked connection, a higher
+ * connection revision, a revoked or expired grant, a grant whose expiry would
+ * be extended, or a paused routine.
+ * @param domain - storage domain of the record.
+ * @param table - table inside the domain.
+ * @param key - record key.
+ * @param live - record currently stored, or undefined.
+ * @param incoming - record the snapshot wants to write.
+ * @param now - instant the decision is made, ISO-8601; used for grant expiry.
+ * @returns the value to keep and, when the snapshot lost, why.
+ */
+export function mergeRestoreRecord(
+  domain: string,
+  table: string,
+  key: string,
+  live: Record<string, unknown> | undefined,
+  incoming: Record<string, unknown>,
+  now: string = new Date().toISOString(),
+): { value: Record<string, unknown>; preservation: RestorePreservation | null } {
+  if (live === undefined) return { value: incoming, preservation: null }
+
+  if (domain === 'faberloom_connections' && table === 'registry') {
+    const liveRevision = numberField(live, 'revision')
+    const incomingRevision = numberField(incoming, 'revision')
+    const liveState = stringField(live, 'state')
+    const incomingState = stringField(incoming, 'state')
+    if (liveState === 'revoked' && incomingState !== 'revoked') {
+      return keepLive(domain, table, key, live, incoming, 'state', 'CONNECTION_REVOKED')
+    }
+    if (liveRevision !== null && incomingRevision !== null) {
+      if (liveRevision > incomingRevision) {
+        return keepLive(domain, table, key, live, incoming, 'revision', 'REVISION_HIGHER')
+      }
+      if (liveRevision === incomingRevision && liveState !== incomingState) {
+        return keepLive(domain, table, key, live, incoming, 'state', 'REVISION_EQUAL')
+      }
+    }
+  }
+
+  if (domain === 'faberloom_grants' && table === 'grants') {
+    if (booleanField(live, 'revoked') === true && booleanField(incoming, 'revoked') !== true) {
+      return keepLive(domain, table, key, live, incoming, 'revoked', 'GRANT_REVOKED')
+    }
+    const liveExpires = stringField(live, 'expiresAt')
+    const incomingExpires = stringField(incoming, 'expiresAt')
+    // A grant that already expired does not come back, and a restore never
+    // extends a validity window: renewal is a new approval, not a copy.
+    if (liveExpires !== null && liveExpires <= now) {
+      return keepLive(domain, table, key, live, incoming, 'expiresAt', 'GRANT_EXPIRED')
+    }
+    if (liveExpires !== null && (incomingExpires === null || incomingExpires > liveExpires)) {
+      return keepLive(domain, table, key, live, incoming, 'expiresAt', 'GRANT_EXPIRY_NOT_EXTENDED')
+    }
+  }
+
+  if (domain === 'faberloom_routines' && table === 'routines') {
+    if (stringField(live, 'status') === 'paused' && stringField(incoming, 'status') !== 'paused') {
+      return keepLive(domain, table, key, live, incoming, 'status', 'ROUTINE_PAUSED')
+    }
+  }
+
+  // A teaching never comes back active: the daily plan already turns an active
+  // snapshot into a candidate, and a candidate grants no use until a person
+  // approves it again. CEO signatures and share grants are not captured, so a
+  // restore cannot revive them.
+
+  return { value: incoming, preservation: null }
 }

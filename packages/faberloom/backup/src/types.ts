@@ -110,6 +110,58 @@ export interface FaberLoomRestoreResult {
   plan: import('./restore-plan.ts').FaberLoomRestorePlan
 }
 
+/** One live-versus-snapshot decision the restore preview explains. */
+export interface FaberLoomRestoreComparisonRow {
+  /** Storage domain. */
+  readonly domain: string
+  /** Table inside the domain. */
+  readonly table: string
+  /** Record key. */
+  readonly key: string
+  /** Whether the restore would write the snapshot or keep the live row. */
+  readonly decision: 'write' | 'keep-live'
+  /** Why the live row wins, when it does. */
+  readonly reason: import('./restore-plan.ts').RestorePreservationReason | null
+  /** Value the snapshot carries. */
+  readonly snapshot: unknown
+  /** Value the live store carries, when it exists. */
+  readonly live: unknown
+}
+
+/**
+ * What a restore would do, without writing. F31/previa shows the authority
+ * comparison the operator needs before restoring: what is written, what is
+ * kept, and why a revoked connection or grant never comes back.
+ */
+export interface FaberLoomRestorePreview {
+  /** Backup id previewed. */
+  readonly id: string
+  /** Tables the restore would process. */
+  readonly tables: FaberLoomRestoreTable[]
+  /** Domains the process does not have open. */
+  readonly skipped: FaberLoomRestoreSkip[]
+  /** Plan the restore would apply. */
+  readonly plan: import('./restore-plan.ts').FaberLoomRestorePlan
+  /** One row per processed record, with the live-versus-snapshot decision. */
+  readonly comparison: readonly FaberLoomRestoreComparisonRow[]
+}
+
+/** One inert export artifact prepared for the owner, never published here. */
+export interface FaberLoomExportArtifact {
+  /** Backup id exported. */
+  readonly backupId: string
+  /** sha256 of the artifact bytes. */
+  readonly sha256: string
+  /** Artifact size in bytes. */
+  readonly bytes: number
+  /** Local file the artifact was written to, or null when only prepared. */
+  readonly destination: string | null
+  /** Always false: preparing an export never transfers it. */
+  readonly published: false
+  /** Credential fields replaced before the artifact was written. */
+  readonly redacted: number
+}
+
 /**
  * One declarative data migration over a product domain: it transforms each
  * record of one table, or returns `null` to drop it. The runner applies it once

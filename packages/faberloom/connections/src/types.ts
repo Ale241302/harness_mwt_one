@@ -1,5 +1,25 @@
 /** Consumer-facing types of the product connections service. */
 
+export type {
+  CatalogBlockReason,
+  CatalogDataClass,
+  CatalogDescriptor,
+  CatalogItem,
+  CatalogPage,
+  CatalogRequester,
+  CatalogResource,
+  CatalogResourceInput,
+} from './catalog.ts'
+export type {
+  ConnectionApproval,
+  ConnectionForm,
+  ConnectionRegistryDecision,
+  ConnectionRegistryEntry,
+  ConnectionRegistryInput,
+  ConnectionRegistryOutcome,
+  ConnectionState,
+} from './registry.ts'
+
 /** Which integration a connection configures. */
 export type ConnectionKind = 'imap' | 'smtp' | 'backup'
 
