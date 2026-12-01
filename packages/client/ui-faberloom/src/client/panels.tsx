@@ -9519,6 +9519,9 @@ function ProposalCard(props: {
                 onClick={() => { setSelected(row.id) }}
               >
                 <span className={styles.mesaSeverity} data-severity={row.severity ?? 'none'}>{t(severityKey(row.severity))}</span>
+                {row.state === 'SUSPENDIDO'
+                  ? <span className={styles.mesaSeverity} data-severity="CRITICAL">{t('mesa.suspended')}</span>
+                  : null}
                 <span className={styles.mesaQueueTitle}>{row.title}</span>
                 <span className={styles.mesaQueueMeta}>{kickerOf(row.origin, row.accountRef, row.spaceId, row.ownerId)}</span>
               </button>

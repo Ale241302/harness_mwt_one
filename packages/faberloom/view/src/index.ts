@@ -7346,6 +7346,10 @@ export class FaberLoomViewService extends TypertRemoteService {
       spaceId: null,
       suggestedAgents: agents.filter(agent => agent.active).slice(0, 5).map(agent => ({ id: agent.id, name: agent.name })),
       suggestedSteps: ['Identificar el caso', 'Consultar datos en MWT.ONE', 'Preparar el resultado', 'Pedir revisión'],
+      blocked: [{
+        id: 'convertir-en-rutina',
+        reason: 'Convertir en rutina está bloqueado hasta E5: la propuesta se guarda, no se activa.',
+      }],
     }
   }
 

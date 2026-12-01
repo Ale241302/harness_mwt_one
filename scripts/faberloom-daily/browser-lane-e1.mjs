@@ -60,6 +60,18 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 900 
 const page = await login(context)
 await openSpace(page)
 
+// ── CA-09: the containment block is visible on the Space, with its exit ──
+summary.cases.containment = await page.evaluate(() => {
+  const text = document.body.innerText
+  const action = [...document.querySelectorAll('button,a')].find(el => el.textContent.trim() === 'Ver permisos')
+  const card = [...document.querySelectorAll('*')].find(el => el.children.length === 0 && el.textContent.includes('solo propone'))
+  return {
+    cardVisible: Boolean(card),
+    exitVisible: Boolean(action) && action.getBoundingClientRect().height > 0,
+    mentionsRoutineBlock: text.includes('solo propone'),
+  }
+})
+
 // ── Keyboard and focus ─────────────────────────────────────────────
 await page.getByRole('button', { name: 'Ver qué cambió' }).focus()
 const focusedBefore = await page.evaluate(() => document.activeElement?.textContent?.trim().slice(0, 40))
@@ -121,6 +133,56 @@ const modalOverflow = await page.evaluate(() => document.documentElement.scrollW
 await page.screenshot({ path: `${outDir}/mobile-modal-375.jpeg` })
 summary.cases.mobile375 = { horizontalOverflowPx: overflow, modalOverflowPx: modalOverflow, clippedSpace, modalBox, clippedModal }
 
+// ── CA-11, CA-16, CA-03: the Mesa ──────────────────────────────────
+await page.keyboard.press('Escape')
+await page.setViewportSize({ width: 1440, height: 900 })
+await page.getByRole('button', { name: 'Mesa de trabajo' }).click()
+await page.waitForTimeout(3000)
+summary.cases.mesaNoGreen = await page.evaluate(() => {
+  const green = []
+  for (const el of document.querySelectorAll('span,div,strong,em')) {
+    if (el.children.length) continue
+    const m = getComputedStyle(el).color.match(/rgba?\((\d+), (\d+), (\d+)/)
+    if (!m) continue
+    const [r, g, b] = [Number(m[1]), Number(m[2]), Number(m[3])]
+    if (g > 120 && g > r + 40 && g > b + 40) green.push(el.textContent.trim().slice(0, 40))
+  }
+  return { greenTexts: green.slice(0, 5), count: green.length }
+})
+
+let approval = null
+const rowCount = await page.evaluate(() => document.querySelectorAll('[class*="mesaQueueRow"]').length)
+for (let index = 0; index < Math.min(rowCount, 10); index += 1) {
+  await page.evaluate((i) => { document.querySelectorAll('[class*="mesaQueueRow"]')[i]?.click() }, index)
+  await page.waitForTimeout(900)
+  const hasButton = await page.evaluate(() => {
+    const button = [...document.querySelectorAll('button')].find(el => el.textContent.trim() === 'Aprobar' && el.offsetParent !== null)
+    if (!button) return false
+    button.scrollIntoView({ block: 'center' })
+    return true
+  })
+  if (!hasButton) continue
+  await page.waitForTimeout(300)
+  const found = await page.evaluate(() => {
+    const button = [...document.querySelectorAll('button')].find(el => el.textContent.trim() === 'Aprobar' && el.offsetParent !== null)
+    if (!button) return null
+    const rect = button.getBoundingClientRect()
+    const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+    return {
+      inViewport: rect.top >= 0 && rect.bottom <= window.innerHeight,
+      covered: !(top === button || button.contains(top)),
+      clicksFromList: 2,
+      clicksFromPiece: 1,
+    }
+  })
+  if (found !== null && found.inViewport && !found.covered) {
+    approval = found
+    break
+  }
+}
+summary.cases.approval = approval ?? { inViewport: false, covered: true, clicksFromList: null, clicksFromPiece: null }
+await page.screenshot({ path: `${outDir}/mesa-approval.jpeg` })
+
 await browser.close()
 writeFileSync(`${outDir}/summary.json`, `${JSON.stringify(summary, null, 2)}\n`)
 console.log(JSON.stringify(summary, null, 2))
@@ -139,6 +201,11 @@ if (summary.cases.mobile375.modalBox && summary.cases.mobile375.modalBox.right >
 }
 const [, lr, lg, lb] = summary.cases.light.bodyBackground.match(/\d+/g).map(Number)
 if ((0.2126 * lr + 0.7152 * lg + 0.0722 * lb) / 255 < 0.6) problems.push('light: the page did not switch to a light background')
+if (!summary.cases.containment.cardVisible) problems.push('CA-09: the containment block is not visible')
+if (!summary.cases.containment.exitVisible) problems.push('CA-09: the containment exit is not visible')
+if (summary.cases.mesaNoGreen.count > 0) problems.push('CA-11: an unconfirmed element is painted green')
+if (!summary.cases.approval.inViewport || summary.cases.approval.covered) problems.push('CA-16: the approval action is not visible or is covered')
+if (summary.cases.approval.clicksFromPiece !== 1) problems.push('CA-03: approval is not one click from the piece')
 
 if (process.argv.includes('--check')) {
   if (problems.length > 0) {

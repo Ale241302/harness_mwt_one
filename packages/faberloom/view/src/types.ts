@@ -2827,6 +2827,8 @@ export interface FaberLoomWorkProposal {
   readonly suggestedAgents: readonly FaberLoomProposalAgent[]
   /** Suggested step outline the user may accept or change. */
   readonly suggestedSteps: readonly string[]
+  /** Doors the proposal depends on that are still blocked, with the reason; the panel shows them instead of hiding them. */
+  readonly blocked: readonly { readonly id: string; readonly reason: string }[]
 }
 
 /** Audience and material preview before linking private work to a space (F41). */

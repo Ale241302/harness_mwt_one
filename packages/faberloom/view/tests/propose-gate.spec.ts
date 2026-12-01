@@ -39,6 +39,9 @@ describe('W1.8 propose gate', () => {
     expect(proposal.spaceId).toBeNull()
     expect(proposal.suggestedAgents).toEqual([{ id: 'agent-1', name: 'Compras' }])
     expect(proposal.suggestedSteps.length).toBeGreaterThan(0)
+    expect(proposal.blocked).toEqual([
+      expect.objectContaining({ id: 'convertir-en-rutina', reason: expect.stringContaining('bloqueado') }),
+    ])
   })
 
   it('refuses an empty request instead of proposing a blank piece', async () => {

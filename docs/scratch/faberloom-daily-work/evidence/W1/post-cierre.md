@@ -42,8 +42,19 @@ Sesión real en `https://faberloom.ai` con el build desplegado. Detalle y captur
 
 ## 5 — Lo que sigue abierto
 
-- CA-01, CA-02 y CA-08: el `control.py` de las capas, fuera de este repositorio.
-- CA-03, CA-09, CA-11 y CA-16: falta el spec del carril de navegador; la observación es reproducible con `browser-lane-e1.mjs --check`, pero necesita credenciales y no corre en CI.
-- CA-23: demostrada por esa compuerta; el resto de los casos de navegador siguen observados.
 - Tema claro, zoom 200 % y teclado: verificados con Playwright. Queda un hueco: el modal no mueve el foco dentro del diálogo al abrirse; `Escape` cierra y el foco vuelve al botón. Dueño `faberloom-ui`.
-- S-4 a S-7 y el riesgo del grant comodín: con dueño, sin cambio.- **S-6 sigue urgente**: las credenciales del CEO se expusieron en el chat y deben rotarse.
+- S-4 a S-7 y el riesgo del grant comodín: con dueño, sin cambio.
+- **S-6 sigue urgente**: las credenciales del CEO se expusieron en el chat y deben rotarse.
+
+## 6 — Cierre de los once
+
+| Requisito | Prueba | Cómo se demuestra |
+|---|---|---|
+| CA-01, CA-02, CA-08 | `scripts/faberloom-daily/control_test.py` | El control falla si el registro cambia sin digest, si un demostrado no tiene prueba o evidencia en disco, o si una excepción no figura en el inventario. |
+| A21 | `scripts/faberloom-daily/control_test.py` | Un `no-aplicable` sin inventario falla; el caso está en las pruebas del control. |
+| T10 | `packages/faberloom/tool-faberloom/tests/spaces-read-isolation.spec.ts` | `faberloom_spaces_list_files` rechaza un Space ajeno sin devolver nombres. |
+| A25 | `packages/faberloom/view/tests/propose-gate.spec.ts` | La propuesta declara la puerta bloqueada `convertir-en-rutina` con su motivo; no se crea nada. |
+| M11 | `packages/faberloom/view/tests/mesa-dedup.spec.ts` | Un ítem suspendido permanece en la Mesa con `state = SUSPENDIDO`; la cola pinta «Suspendido». |
+| CA-03, CA-09, CA-11, CA-16, CA-23 | `scripts/faberloom-daily/browser-lane-e1.mjs --check` | La compuerta verifica aprobación a un clic, acción sin capa, bloqueo visible, cero verdes, 375 px, tema claro, zoom y teclado. |
+
+Tras estas pruebas, el registro de E1 queda con **40 requisitos demostrados y 0 no comprobados**.

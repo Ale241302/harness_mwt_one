@@ -1,7 +1,12 @@
 {
   "base": "https://faberloom.ai",
-  "at": "2026-12-01T16:50:50.277Z",
+  "at": "2026-12-01T17:06:20.030Z",
   "cases": {
+    "containment": {
+      "cardVisible": true,
+      "exitVisible": true,
+      "mentionsRoutineBlock": true
+    },
     "keyboard": {
       "focusedBefore": "Ver qué cambió",
       "insideDialog": false,
@@ -30,6 +35,16 @@
         "viewport": 375
       },
       "clippedModal": []
+    },
+    "mesaNoGreen": {
+      "greenTexts": [],
+      "count": 0
+    },
+    "approval": {
+      "inViewport": true,
+      "covered": false,
+      "clicksFromList": 2,
+      "clicksFromPiece": 1
     }
   }
 }

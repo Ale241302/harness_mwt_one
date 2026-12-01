@@ -198,4 +198,10 @@ describe('W1.6 overview serves the deduplicated Mesa', () => {
       ['sin-espacio', true],
     ])
   })
+
+  it('keeps a suspended item on the Mesa with its state visible', async () => {
+    const view = harness([row('suspendido', { state: 'SUSPENDIDO' })])
+    const overview = await view.overview()
+    expect(overview.board.map(card => [card.id, card.state])).toEqual([['suspendido', 'SUSPENDIDO']])
+  })
 })

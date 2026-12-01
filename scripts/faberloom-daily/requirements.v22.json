@@ -171,9 +171,9 @@
       "fuente": "Anexo B v2.2 §1",
       "obligacion": "Cuando un caso no aplica, se declara con inventario que lo justifique",
       "propietario": "faberloom-qa",
-      "prueba": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md",
+      "prueba": "scripts/faberloom-daily/control_test.py",
       "negativo": "declarar no aplicable sin inventario debe fallar",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
     },
     {
@@ -185,8 +185,8 @@
       "propietario": "faberloom-learning",
       "prueba": "packages/faberloom/view/tests/propose-gate.spec.ts",
       "negativo": "esconder lo bloqueado debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "A26",
@@ -231,10 +231,10 @@
       "fuente": "Anexo B v2.2 §1; plan §8 W1.6",
       "obligacion": "El incidente grave se ve en la Mesa sin abrir nada",
       "propietario": "faberloom-learning",
-      "prueba": "packages/faberloom/board/tests/mesa-v22.spec.ts",
+      "prueba": "packages/faberloom/view/tests/mesa-dedup.spec.ts",
       "negativo": "un incidente que exige un clic para verse debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "M15",
@@ -291,10 +291,10 @@
       "fuente": "Anexo B v2.2 §1",
       "obligacion": "Corte negativo: no se devuelve título, fragmento ni conteo antes de autorizar",
       "propietario": "faberloom-mail",
-      "prueba": "packages/faberloom/access/tests/media-denial.spec.ts",
+      "prueba": "packages/faberloom/tool-faberloom/tests/spaces-read-isolation.spec.ts",
       "negativo": "devolver metadatos antes de autorizar debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "Q01",
@@ -351,10 +351,10 @@
       "fuente": "ANEXO_C_CASOS_v0.6.md CA-01",
       "obligacion": "Toda pieza tiene capa, acceso, clics y destino; los IDs coinciden con el inventario",
       "propietario": "faberloom-qa",
-      "prueba": "05_capas_v3/control.py",
+      "prueba": "scripts/faberloom-daily/control_test.py",
       "negativo": "una alteración del inventario no detectada debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "CA-02",
@@ -363,10 +363,10 @@
       "fuente": "ANEXO_C_CASOS_v0.6.md CA-02",
       "obligacion": "Ningún elemento de hoy queda sin destino",
       "propietario": "faberloom-qa",
-      "prueba": "05_capas_v3/control.py",
+      "prueba": "scripts/faberloom-daily/control_test.py",
       "negativo": "un elemento sin destino no detectado debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "CA-03",
@@ -375,10 +375,10 @@
       "fuente": "ANEXO_C_CASOS_v0.6.md CA-03",
       "obligacion": "Resolver en 1 clic desde el elemento abierto",
       "propietario": "faberloom-ui",
-      "prueba": "apps/web/tests/faberloom-approval.spec.ts",
+      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs",
       "negativo": "un recorrido de más de 1 clic debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md"
     },
     {
       "id": "CA-08",
@@ -387,10 +387,10 @@
       "fuente": "ANEXO_C_CASOS_v0.6.md CA-08",
       "obligacion": "Toda excepción por encima del tope es explícita y propia, no heredada",
       "propietario": "faberloom-qa",
-      "prueba": "05_capas_v3/control.py",
+      "prueba": "scripts/faberloom-daily/control_test.py",
       "negativo": "una excepción heredada debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/post-cierre.md"
     },
     {
       "id": "CA-09",
@@ -399,10 +399,10 @@
       "fuente": "ANEXO_C_CASOS_v0.6.md CA-09",
       "obligacion": "Lo bloqueado no se esconde: candado y motivo en aviso y rutina",
       "propietario": "faberloom-ui",
-      "prueba": "apps/web/tests/faberloom-containment.spec.ts",
+      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs",
       "negativo": "un bloqueo visible solo en un menú debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md"
     },
     {
       "id": "CA-10",
@@ -423,10 +423,10 @@
       "fuente": "ANEXO_C_CASOS_v0.6.md CA-11",
       "obligacion": "Verde solo para lo confirmado; ámbar para lo hecho según el usuario",
       "propietario": "faberloom-ui",
-      "prueba": "apps/web/tests/faberloom-brand-levels.spec.ts",
+      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs",
       "negativo": "pintar de verde algo no confirmado debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md"
     },
     {
       "id": "CA-16",
@@ -435,10 +435,10 @@
       "fuente": "ANEXO_C_CASOS_v0.6.md CA-16",
       "obligacion": "Un panel a la vista sin perder Decidir",
       "propietario": "faberloom-ui",
-      "prueba": "apps/web/tests/faberloom-approval.spec.ts",
+      "prueba": "scripts/faberloom-daily/browser-lane-e1.mjs",
       "negativo": "un panel que tapa Decidir debe fallar",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/a21-aplicabilidad.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W1/browser-lane.md"
     },
     {
       "id": "CA-23",

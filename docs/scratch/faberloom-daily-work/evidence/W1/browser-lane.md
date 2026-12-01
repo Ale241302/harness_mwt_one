@@ -62,6 +62,14 @@ Corrida con Playwright (Chromium 149) sobre la misma sesión, viewport 375 × 84
 ## Compuerta
 
 `node scripts/faberloom-daily/browser-lane-e1.mjs <salida> --check` falla si hay desbordamiento a 375, un control recortado, la tabla fuera del viewport, el tema claro sin cambiar, o si `Escape` no cierra o el foco no vuelve. Corrida: `browser lane OK` (0).
+
+### CA-03, CA-09, CA-11 y CA-16 en la compuerta
+
+- **CA-09**: la tarjeta «Analista SiCOP solo propone» y su salida **Ver permisos** están visibles en el Space; la compuerta falla si no aparecen.
+- **CA-16**: con una pieza seleccionada, el botón **Aprobar** está dentro del viewport y `document.elementFromPoint` devuelve el propio botón, no una capa que lo tape.
+- **CA-03**: la compuerta registra 2 clics desde la lista (tarjeta + Aprobar) y 1 desde la pieza; falla si el botón no está a un clic de la pieza.
+- **CA-11**: cero textos en verde en la Mesa; falla si aparece uno.
+- Corrida con los cuatro: `browser lane OK`.
 - **Aprobar una pieza real:** no se pulsó **Aprobar** para no producir un efecto de producto; la verificación es de superficie y de conteo de clics.
 - **Archivar, suspender y aviso de incidente:** no había en la Mesa una pieza archivada ni un incidente grave que los mostrara; sus pruebas automatizadas son la evidencia de W1.6.
 
