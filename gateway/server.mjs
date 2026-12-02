@@ -1589,6 +1589,9 @@ const FABERLOOM_INSTRUCTIONS = `# FaberLoom · reglas del espacio de trabajo
   \`mwt-compras-expedientes-leer\`). Respeta el rol y los permisos: usa solo las tools
   permitidas; otra tool devuelve 403.
 - Lee con \`*_listar\`/\`*_obtener\` antes de escribir, y comprueba el resultado después.
+- **Archivos temporales**: los intermedios van en \`$TMPDIR\` (que es \`$DSH_HOME/tmp\`),
+  nunca en \`/tmp\`. La tool \`ctx_execute_file\` solo abre rutas dentro del home del usuario;
+  un archivo en \`/tmp\` queda ilegible y obliga a repetir el trabajo.
 - Documentos y reportes (proformas, listados, informes) se construyen con datos del MCP;
   si piden formato, colores o plantilla, aplícalos sobre esos datos.
 - **Correo**: elige la fuente según lo que esté conectado, en este orden.
@@ -1845,6 +1848,18 @@ function startInstance(user, memory) {
   const watcher = path.join(__dirname, 'consola-token-watch.mjs')
   const importFlag = fs.existsSync(watcher) ? ` --import=${pathToFileURL(watcher).href}` : ''
   const nodeOptions = `${process.env.NODE_OPTIONS || ''} --max-old-space-size=${cfg.maxOldSpaceMb}${importFlag}`.trim()
+  // Los temporales del proceso caen bajo el home del usuario: context-mode solo
+  // abre archivos dentro de la raíz del proyecto, así que un `/tmp` compartido le
+  // queda inaccesible cuando el modelo lo quiere procesar con ctx_execute_file.
+  const tempDir = path.join(home, 'tmp')
+  fs.mkdirSync(tempDir, { recursive: true })
+  // El gateway corre como root y crea este directorio después de ceder el home
+  // al inquilino: sin el chown, el dsh (uid del inquilino) no puede escribir en él.
+  if (typeof process.getuid === 'function' && process.getuid() === 0) {
+    const owner = fs.statSync(home)
+    fs.chownSync(tempDir, owner.uid, owner.gid)
+    fs.chmodSync(tempDir, 0o700)
+  }
   const child = spawn(
     spawnCmd,
     spawnArgs,
@@ -1862,6 +1877,12 @@ function startInstance(user, memory) {
         // recrear el contenedor, dejando sus sesiones sin `cwd`. HOME por
         // usuario los deja bajo /data/users/<id>.
         HOME: home,
+        // TMPDIR, TMP y TEMP apuntan al home: `mktemp`, `tempfile` y cualquier
+        // herramienta que respete el estándar escriben dentro de la raíz que
+        // context-mode puede leer, en vez del `/tmp` del contenedor.
+        TMPDIR: tempDir,
+        TMP: tempDir,
+        TEMP: tempDir,
         DEEPSEEK_API_KEY: cfg.deepseekKey,
         // Claves de despliegue de las rutas llm-pi-ai; el dsh las resuelve por
         // su `apiKeyEnv`. Resueltas con readSecret para que `<NAME>_FILE`
