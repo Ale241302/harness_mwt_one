@@ -3491,7 +3491,7 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'faberloom_mail_search',
-    description: 'Search one owner mailbox and return matching message envelopes: account, uid, from, subject, and date. Read-only: it never marks, moves, or deletes mail. The result states whether the search covered the whole mailbox; when it did not, say so instead of claiming there is no match.',
+    description: 'Search one owner mailbox and return matching message envelopes: account, uid, from, subject, and date. It searches the IMAP connection saved in Conexiones; when the account has none, it searches the mail MCP connected there and each match carries the originId faberloom_mail_read needs. Read-only: it never marks, moves, or deletes mail. The result states whether the search covered the whole mailbox; when it did not, say so instead of claiming there is no match.',
     parameters: {
       query: { type: 'string', required: true, description: 'Text to look for in the messages; empty lists the newest mail.' },
       limit: { type: 'integer', description: 'Most envelopes returned (default 10, maximum 50).' },
@@ -3511,6 +3511,7 @@ export function apply(ctx: Context, config: Config): void {
                 from: { type: 'string', required: true },
                 subject: { type: 'string', required: true },
                 date: { type: 'string', required: true },
+                originId: { type: 'string', description: 'Pass this to faberloom_mail_read to read a message that lives in an MCP mailbox.' },
               },
             },
           },
@@ -3523,7 +3524,8 @@ export function apply(ctx: Context, config: Config): void {
       render: (_args, value) => {
         const lines = value.messages.length === 0
           ? ['Sin coincidencias en el buzón.']
-          : value.messages.map(message => `uid ${message.uid} · ${message.date} · ${message.from} · ${message.subject}`)
+          : value.messages.map(message => `uid ${message.uid} · ${message.date} · ${message.from} · ${message.subject}`
+            + (message.originId === undefined ? '' : ` · originId ${message.originId}`))
         if (value.messages.length < value.matched) lines.push(`Mostrando ${String(value.messages.length)} de ${String(value.matched)} coincidencias.`)
         if (!value.complete) {
           lines.push(`Revisé ${String(value.scanned)}${value.total === undefined ? '' : ` de ${String(value.total)}`} mensajes recientes; puede haber coincidencias más antiguas.`)
@@ -3546,6 +3548,7 @@ export function apply(ctx: Context, config: Config): void {
             from: message.from ?? '',
             subject: message.subject ?? '',
             date: message.date ?? '',
+            ...message.originId === undefined ? {} : { originId: message.originId },
           })),
           complete: found.complete,
           matched: found.matched,

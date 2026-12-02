@@ -39,6 +39,10 @@ interface FakeEntry {
   readonly messageId?: string
   readonly subject?: string
   readonly seen?: boolean
+  readonly from?: string
+  readonly fromName?: string
+  readonly cc?: string
+  readonly ccName?: string
 }
 
 /** One fake mail server: the tools it publishes and the mail it answers. */
@@ -78,9 +82,9 @@ function rowOf(entry: FakeEntry, path = 'INBOX'): Record<string, unknown> {
     flags: entry.seen === true ? ['\\Seen'] : [],
     unseen: entry.seen !== true,
     subject: entry.subject ?? 'Asunto',
-    from: { name: 'Nombre', address: 'correo@dominio' },
+    from: { name: entry.fromName ?? 'Nombre', address: entry.from ?? 'correo@dominio' },
     to: [{ address: 'alvaro@muitowork.com' }],
-    cc: [],
+    cc: entry.cc === undefined ? [] : [{ name: entry.ccName ?? 'Nombre', address: entry.cc }],
     messageId: entry.messageId ?? null,
     inReplyTo: null,
     attachments: [],
@@ -494,6 +498,31 @@ describe('FaberLoomInbound over MCP', () => {
     const repeat = await inbound.runOnce(new Date(start.getTime() + 12 * 60_000))
     expect(repeat.started).toEqual([])
     expect((await routines.listExecutions({ routineId: routine.id }))[0]?.evidence).toHaveLength(delivered)
+  })
+
+  it('searches an MCP-only mailbox from the chat and returns the id its read needs', async () => {
+    const server = fakeServer({
+      name: 'hostinger-email',
+      messages: [
+        { uid: 4, messageId: '<nada@x>', from: 'otro@x', subject: 'Sin relación' },
+        { uid: 9, messageId: '<ia@x>', from: 'logistica2@sondelsa.com', fromName: 'Allan Ramírez', subject: 'IA planning' },
+        { uid: 12, messageId: '<po@x>', from: 'compras2@sondelsa.com', fromName: 'Stephanie Guerrero', subject: 'PO 505590', cc: 'logistica2@sondelsa.com', ccName: 'Allan Ramírez' },
+      ],
+    })
+    const { inbound } = await harness([server])
+
+    const found = await inbound.searchMailbox(OWNER, 'allan', 10)
+    // Newest first, matched by From or Cc, and the whole folder was read.
+    expect(found.messages.map(message => message.uid)).toEqual([12, 9])
+    expect(found.complete).toBe(true)
+    expect(found.scanned).toBe(3)
+    expect(found.connectionId).toBe(mcpMailConnectionId('hostinger-email', 'AC1'))
+    // The read tool needs the synthetic id: uid alone does not name an MCP message.
+    expect(found.messages[0]?.originId).toBe(mcpOriginId(
+      { server: 'hostinger-email', resourceId: 'AC1', address: 'alvaro@muitowork.com', folder: 'INBOX' },
+      12,
+    ))
+    expect(await inbound.searchMailbox(OWNER, 'inexistente', 10).then(result => result.messages)).toEqual([])
   })
 
   it('sweeps an old MCP cursor from its own last UID when the record carries no baseline', async () => {

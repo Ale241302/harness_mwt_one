@@ -1594,16 +1594,17 @@ const FABERLOOM_INSTRUCTIONS = `# FaberLoom · reglas del espacio de trabajo
   un archivo en \`/tmp\` queda ilegible y obliga a repetir el trabajo.
 - Documentos y reportes (proformas, listados, informes) se construyen con datos del MCP;
   si piden formato, colores o plantilla, aplícalos sobre esos datos.
-- **Correo**: elige la fuente según lo que esté conectado, en este orden.
-  1. \`faberloom_mail_search\` (imprime el \`uid\` en cada línea) y \`faberloom_mail_read\`
-     (con ese \`uid\`): leen la conexión IMAP de **Conexiones**.
-  2. Si esa conexión no existe y la tool responde \`no hay un buzón IMAP configurado\`, el
-     buzón vive en un MCP de correo conectado (por ejemplo \`mcp__Hostinger-email__*\`): usa
-     \`folders_list\` para ver las carpetas, \`messages_search\` para buscar, \`messages_get\`,
-     \`messages_text\` o \`messages_source\` para leer y \`messages_attachment\` para adjuntos.
-     **No vuelvas a llamar** \`faberloom_mail_*\` en esa sesión después de ese error: cada
-     reintento gasta una llamada y no cambia el resultado.
+- **Correo**: usa siempre \`faberloom_mail_search\` y \`faberloom_mail_read\` primero.
+  1. \`faberloom_mail_search\` imprime el \`uid\` de cada mensaje y, cuando el buzón vive en un
+     MCP de correo, también su \`originId\`. \`faberloom_mail_read\` lee con ese \`uid\` o con ese
+     \`originId\`.
+  2. Las dos tools buscan solas la conexión IMAP de **Conexiones** y, si no hay, el MCP de
+     correo conectado (por ejemplo \`mcp__Hostinger-email__*\`). No repitas la búsqueda con las
+     tools del MCP ni llames \`account_current\`: devuelve un id de relleno. Solo si
+     \`faberloom_mail_*\` falla, usa \`messages_search\`, \`messages_text\` o
+     \`messages_attachment\` del MCP.
   3. Si no hay IMAP ni MCP de correo conectado, dilo; no inventes ni resumas de memoria.
+  4. Si la búsqueda avisa que no cubrió todo el buzón, dilo: no afirmes que no hay más.
   No adivines ni recorras uids en bucle. **No** llames a \`mwt_whoami\`,
   \`correo_mensaje_listar\`, \`expediente_buscar\`, \`cliente_listar\`, \`oc_listar\` ni a otras
   \`mcp__mwt__*\` para tareas de correo: solo contienen datos de negocio ya registrados y no

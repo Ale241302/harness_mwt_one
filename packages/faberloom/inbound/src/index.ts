@@ -217,10 +217,16 @@ export interface InboundReport {
   readonly accounts: readonly InboundAccountReport[]
 }
 
+/** One envelope a chat search reports, with the synthetic id an MCP message needs to be read. */
+export interface SearchedMessage extends ImapMessage {
+  /** Synthetic `mcp-mail:` origin id; absent for an IMAP message. */
+  readonly originId?: string
+}
+
 /** What one chatbot search reported: matches, account, and coverage. */
 export interface MailboxSearch {
   /** Matching envelopes, newest first. */
-  readonly messages: readonly ImapMessage[]
+  readonly messages: readonly SearchedMessage[]
   /** Connection the search ran against. */
   readonly connectionId: string
   /** Whether the search covered the whole mailbox. */
@@ -1201,7 +1207,13 @@ export class FaberLoomInbound extends Service {
     const connections = this.ctx.get('faberloomConnections')
     if (connections === undefined) throw new Error('faberloom: the connections service is not mounted')
     const credentials = await connections.imap(ownerId, connectionId)
-    if (credentials === undefined) throw new Error('faberloom: no hay un buzón IMAP configurado; añádelo en Conexiones')
+    if (credentials === undefined) {
+      // A mailbox that only exists on a mounted MCP server is read the same way
+      // the watcher reads it, so the chat does not need the server's tool names.
+      const viaMcp = connectionId === undefined ? await this.searchMcpMailboxes(ownerId, query, limit) : undefined
+      if (viaMcp !== undefined) return viaMcp
+      throw new Error('faberloom: no hay un buzón IMAP configurado; añádelo en Conexiones')
+    }
     const found = await searchMessages({
       host: credentials.host,
       port: credentials.port,
@@ -1216,6 +1228,65 @@ export class FaberLoomInbound extends Service {
       timeoutMs: this.config.timeoutMs ?? 15_000,
     })
     return { ...found, connectionId: credentials.id }
+  }
+
+  /**
+   * Search the owner's MCP mailboxes when the account has no IMAP connection.
+   *
+   * Only the headers are read: the message body is fetched on demand through
+   * `faberloom_mail_read` with the `originId` each match carries. The scan is
+   * bounded like the IMAP one, and the result says when the bound cut it short.
+   * @param ownerId - the owning identity.
+   * @param query - text every word of which must appear in the headers.
+   * @param limit - most envelopes returned.
+   * @returns the matches, or undefined when no mailbox was found.
+   */
+  private async searchMcpMailboxes(ownerId: string, query: string, limit: number): Promise<MailboxSearch | undefined> {
+    const registry = this.ctx.get('faberloomMcpRegistry')
+    if (registry === undefined) return undefined
+    const words = query.toLowerCase().split(/\s+/).filter(word => word.length > 0)
+    const cap = Math.max(1, Math.min(limit, 50))
+    const scanLimit = 200
+    const matches: SearchedMessage[] = []
+    let connectionId: string | undefined
+    let scanned = 0
+    let matched = 0
+    let complete = true
+    for (const server of await registry.list(ownerId)) {
+      if (!server.enabled) continue
+      let targets: readonly McpMailboxTarget[]
+      try {
+        targets = await mcpMailboxTargets(registry, ownerId, server.name)
+      } catch (error: unknown) {
+        this.ctx.logger.warn(`faberloom: mcp mailboxes of ${server.name} could not be searched: ${detailOf(error)}`)
+        continue
+      }
+      for (const target of targets) {
+        connectionId ??= mcpMailConnectionId(target.server, target.resourceId)
+        for (let page = 1; ; page += 1) {
+          const listed = await mcpMessagePage(registry, ownerId, target, page, MCP_PAGE_SIZE)
+          for (const entry of listed.entries) {
+            if (scanned >= scanLimit) break
+            scanned += 1
+            if (!entryMatches(entry, words)) continue
+            matched += 1
+            if (matches.length < cap) matches.push(searchedFromMcp(target, entry))
+          }
+          const lastPage = listed.totalPages !== null && page >= listed.totalPages
+          if (scanned >= scanLimit || listed.entries.length < MCP_PAGE_SIZE || lastPage) {
+            if (!lastPage) complete = false
+            break
+          }
+          if (page >= MCP_MAX_PAGES) {
+            complete = false
+            break
+          }
+        }
+      }
+    }
+    if (connectionId === undefined) return undefined
+    matches.sort((left, right) => timeOf(right.date) - timeOf(left.date))
+    return { messages: matches, connectionId, complete, scanned, total: null, matched }
   }
 
   private domain(): Promise<Domain<typeof inboundDomainSpec>> {
@@ -1248,6 +1319,38 @@ interface AccountProgress {
 /** The failure text of a caught value, whether it is an `Error` or not. */
 function detailOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/** Whether every word of the query appears in one listed envelope's headers. */
+function entryMatches(entry: McpMailEntry, words: readonly string[]): boolean {
+  if (words.length === 0) return true
+  const headers = [entry.from, entry.to, entry.cc, entry.subject]
+    .filter((value): value is string => value !== null)
+    .join(' ')
+    .toLowerCase()
+  return words.every(word => headers.includes(word))
+}
+
+/** One listed MCP envelope as a search result that carries the id needed to read it. */
+function searchedFromMcp(target: McpMailboxTarget, entry: McpMailEntry): SearchedMessage {
+  return {
+    uid: entry.uid,
+    messageId: entry.messageId,
+    from: entry.from,
+    to: entry.to,
+    cc: entry.cc,
+    subject: entry.subject,
+    date: entry.date,
+    references: null,
+    seen: false,
+    originId: mcpOriginId(target, entry.uid),
+  }
+}
+
+/** Epoch milliseconds of a header date; 0 when it carries none. */
+function timeOf(date: string | null): number {
+  const parsed = date === null ? Number.NaN : Date.parse(date)
+  return Number.isNaN(parsed) ? 0 : parsed
 }
 
 /**
