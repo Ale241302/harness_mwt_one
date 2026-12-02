@@ -229,17 +229,20 @@ function registerSurface(ctx: ClientContext): void {
       }
     })()
     const key = `faberloom.space.chat.v1.${spaceId}.${path ?? ''}`
-    const known = storage?.getItem(key) ?? null
     const toRef = (id: string): Parameters<typeof ctx.sessions.open>[0] => id as never
-    if (known !== null && ctx.sessions.binding(toRef(known))?.session !== undefined) {
-      ctx.sessions.open(toRef(known))
-      ctx.layout.openFloatConversation()
-      return
-    }
     void (async () => {
+      // Authority first, on every click: a cached session is reopened only when
+      // the host still grants the Space, and a denial creates nothing.
       const area = await viewRemote().openSpaceWorkspace(spaceId).catch(() => undefined)
-      const workspaceId = area?.ok === true ? area.value.workspaceId : null
-      const sessionId = await ctx.sessions.create(workspaceId === null ? {} : { workspaceId: workspaceId as never })
+      if (area?.ok !== true || area.value.workspaceId === null) return
+      const workspaceId = area.value.workspaceId
+      const known = storage?.getItem(key) ?? null
+      if (known !== null && ctx.sessions.binding(toRef(known))?.session !== undefined) {
+        ctx.sessions.open(toRef(known))
+        ctx.layout.openFloatConversation()
+        return
+      }
+      const sessionId = await ctx.sessions.create({ workspaceId: workspaceId as never })
       try {
         storage?.setItem(key, sessionId)
       } catch {
@@ -250,7 +253,7 @@ function registerSurface(ctx: ClientContext): void {
       await ctx.sessions.refresh().catch(() => undefined)
       const session = ctx.sessions.binding(toRef(sessionId))?.session
       if (session !== undefined) {
-        const title = area?.ok === true && area.value.title !== null ? area.value.title : t('spaces.chatTitle')
+        const title = area.value.title !== null ? area.value.title : t('spaces.chatTitle')
         await session.rename(`${t('spaces.chatTitle')}: ${title}`).catch(() => undefined)
       }
       ctx.sessions.open(toRef(sessionId))
