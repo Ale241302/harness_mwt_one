@@ -1,0 +1,270 @@
+/**
+ * The contextual menu of the v3 surfaces that outgrow the shared `V3Menu`: the
+ * card menu carries a click range and the mail row menu carries a footnote and a
+ * hover-revealed trigger. The row anatomy, the 320 px popover, the keyboard walk,
+ * the blocked row and the focus return match `v3/menu.tsx`; only the three
+ * differences above live here.
+ */
+import { useEffect, useId, useRef, useState } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
+import clsx from 'clsx'
+import { CheckGlyph, LockGlyph } from './v3/icons.tsx'
+import css from './surface-menu.module.css'
+
+/** One selectable row of the menu. */
+export interface SurfaceMenuRow {
+  readonly kind?: 'row'
+  readonly id: string
+  readonly label: string
+  /** Clicks the action costs; a range or a suffix is spelled by the locale. */
+  readonly count?: number | string
+  /** Neutral check drawn in the text color for a choice already recorded. */
+  readonly check?: 'neutral'
+  /** When present the row keeps its place, cannot run, and shows this line. */
+  readonly blockedReason?: string
+  readonly onSelect: () => void
+}
+
+/** A visual separator between groups. */
+export interface SurfaceMenuDivider {
+  readonly kind: 'divider'
+  readonly id: string
+}
+
+/**
+ * A flat group such as the reassign submenu: one label, its rows in the same
+ * popover, and a muted note under them. There is no nested menu, so a row costs
+ * the two gestures the brief prints.
+ */
+export interface SurfaceMenuGroup {
+  readonly kind: 'group'
+  readonly id: string
+  readonly label: string
+  /** Muted line under the group's rows, as B11 requires. */
+  readonly note?: string
+  readonly rows: readonly SurfaceMenuRow[]
+}
+
+/** Everything the menu can contain. */
+export type SurfaceMenuEntry = SurfaceMenuRow | SurfaceMenuDivider | SurfaceMenuGroup
+
+/** Props of the menu. */
+export interface SurfaceMenuProps {
+  /** Accessible name of the trigger, for example "Más acciones de la tarea". */
+  readonly label: string
+  /** Rows and dividers, in render order. */
+  readonly entries: readonly SurfaceMenuEntry[]
+  /** Which edge the popover aligns to; the queue uses the right edge. */
+  readonly align?: 'left' | 'right'
+  /** Muted line under the rows, as the mail row menu requires. */
+  readonly note?: string
+  /** Whether the trigger is painted; false keeps it in the tab order but hidden. */
+  readonly revealed?: boolean
+  /** Increment to open the menu from outside, as a long press does. */
+  readonly openSignal?: number
+  /** Called with the new open state. */
+  readonly onOpenChange?: (open: boolean) => void
+  /** Called with the row id after it runs, before the menu closes. */
+  readonly onSelect?: (id: string) => void
+}
+
+/** Narrow one entry to a selectable row. */
+function isRow(entry: SurfaceMenuEntry): entry is SurfaceMenuRow {
+  return entry.kind === undefined || entry.kind === 'row'
+}
+
+/** The rows of the menu in keyboard order: group rows follow their label. */
+function rowsInOrder(entries: readonly SurfaceMenuEntry[]): readonly SurfaceMenuRow[] {
+  return entries.flatMap(entry => (entry.kind === 'group' ? entry.rows : isRow(entry) ? [entry] : []))
+}
+
+/**
+ * Render a contextual menu.
+ * @param props.label - accessible name of the trigger.
+ * @param props.entries - rows and dividers.
+ * @param props.align - edge the popover aligns to.
+ * @param props.note - muted line under the rows.
+ * @param props.revealed - whether the trigger is painted.
+ * @param props.openSignal - outside request to open.
+ * @param props.onOpenChange - notified on every open and close.
+ * @param props.onSelect - called with the row id after it runs.
+ * @returns the trigger and, when open, the popover.
+ */
+export function SurfaceMenu({
+  label, entries, align = 'right', note, revealed = true, openSignal, onOpenChange, onSelect,
+}: SurfaceMenuProps) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const rowRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const menuId = useId()
+
+  const rows = rowsInOrder(entries)
+
+  const move = (next: boolean): void => {
+    setOpen(next)
+    onOpenChange?.(next)
+  }
+
+  const close = (): void => { move(false) }
+
+  const focusRow = (position: number): void => {
+    if (rows.length === 0) return
+    const wrapped = (position + rows.length) % rows.length
+    rowRefs.current[wrapped]?.focus()
+  }
+
+  useEffect(() => {
+    if (openSignal === undefined || openSignal === 0) return
+    setOpen(true)
+    onOpenChange?.(true)
+  }, [openSignal])
+
+  useEffect(() => {
+    if (!open) return
+    if (rows.length === 0) return
+    rowRefs.current[0]?.focus()
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (menuRef.current?.contains(target) === true) return
+      if (triggerRef.current?.contains(target) === true) return
+      move(false)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => { document.removeEventListener('pointerdown', onPointerDown) }
+  }, [open])
+
+  const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      move(true)
+    }
+  }
+
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      close()
+      triggerRef.current?.focus()
+      return
+    }
+    if (event.key === 'Tab') {
+      close()
+      return
+    }
+    const active = document.activeElement
+    const current = rowRefs.current.findIndex(row => row === active)
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      focusRow(current + 1)
+      return
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      focusRow(current <= 0 ? rows.length - 1 : current - 1)
+      return
+    }
+    if (event.key === 'Home') {
+      event.preventDefault()
+      focusRow(0)
+      return
+    }
+    if (event.key === 'End') {
+      event.preventDefault()
+      focusRow(rows.length - 1)
+      return
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      const row = active instanceof HTMLButtonElement ? active : null
+      if (row === null || row.getAttribute('aria-disabled') === 'true') return
+      event.preventDefault()
+      row.click()
+    }
+  }
+
+  // Rows are numbered in render order, so a group's rows share one roving
+  // focus with the rows around it and every arrow lands on the next visible row.
+  let rowCursor = 0
+  const rowNode = (row: SurfaceMenuRow): ReactNode => {
+    const at = rowCursor
+    rowCursor += 1
+    const blocked = row.blockedReason !== undefined
+    return (
+      <button
+        key={row.id}
+        ref={(node) => { rowRefs.current[at] = node }}
+        type="button"
+        role="menuitem"
+        className={blocked ? clsx(css.row, css.blocked) : css.row}
+        aria-disabled={blocked}
+        data-check={row.check}
+        onClick={() => {
+          if (blocked) return
+          row.onSelect()
+          onSelect?.(row.id)
+          close()
+        }}
+      >
+        <span className={css.label}>
+          {row.check === 'neutral' ? <CheckGlyph className={css.check} /> : null}
+          {blocked ? <LockGlyph className={css.lock} /> : null}
+          {row.label}
+        </span>
+        {row.count === undefined ? null : <span className={css.count}>{row.count}</span>}
+        {row.blockedReason === undefined ? null : <span className={css.reason}>{row.blockedReason}</span>}
+      </button>
+    )
+  }
+
+  return (
+    <div className={css.wrap}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={revealed ? css.trigger : clsx(css.trigger, css.hidden)}
+        data-revealed={revealed ? 'true' : 'false'}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => { move(!open) }}
+        onKeyDown={onTriggerKeyDown}
+      >
+        <span aria-hidden="true">⋯</span>
+      </button>
+      {!open ? null : (
+        <div
+          ref={menuRef}
+          id={menuId}
+          className={clsx(css.menu, align === 'left' ? css.left : css.right)}
+          role="menu"
+          aria-label={label}
+          onKeyDown={onMenuKeyDown}
+        >
+          {entries.map((entry) => {
+            if (entry.kind === 'divider') return <div key={entry.id} className={css.divider} role="separator" />
+            if (entry.kind === 'group') {
+              return (
+                <div key={entry.id} className={css.group} role="group" aria-label={entry.label}>
+                  <p className={css.groupLabel} aria-hidden="true">
+                    {entry.label}
+                    <span> ›</span>
+                  </p>
+                  {entry.rows.map(row => rowNode(row))}
+                  {entry.note === undefined ? null : <p className={css.groupNote}>{entry.note}</p>}
+                </div>
+              )
+            }
+            return rowNode(entry)
+          })}
+          {note === undefined ? null : <p className={css.note}>{note}</p>}
+        </div>
+      )}
+    </div>
+  )
+}

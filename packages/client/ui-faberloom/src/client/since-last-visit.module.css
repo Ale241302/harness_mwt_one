@@ -1,0 +1,91 @@
+/* "Since your last visit" band (F19). Tokens only; three groups stay on one row. */
+
+.band {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.title {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+  white-space: nowrap;
+}
+
+.groups {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.group {
+  min-height: var(--dsw-control-hit-target);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-link);
+  font: var(--dsw-font-control);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.group:hover {
+  color: var(--dsw-alias-brand-primary);
+}
+
+.group:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+
+.group[aria-busy='true'] {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.empty {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+.partial {
+  margin: 0;
+  color: var(--dsw-alias-state-warn-primary);
+  font: var(--dsw-font-caption);
+}
+
+/* The phone keeps each group usable without cutting its label or its target. */
+@media (max-width: 560px) {
+  .band,
+  .groups {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .group {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .group {
+    transition: border-color 120ms ease-out;
+  }
+}

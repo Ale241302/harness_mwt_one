@@ -9,13 +9,14 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-This package carries elective autonomy and CEO signatures. It registers the `ctx.faberloomAccess` host service: a grant authorizes one action for one owner, agent, and context, and a signature authorizes a tenant's protected action types — money, inventory, and external shipments — before approval.
+This package carries elective autonomy and CEO signatures. It registers the `ctx.faberloomAccess` host service: a grant authorizes one action for one owner, agent, and context, and a signature authorizes a tenant's protected action types — money, inventory, and external shipments — before approval. It also exports `FaberLoomSearch`, the authority check behind `Ctrl+K`, which authorizes every candidate before materializing its title, fragment, or count.
 
 ## Table of Contents
 
 - [Use this package](#use-this-package)
 - [Configuration](#configuration)
 - [CEO signatures](#ceo-signatures)
+- [Ctrl+K search](#ctrl-k-search)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 - [Dev Note](#dev-note)
@@ -64,6 +65,17 @@ A signature record is stored per signing act, scoped to one tenant: `tenantId`, 
 A signature is repeatable: it authorizes every approval of a covered action type until it expires or is revoked. §7.4 states no single use, so consuming a signature for one approval does not weaken it for the next, and one signature can authorize the whole batch behind a set of approvals. `requireSignature` reads the current snapshot; a revocation that lands after the check does not revoke an approval the caller already made.
 
 Expiry is evaluated at the instant of each check, and a signature expires at its own `expiresAt` instant. `active` records revocation only.
+
+-----
+
+<a id="ctrl-k-search"></a>
+## Ctrl+K search
+
+`FaberLoomSearch` is the authority check behind `Ctrl+K`. It takes the requester — owner, company, the Spaces it may open, the acting agent, and the admin flag — plus a phrase, and returns five groups: `ACCIONES`, `TAREAS` (labelled "Tareas y correos"), `ARCHIVOS`, `SESIONES`, and `CONFIGURAR`.
+
+Every candidate passes the authority check before `materialize` runs, so a foreign resource yields no title, no fragment, and no count. A resource the requester cannot open is absent from the results and the counts; a known action whose grant is missing keeps its place with `blocked.reason`, and opening it answers `BLOCKED`. `open` revalidates and answers `REVOKED` with a typed code when access was withdrawn after the search. Recent queries are filed per owner, company, and acting agent, and are re-filtered against current authority on read.
+
+Surfaces contribute candidates through `SearchCatalog`. `sessionSearchCatalog` composes `ctx.sessionQuery` and folds a Session title only after its Space passes; `spaceFileCatalog` asks only for the Spaces the requester may open. The search never executes an action: `open` returns the destination (`P13` with `Decidir`, `P03`, a view) for the caller to route to.
 
 -----
 

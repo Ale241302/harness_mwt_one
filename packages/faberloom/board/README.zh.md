@@ -63,12 +63,19 @@ kind: "package-reference"
 命令通过一次 `KvTable.update` 变换修改，因此状态变更与审计事件在同一条记录中提交：
 
 - `setSeverity(writer, id, severity, source, confidence, expectedRowVersion?)`
+- `reviewPending(writer, { limit? })`
 - `saveEdits(writer, id, { expectedRowVersion, baseVersion, changes })`
 - `approve(writer, id, { expectedRowVersion, expectedArtifactVersion, expectedArtifactHash, confirmations? })`
 - `approveWithEdits(writer, id, approval + edits)`
 - `discard(writer, id, { expectedRowVersion, reason, note? })`
 - `resolveCandidate(writer, id, candidateId, candidateHash, 'adopt' | 'keep')`
-- `assignWorkspace(writer, id, workspaceId)`
+- `assignWorkspace(writer, id, workspaceId, { expectedRowVersion? })`
+- `setReminder(writer, id, at | null, expectedVersion)`
+- `assignWorkspaceBatch(writer, rows)`
+- `reviewTogether(writer, ids)`、`decideReviewRow(writer, id, input)`
+- `createFromEntry(writer, input)`
+- `archiveItem(writer, id, reason?)`、`restoreItem(writer, id)`、`listArchived(actor, filter?)`
+- `suspendForIncident(writer, id, incidentKey, reason)`、`releaseIncident(writer, id)`
 - `events(actor, id)`
 
 `approve` 要求已确认严重性，并拒绝待处理候选、过期条目或与当前不一致的版本/哈希。它写入绑定到所批准版本与哈希的 `approvalEvidence`；已存储行的证据缺失或不再匹配时，读取结果为 `PENDIENTE_CRITERIO`，并带有 `staleReason: APPROVAL_UNVERIFIED`，因此复制、恢复或手工编辑的批准需要新的人工决定。字段出现之前批准的行没有证据，升级后需要重新校验一次。试点中批准绝不发送外部效果。`saveEdits` 与 `discard` 拒绝处于 `ITERANDO` 或已关闭的条目，`discard` 还拒绝 `DESCONOCIDO`；面板隐藏这些控件，而由服务对 MCP 与智能体调用者强制实施。旧的 `review`、`submitRevision`、`reopen`、`requestData`、`fail` 与 `complete` 仍作为现有面板的别名保留；`review` 批准时必须提供产物哈希，因此调用者批准的正是它看到的内容，`fail(writer, id, 'DESCONOCIDO')` 记录未确认的效应。
@@ -76,6 +83,18 @@ kind: "package-reference"
 `assignWorkspace(writer, id, workspaceId)` 为目标空间重新计算条目的业务键（键绑定空间，§2.1），要求目标空间位于 actor 的租户内（`NO_ACCESS`）且服务于条目的账户（`ACCOUNT_MISMATCH`），并返回 `BoardAssignment`：活跃条目，以及冲突转移给它的草稿。与另一个同键活跃条目冲突时，可替代的对等条目被关闭；对 `ITERANDO`、`EJECUCION_PENDIENTE` 或 `DESCONOCIDO` 的对等条目则把产物作为候选转移过去，并打开该条目（W-87、W-88）。被关闭条目的草稿 —— 它链接的迭代草稿与它的行内编辑草稿 —— 转移到活跃条目，并标记写入时所依据的版本与指向其来源条目的 `transferredFrom`，因此面板可以把它们作为“在更早版本上完成的工作”提供出来（W-98）。`transferredDrafts(actor, id)` 列出它们；来源键无法归属到该条目的行、或目标键已被占用的行，保持原位而不是猜测。`recoverTransferredDraft` 把其中列出的一个草稿变为活跃尝试的草稿，因此接收条目可以继续该工作，而不只是比较它（W-98）。
 
 `submitProposal(writer, proposal)` 接收七个业务字段 —— `archivo`、`versionBase`、`cambio`、`motivo`、`evidencia`、`claveCliente` 与 `title` —— 并以 `PROPOSAL_AUTHORITY_FIELD` 或 `PROPOSAL_FIELD_UNKNOWN` 拒绝其它所有键，包括 `ownerId`、`companyId`、`spaceId`、`state` 与任何批准字段。命名空间由租户、owner、空间与客户端键组成，并以可读形式出现在 `sourceRef`；空间槽位属于身份的一部分，但本增量中保持 `null`，因为七个字段不携带空间，后续批次会从已验证引用派生它。条目 id 由该命名空间派生，因此两个进程收到同一提案时写入同一行，`idem`/`bkey` 声明是持久的。完全相同的重试返回 `{ recibida: true, id }`；同一键上的不同内容，或已持有该业务键的活跃条目，返回 `PROPOSAL_CONFLICT` 且不触碰第一行。条目以 `PENDIENTE_CRITERIO` 进入，不携带效应，其产物类型在 `classify.ts` 中有自己的 LOW 严重性与 N2 允许字段规则。
+
+### 原始范围之外（W3.6）
+
+W3.6 打开的七块画布中有四块背后有服务端，每一块都保留自己的权限：提醒是一个人自己的时刻，空间确认是逐行的决定，共同复核一次只决定一个条目，入口只创建一次。
+
+`setReminder(writer, id, at | null, expectedVersion)` 把提醒存进 `reminderAt`，与 `dueAt` 分开，并且不改动其它任何东西：不改期限、严重度、状态、空间、批准或效应。它要求调用方读到的行版本（`STALE_ROW`），以 `REMINDER_BLOCKED` 拒绝已挂起或已归档的条目，以 `REMINDER_INVALID` 拒绝不是时刻的值，`null` 则移除提醒。一条 `set_reminder` 事件记录先前的值、新的值与操作者。只有当存储的时刻指向服务端提交的版本时，条目才把 `reminderConfirmed` 报为 true，因此客户端在答复之前画出的值读作未确认。
+
+`assignWorkspaceBatch(writer, rows)` 为一个空间分配多个条目，并为每个请求行返回一个 `WorkspaceBatchRow` —— `applied`、`conflict`、`blocked`、`stale` 或 `denied` —— 每个都带有类型化原因（`SPACE_SIGNAL_CONFLICT`、`ITEM_SUSPENDED`、`ITEM_CLOSED`、`ROW_STALE`、`ROW_REFUSED`、`ROW_NOT_VISIBLE`）。每行比较自己的 `expectedVersion`，因此被另一个手势移动的行是 `stale` 而不会被覆盖；客户端信号与目标空间矛盾的行是 `conflict`，两个信号都被写出且不应用，其余行继续；actor 无权写入的行是 `denied`，只出现在 `rows` 中，因为 `WorkspaceBatchResult` 只统计 applied、conflicted、blocked 与 stale，没有 denied 计数。应用一行通过 `assignWorkspace` 写入它的 `spaceId`，不创建规则、来源或未来分配。
+
+`reviewTogether(writer, ids)` 返回 `ReviewTogetherRow`，每行有自己的状态 —— `blocked`、`warning`、`pending-verification` 或 `ready` —— 以及警告行必须确认的疑点、它自己的允许/跳过决定，和批准必须写明的行版本、产物版本与哈希。`decideReviewRow(writer, id, { decision, confirmWarning?, reason? })` 只决定一行：批准复用 `approve` 并带上那些版本，被阻塞的行以 `REVIEW_ROW_BLOCKED` 拒绝，警告在 `confirmWarning` 为 true 之前以 `REVIEW_WARNING_UNCONFIRMED` 拒绝，跳过写入 `review_results` 且不触碰条目。模型不携带任何整体决定：`approveBulk` 仍是 `bulkApprovalEnabled` 背后的独立 §6.4 路径，不能从共同复核到达。
+
+`createFromEntry(writer, input)` 从邮件线索、通知或手写标题创建一个订单或一个空间。手势身份来自来源实际携带的内容 —— 显式 `gestureId`，其次是来源引用，再次是标题 —— 并在条目或空间存在之前写入 `entry_gestures`，因此重复提交返回第一个结果且 `created: false`，而已存储但写入未完成的手势以 `ENTRY_IN_PROGRESS` 拒绝。没有引用的来源记录 `origin.ref: null`，`sourceRef` 保持为空，而不是编造一个。从邮件创建的空间只带标题与 `inheritContext: false`，没有成员、没有来源、没有智能体权限、没有文件，因为读取一封邮件并不决定这些。
 
 ### 校验（E12）
 
@@ -237,6 +256,9 @@ kind: "package-reference"
 - **过期的尝试是派生出来的，不会被重写** — 直到下一条写条目的命令之前，记录仍保留 `ITERANDO` 与其草稿键，因此直接读取原始行的读者看到的仍是服务已经报告为已暂停的锁。
 - **候选仍可在尝试之外被解决** — `resolveCandidate` 不检查迭代锁，因此在尝试期间采纳会移动版本，随后该尝试以 `ITERATION_STALE` 拒绝，而不是覆盖它。
 - **服务之外没有迭代表面** — 迭代的 MCP 工具与 Remote 方法不属于本包，因此面板只能通过主机服务调用这些命令。
+- **从入口创建还没有面板调用方** — 提醒、空间批量与共同复核通过 `faberloom-view` 的 Remote 到达面板；`createFromEntry` 仍只能通过 `ctx.faberloomBoard` 到达，因为面板的手动条目与邮件条目经由主机已有的行与空间路径创建。
+- **入口手势与复核跳过从不清理** — `entry_gestures` 与 `review_results` 随使用增长，没有清扫器删除它们；一次跳过是每个 actor 每个条目一行，而手势行会在租户的整个生命周期内保留。
+- **提醒不是期限** — `setReminder` 存自己的时刻，绝不移动 `dueAt`；想改条目期限的调用方使用它已有的期限，而 board 不提供重写 `dueAt` 的命令。
 
 未发布 invariant companion，因为该服务不暴露其单元测试尚未断言的独立观测。
 

@@ -836,7 +836,29 @@ Cada ola usa la misma checklist canónica de §10. Las pruebas y los casos se to
 
 ### 9.2 · E3 · Mesa que prioriza
 
-**W3.1 · Prioridad y «desde tu última visita».** Objetivo: prioridad 1–10 con motivo, base y cobertura; tres destinos de «desde tu última visita». Superficies: `board`, `view`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `antislop-ui`, `test-driven-development`. Pruebas: M02, M03, M05–M10, M12–M14, M16–M19; CA-28; A11, A17, A18, A20. Evidencia: captura de la Mesa con la prioridad y su motivo; lista de nuevas, resueltas y cambio de prioridad; vuelta a la Mesa sin perder estado. Cierra si la prioridad no es un número decorativo y los tres destinos abren su lista.
+**W3.1 · Prioridad y «desde tu última visita».** Objetivo: prioridad 1–10 con motivo, base y cobertura; tres destinos de «desde tu última visita». Superficies: `board`, `view`, `ui-faberloom`. Agente: `faberloom-learning` + `faberloom-ui`. Skills: `frontend-ui-engineering`, `antislop-ui`, `test-driven-development`. Pruebas: CA-28; A11, A17, A18, A20; las cláusulas de M05, M12, M16 y M19 que las superficies de E3 ejercen de punta a punta (`mesa-e3.spec.ts`, `mesa-acceptance.spec.ts`). Evidencia: captura de la Mesa con la prioridad y su motivo; lista de nuevas, resueltas y cambio de prioridad; vuelta a la Mesa sin perder estado. Cierra si la prioridad no es un número decorativo y los tres destinos abren su lista.
+
+**Reencuadre de W3.1 (2-dic-2026, aprobado por el CEO).** La ola se cierra por su objetivo real, no por la lista de resultados M02–M19 que el contrato heredó de §11. Cada resultado M queda en la ola que posee la capacidad que lo hace posible; E3 demuestra hoy las cláusulas que sus superficies ejercen. No se baja ningún umbral: el resultado viaja entero, con dueño y condición de cierre, y ninguna ola lo declara cumplido sin su prueba. La auditoría estricta está en `evidence/W3/M02-M19.md`; la firma de excepciones, en `evidence/W3/aplicabilidad.md`.
+
+| Resultado | Qué demuestra E3 hoy | Capacidad que falta | Se cierra en |
+|---|---|---|---|
+| M02 | Nada: no hay recordatorio ni bandeja | `reminderAt` de lectura y escritura; bandejas Decidir/Hacer/Esperando y filtro «Lo mío» | E4 · W4.2, dueño `faberloom-learning` |
+| M03 | Nada: una fila es un artefacto | Identidad de obligación (`obligationId`, recurso, predicado, episodio) y pedido principal por proyección | E4 · W4.1, dueño `faberloom-learning` |
+| M05 | Dos referencias fiscales no se colapsan y se archivan por separado | Atribución pendiente de una alerta ambigua y relación por PO compartida | E5 · W5.4, dueño `faberloom-learning` |
+| M06 | Nada: no hay resumen con miembros | Miembros, cobertura y pedido «por confirmar» de un resumen | E5 · W5.1, dueño `faberloom-learning` |
+| M07 | Nada: `revalidate` solo marca staleness de aprobación | Revalidación por condición de negocio y los cuatro resultados | E5 · W5.3, dueño `faberloom-learning` |
+| M08 | Nada: depende de M03 y M07 | Obligaciones independientes que el avance no resuelve | E5 · W5.3, dueño `faberloom-learning` |
+| M09 | Un fallo de lectura se informa y no se presenta como lista válida | `NO_VERIFICABLE`, lista parcial y fecha de la última lectura por fuente | E6 · W6.1, dueño `faberloom-learning` |
+| M10 | Archivo recuperable, restauración y descarte distinto de archivo | Revisión conjunta de nueve propuestas con resultado por elemento y versión de archivo | E5 · W5.1, dueño `faberloom-ui` + `faberloom-learning` |
+| M12 | Ajuste separado y versionado, orden por prioridad efectiva, sin espacio que no supera a críticas, «sin puntaje» visible | Ajuste que sobrevive a una reingesta y orden incompleto proyectado en la Mesa | E4 · W4.1, dueño `faberloom-learning` |
+| M13 | Conflicto sin elegir lado, revocación y borradores conservados | Señales simultáneas de Marluvas y Tecmater que exigen confirmación | E5 · W5.3, dueño `faberloom-learning` |
+| M14 | `proforma.separation` y contradicción que exige confirmación | Control independiente de empresa, espacio, cuenta y fabricante al aprobar | E5 · W5.1, dueño `faberloom-learning` |
+| M16 | `NO_SPACE`, reintento tras conciliar y estados de ejecución visibles con su candidato | Archivo bloqueado cuando el efecto es desconocido | E4 · W4.2, dueño `faberloom-learning` |
+| M17 | Un solo efecto, timeout por confirmar y conciliación del mismo resultado | Consulta sin conexión, última lectura con fecha y cobertura, filtro y posición conservados | E6 · W6.1, dueño `faberloom-learning` |
+| M18 | Nada: no hay recuento canónico | Recuento canónico con cobertura y estado estimado/no disponible | E5 · W5.4, dueño `faberloom-learning` |
+| M19 | Primera visita sin ceros, miembros de N/M/K, resolución por estado sin archivo y visita durable | Una lectura fallida que no avanza la base, por fuente | E4 · W4.1, dueño `faberloom-learning` |
+
+La cláusula que E3 sí ejerce se prueba en `mesa-e3.spec.ts` y `mesa-acceptance.spec.ts`; la que depende de una capacidad ausente no se simula. El registro `requirements.e3.json` mueve cada M a su entrega y ola, y `control.py` exige que figure en el inventario de aplicabilidad.
 
 **W3.2 · Menús ⋯, Vista y filtro, navegación y volumen.** Objetivo: una acción a la vista y el resto en el menú del elemento; la vista y el filtro no pierden el foco; la cola grande se puede usar. Superficies: `ui-faberloom`, `view`, `board`. Agente: `faberloom-ui`. Skills: `ui-ux-pro-max`, `impeccable`, `antislop-layoutmobile`, `faberloom-appearance-gate`. Pruebas: CA-05, CA-07, CA-15, CA-18, CA-20, CA-22, CA-26, CA-27; CA-33; B1, B2, B6, B7. Evidencia: captura del menú de tarjeta, de fila y del espacio; conteo de clics; recorrido de teclado; captura de la cola con carga de 60. Cierra si ningún menú agrega una acción que el brief no nombra y el foco vuelve a la tarjeta.
 
@@ -913,10 +935,10 @@ Se copia en el acta de cada ola. Sin todos los puntos, el estado no es `CLOSED`.
 |---|---|---|---|---|
 | E1 | A01–A07, A09–A10, A13–A15, A21 si aplica, A12 grave; A25/A26 por capacidad | M01, M04, M11, M15, M20 y tramos de M05, M06, M10, M14 | T01, T02, T10 negativo, Q04 y tramos locales de Q01, Q06, Q07 | CA-09, CA-10; tramos de CA-11, CA-03, CA-16, CA-25, CA-29, CA-37; CA-01, CA-02, CA-08 y CA-23 en cada entrega |
 | E2 | A02, A05, A07, A13–A15, A25 pertinentes | — | T11, T12 persistencia e idempotencia, Q05 | CA-01, CA-02, CA-08, CA-23 |
-| E3 | A11, A17, A18, A20; A25/A26 por capacidad | M02, M03, M05–M10, M12–M14, M16–M19 | — | CA-03, CA-05, CA-06, CA-07, CA-11, CA-13, CA-15, CA-16, CA-18, CA-20, CA-22, CA-26, CA-27, CA-28, CA-33, CA-36, CA-37 C-2 |
-| E4 | A08, A12 completa, A16, A19 | — | — | CA-04 certeza, CA-34 tramo |
-| E5 | A22–A29 | — | — | CA-14, CA-17, CA-25, CA-31, CA-32, CA-34 tramo |
-| E6 | — | — | T03, T05, T07–T10, T12; Q01–Q03, Q06, Q07 | CA-12, CA-34 cierre |
+| E3 | A11, A17, A18, A20; A25/A26 por capacidad | Cláusulas de M05, M12, M16 y M19 que la Mesa de E3 ejerce; M02, M03, M06–M10, M13, M14, M17, M18 viajan con su ola y constan en `evidence/W3/aplicabilidad.md` | — | CA-03, CA-05, CA-06, CA-07, CA-11, CA-13, CA-15, CA-16, CA-18, CA-20, CA-22, CA-26, CA-27, CA-28, CA-33, CA-36, CA-37 C-2 |
+| E4 | A08, A12 completa, A16, A19 | M02, M03, M12, M16, M19 | — | CA-04 certeza, CA-34 tramo |
+| E5 | A22–A29 | M05, M06, M07, M08, M10, M13, M14, M18 | — | CA-14, CA-17, CA-25, CA-31, CA-32, CA-34 tramo |
+| E6 | — | M09, M17 | T03, T05, T07–T10, T12; Q01–Q03, Q06, Q07 | CA-12, CA-34 cierre |
 | E7 | A30, A31 | — | Q11.1–Q11.10 | CA-19, CA-24, CA-30, CA-35 |
 
 **Pruebas de UI, además de las de producto.** N1–N10; A1–A9; contraste; teclado; foco; 1440/1024/390; zoom 200 %; claro/oscuro; consola; red; `prefers-reduced-motion`; referencias sin cortar a 375 px.

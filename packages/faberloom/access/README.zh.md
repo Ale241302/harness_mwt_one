@@ -9,13 +9,14 @@ kind: "package-reference"
 
 ## 概述
 
-此包承载选择性自主与 CEO 签名。它注册 `ctx.faberloomAccess` 主机服务：授权针对一位所有者、一个智能体和一个上下文放行一项操作，签名则在审批之前放行某租户的受保护操作类型——资金、库存与外部发运。
+此包承载选择性自主与 CEO 签名。它注册 `ctx.faberloomAccess` 主机服务：授权针对一位所有者、一个智能体和一个上下文放行一项操作，签名则在审批之前放行某租户的受保护操作类型——资金、库存与外部发运。它还导出 `FaberLoomSearch`，即 `Ctrl+K` 背后的权限检查：每个候选在产生标题、片段或计数之前先通过授权。
 
 ## 目录
 
 - [使用此包](#use-this-package)
 - [配置](#configuration)
 - [CEO 签名](#ceo-signatures)
+- [Ctrl+K 搜索](#ctrl-k-search)
 - [模型体验](#model-experience)
 - [已知限制与后续工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
@@ -64,6 +65,17 @@ kind: "package-reference"
 签名可重复使用：在其到期或被撤销之前，它放行该操作类型的每一次审批。§7.4 未规定单次使用，因此为一次审批使用签名不会削弱其后的审批，一个签名可覆盖同一组审批背后的整个批次。`requireSignature` 读取当前快照；检查之后才落地的撤销不会回溯取消调用方已做出的审批。
 
 到期在每次检查的时间点判定，签名在其自身 `expiresAt` 时刻到期。`active` 只记录撤销。
+
+-----
+
+<a id="ctrl-k-search"></a>
+## Ctrl+K 搜索
+
+`FaberLoomSearch` 是 `Ctrl+K` 背后的权限检查。它接收请求者——所有者、公司、可打开的 Space、当前智能体与管理员标记——以及一段短语，返回五个分组：`ACCIONES`、`TAREAS`（标签为「Tareas y correos」）、`ARCHIVOS`、`SESIONES` 与 `CONFIGURAR`。
+
+每个候选在 `materialize` 运行之前先通过权限检查，因此外部资源不产生标题、片段或计数。请求者无法打开的资源不会出现在结果与计数中；已知但缺少授权的操作保留原位并带有 `blocked.reason`，打开时回答 `BLOCKED`。`open` 会重新校验；若搜索之后权限被撤销，则以类型化代码回答 `REVOKED`。最近查询按所有者、公司与当前智能体归档，并在读取时按当前权限重新过滤。
+
+各界面通过 `SearchCatalog` 贡献候选。`sessionSearchCatalog` 组合 `ctx.sessionQuery`，只在其 Space 通过之后才折叠会话标题；`spaceFileCatalog` 只向请求者可打开的 Space 索取文件。搜索从不执行操作：`open` 返回目标（`P13` 与 `Decidir`、`P03`、某个视图），由调用方负责跳转。
 
 -----
 

@@ -1,0 +1,216 @@
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-ui-body);
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The notice strip above the Mesa: one line, so it never competes with a card. */
+.dense {
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.dense .body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.dense .mark {
+  align-self: center;
+  margin-top: 0;
+}
+
+.dense .text {
+  flex: 0 1 auto;
+}
+
+.dense .where::before {
+  content: '·';
+  margin-right: 6px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.word {
+  color: inherit;
+  font-weight: 600;
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.where {
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+.actions {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.actionWrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.action {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 6px;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-control);
+  cursor: pointer;
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.filled {
+  border-color: var(--dsw-alias-button-primary-fill);
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+
+.link {
+  border-color: transparent;
+  padding: 0 4px;
+  color: var(--dsw-alias-label-secondary);
+  text-decoration: underline;
+}
+
+.blocked {
+  color: var(--dsw-alias-label-tertiary);
+  cursor: default;
+}
+
+.lock {
+  margin-right: 4px;
+  font-size: 11px;
+}
+
+.reason {
+  max-width: 220px;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+.blockedLine {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.chip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-business-tertiary, var(--dsw-alias-bg-layer-2));
+  color: var(--dsw-alias-state-business-primary, var(--dsw-alias-label-secondary));
+  font: var(--dsw-font-caption);
+  white-space: nowrap;
+}
+
+.grave {
+  border-color: var(--dsw-alias-state-error-primary);
+  background: var(--dsw-alias-interactive-bg-hover-danger);
+}
+
+.grave .mark,
+.error .mark {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.warn {
+  border-color: var(--dsw-alias-state-warn-primary);
+  background: var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-bg-layer-1));
+}
+
+.warn .mark {
+  color: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warn-primary));
+}
+
+.verify {
+  border-color: var(--dsw-alias-state-warn-primary);
+  background: var(--dsw-alias-state-warn-tertiary, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-state-warn-label, var(--dsw-alias-label-primary));
+}
+
+.verify .mark,
+.amber .mark {
+  color: var(--dsw-alias-state-warn-primary);
+}
+
+.amber {
+  border-color: var(--dsw-alias-state-warn-primary);
+}
+
+.success {
+  border-color: var(--dsw-alias-state-success-primary);
+}
+
+.success .mark {
+  color: var(--dsw-alias-state-success-primary);
+}
+
+.neutral .mark {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.error {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+
+@media (max-width: 720px) {
+  .banner {
+    flex-wrap: wrap;
+  }
+
+  .actions {
+    width: 100%;
+    justify-content: flex-start;
+    margin-left: 26px;
+  }
+}
+
+/* Touch: every action keeps a 44 px target even though the banner is one line. */
+@media (pointer: coarse) {
+  .action {
+    min-height: 44px;
+  }
+}

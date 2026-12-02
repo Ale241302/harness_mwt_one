@@ -194,8 +194,10 @@ describe('W1.6 overview serves the deduplicated Mesa', () => {
     const overview = await view.overview()
 
     expect(overview.board.map(card => [card.id, card.spacePending])).toEqual([
-      ['nuevo', false],
+      // A Space-less item ranks above any severity (priorityRank 5, M03), so the
+      // row that still needs routing leads the queue.
       ['sin-espacio', true],
+      ['nuevo', false],
     ])
   })
 

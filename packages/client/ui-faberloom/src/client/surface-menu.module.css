@@ -1,0 +1,184 @@
+/** Surface menu skin: the v3 anatomy at the same 320 px, with the mail footnote. */
+
+.wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-control);
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+
+/* The mail row hides the trigger until the pointer, the keyboard or the reader
+   reaches it; the element keeps its tab stop, so the menu is always reachable. */
+.hidden {
+  opacity: 0;
+}
+
+.hidden:focus-visible,
+.hidden[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.trigger:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-3);
+  box-shadow: var(--dsw-shadow-lv2);
+}
+
+.right {
+  right: 0;
+}
+
+.left {
+  left: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-ui-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lock {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.count {
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.blocked {
+  color: var(--dsw-alias-label-tertiary);
+  cursor: default;
+}
+
+.blocked:hover {
+  background: none;
+}
+
+.reason {
+  grid-column: 1 / -1;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+.divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.note {
+  margin: 0;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+/* A flat group such as the reassign rows: same popover, no nested menu. */
+.group {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0 4px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.groupLabel {
+  margin: 0;
+  padding: 8px 10px 2px;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-caption);
+  font-weight: 600;
+}
+
+.groupNote {
+  margin: 0;
+  padding: 4px 10px 2px;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+/* Neutral check: the text color, never the success color. */
+.check {
+  flex: none;
+  color: currentColor;
+}
+
+
+/* Touch: the trigger keeps a 44 px hit target even though the glyph is small. */
+@media (pointer: coarse) {
+  .trigger {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger {
+    transition: none;
+  }
+}

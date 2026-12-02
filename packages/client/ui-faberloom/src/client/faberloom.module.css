@@ -3278,6 +3278,35 @@
   min-height: calc(100vh - 300px);
 }
 
+/* Foco reads one card at a time: the detail alone, no rail. */
+.mesaFocoSingle {
+  display: block;
+  min-height: calc(100vh - 300px);
+  outline: none;
+}
+
+/* Por espacio groups the same cards under the Space they belong to. */
+.mesaSpaceGroups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.mesaSpaceGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 760px;
+}
+
+.mesaSpaceGroupTitle {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-panel-label);
+}
+
 .mesaQueue {
   position: sticky;
   top: 0;
@@ -3410,6 +3439,20 @@
   border-radius: 1px;
   background: currentColor;
   opacity: 0.45;
+}
+
+.mesaPriorityScore {
+  display: inline-flex;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 6px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 4px;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 .mesaSeverity[data-severity='HIGH'] {

@@ -36,10 +36,37 @@ import { lookClassName, nextLook, readStoredLook, writeStoredLook, type LookId }
 import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
 import { alternateImageHost, emailBaseUrl, emailRemoteImages, resolveEmailImages, sanitizeEmailHtml } from './safe-email.ts'
 import { EmailBodyEditor } from './email-body-editor.tsx'
+import { PriorityScale } from './PriorityScale.tsx'
+import { SinceLastVisit } from './SinceLastVisit.tsx'
+import { SurfaceMenu, type SurfaceMenuEntry, type SurfaceMenuGroup } from './surface-menu.tsx'
+import { MesaFilterTags, MesaViewControl, type MesaViewOption } from './mesa-view.tsx'
+import { MesaQueue } from './mesa-queue.tsx'
+import { V3NoticeBanners, type NoticeBannerLabels, type NoticeRoute } from './v3/notice-banners.tsx'
+import { CreateEntry } from './v3/create-entry.tsx'
+import type { CreateEntryInput, CreateEntryResult } from './v3/create-entry.tsx'
+import { ReminderSheet } from './v3/reminder-sheet.tsx'
+import type { ReminderData, ReminderPreset } from './v3/reminder-sheet.tsx'
+import { ConfirmSpaces } from './v3/confirm-spaces.tsx'
+import { ReviewTogether } from './v3/review-together.tsx'
+import {
+  confirmSpaceDestinationsOf, confirmSpaceRowsOf, reminderDataOf, reminderSaveOf, reviewDecisionActionsOf,
+  reviewRowsOf, spaceBatchApplyOf,
+} from './w36-wiring.ts'
+import { CaseP13 } from './v3/case-p13.tsx'
+import type { CaseP13Actions } from './v3/case-p13.tsx'
+import { caseP13FrameOf } from './v3/case-p13-data.ts'
+import {
+  clearMesaFilter, mesaFilterIds, MESA_VIEWS, MESA_VIEW_HINTS, MESA_VIEW_LABELS,
+  readMesaView, writeMesaView, type MesaFilterId, type MesaView, type MesaViewState,
+} from './mesa-view-state.ts'
 import { forwardQuoteHtml, replyQuoteHtml, textHtml } from './mail-compose-html.ts'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {
   AgentSaveInput, FaberLoomAgentDetail, FaberLoomBoardDetail, FaberLoomBoardDraftRow, FaberLoomBoardRow,
+  FaberLoomBoardReminder, FaberLoomSpaceLessProjection, FaberLoomSpaceBatchRequest, FaberLoomSpaceBatchResult,
+  FaberLoomReviewProjection, FaberLoomReviewDecision,
+  FaberLoomSinceLastVisit,
+  CaseP13Projection,
   FaberLoomConnection, FaberLoomExecutionRow,
   FaberLoomGrantRow, FaberLoomAutonomyRow, FaberLoomMcpTokenRow, FaberLoomModelRecommendation, FaberLoomModelRow,
   FaberLoomModelCatalog, FaberLoomOverview,
@@ -85,6 +112,7 @@ import type {
   FaberLoomMailboxGroup,
   FaberLoomExperienceAnswer,
   DondeQuedoRow,
+  FaberLoomNoticeBanner, FaberLoomReassignMenu,
 } from '@deepseek-ai/dsh-faberloom-view/types'
 import { Block, Chip, DataTable, Field, Inspector, SearchBox, SkillTransfer, StateBlock, StatusDot, tableLabels, Toolbar, type Column } from './components.tsx'
 import { isDesktopApplication } from './desktop-app.ts'
@@ -270,6 +298,16 @@ export interface FaberloomPanelInjected {
   boardException: (id: string, action: 'request_data' | 'fail' | 'complete') => Promise<Result<FaberLoomOverview>>
   /** Set or correct the human severity. */
   boardSetSeverity: (id: string, severity: string, rowVersion: number, source?: 'RULE' | 'LLM' | 'HUMAN', confidence?: number | null) => Promise<Result<FaberLoomBoardDetail | undefined>>
+  /** Save or remove the person's priority adjustment; the system value is never edited. */
+  boardSetPriorityAdjustment: (
+    id: string, value: number | null, reason: string | null, rowVersion: number,
+  ) => Promise<Result<FaberLoomBoardDetail | undefined>>
+  /** Read what changed since the owner's previous visit without recording a new one. */
+  boardLastVisit: () => Promise<Result<FaberLoomSinceLastVisit>>
+  /** Record the current Mesa as the owner's visit. */
+  boardMarkVisit: () => Promise<Result<FaberLoomSinceLastVisit>>
+  /** Open one of the three visit lists, already scoped to the reader's Spaces. */
+  boardVisitList: (kind: 'new' | 'resolved' | 'priority') => Promise<Result<readonly FaberLoomBoardRow[]>>
   /** Assign the catalog agent responsible for one item. */
   boardAssignAgent: (
     id: string,
@@ -277,6 +315,37 @@ export interface FaberloomPanelInjected {
     rowVersion: number,
     remember?: boolean,
   ) => Promise<Result<FaberLoomBoardDetail | undefined>>
+  /** Read the owner's open notice banners, one line each (V3_09). */
+  noticeBanners: () => Promise<Result<readonly FaberLoomNoticeBanner[]>>
+  /** Read the flat two-gesture reassign menu of one item (B11). */
+  boardReassignMenu: (id: string) => Promise<Result<FaberLoomReassignMenu>>
+  /** Reassign one item's agent, once per version, without touching the definition. */
+  boardReassignTaskAgent: (
+    id: string,
+    agentId: string,
+    rowVersion: number,
+  ) => Promise<Result<FaberLoomBoardDetail | undefined>>
+  /** Save or remove the person's reminder; green only with the version it returns (F05). */
+  boardSetReminder: (
+    itemId: string,
+    at: string | null,
+    expectedVersion: number,
+  ) => Promise<Result<FaberLoomBoardReminder>>
+  /** Read the orders without a Space and the Spaces the reader may assign (F18). */
+  boardSpaceLessRows: () => Promise<Result<FaberLoomSpaceLessProjection>>
+  /** Apply one Space per row and answer with one result per requested row (F18). */
+  boardAssignWorkspaceBatch: (
+    rows: readonly FaberLoomSpaceBatchRequest[],
+  ) => Promise<Result<FaberLoomSpaceBatchResult>>
+  /** Read the together-review model for the selected items (F09). */
+  boardReviewTogether: (ids: readonly string[]) => Promise<Result<FaberLoomReviewProjection>>
+  /** Approve or skip one reviewed row; no input decides several (F09). */
+  boardDecideReviewRow: (
+    id: string,
+    input: { decision: 'approve' | 'skip'; confirmWarning?: boolean; reason?: string },
+  ) => Promise<Result<FaberLoomReviewDecision>>
+  /** Move the reader to the panel a notice names; the notice itself never acts. */
+  openSurface?: (surface: 'board' | 'routines' | 'spaces' | 'connections') => void
   /** Resolve a stored document key into a temporary URL. */
   boardArtifactUrl: (key: string) => Promise<Result<{ url: string } | null>>
   /** Save inline edits as a new version and report a correction that could not be recorded. */
@@ -703,6 +772,8 @@ export interface FaberloomPanelInjected {
   removeRoutine: (id: string) => Promise<Result<FaberLoomOverview>>
   /** Read one board item's review state. */
   boardDetail: (id: string) => Promise<Result<FaberLoomBoardDetail | undefined>>
+  /** Read one board item's P13 case frame: six zones, or absent when the item is not the actor's. */
+  caseP13: (itemId: string) => Promise<Result<CaseP13Projection | undefined>>
   /** The saved views of the signed-in owner. */
   boardViews: () => Promise<Result<readonly FaberLoomBoardView[]>>
   /** Route one field instruction against the item's declared fields (§9.7). */
@@ -1288,6 +1359,276 @@ const BOARD_SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const
 
 /** The panel translator, as every screen receives it. */
 type TableroTranslate = (key: FaberloomKey, params?: Readonly<Record<string, string>>) => string
+
+/**
+ * One row that keeps its place but cannot run, with the line that says why.
+ * @param id - stable row id.
+ * @param label - localized label.
+ * @param count - clicks the action would cost, when the brief prints one.
+ * @param reason - localized reason the row is unavailable.
+ * @returns the blocked row.
+ */
+function heldMenuRow(
+  id: string,
+  label: string,
+  count: number | string | undefined,
+  reason: string,
+): SurfaceMenuEntry {
+  return {
+    id,
+    label,
+    ...count === undefined ? {} : { count },
+    blockedReason: reason,
+    onSelect: () => { /* a blocked row never runs */ },
+  }
+}
+
+/** One assignment change per item version, as the panel enforces it. */
+export interface ReassignGate {
+  /** True when this item version may still record its one change. */
+  readonly claim: (itemId: string, rowVersion: number) => boolean
+  /** Free the claim after a write that recorded nothing. */
+  readonly release: (itemId: string, rowVersion: number) => void
+}
+
+/**
+ * A gate over `itemId:rowVersion` pairs: the first claim of a version wins, a
+ * repeated gesture on the same version claims nothing, and a write that recorded
+ * no change releases the claim so the same version may be tried again.
+ * @returns the gate.
+ */
+export function createReassignGate(): ReassignGate {
+  const claimed = new Set<string>()
+  const keyOf = (itemId: string, rowVersion: number): string => `${itemId}:${String(rowVersion)}`
+  return {
+    claim: (itemId, rowVersion) => {
+      const key = keyOf(itemId, rowVersion)
+      if (claimed.has(key)) return false
+      claimed.add(key)
+      return true
+    },
+    release: (itemId, rowVersion) => { claimed.delete(keyOf(itemId, rowVersion)) },
+  }
+}
+
+/** What the card menu asks the Mesa to do. */
+export interface CardMenuActions {
+  /** Reveal the priority control of the open item. */
+  readonly openPriority: () => void
+  /** Reveal the agent control of the open item. */
+  readonly openAgent: () => void
+  /** Archive the item, recoverable with its history. */
+  readonly archive: () => void
+  /** Pause the routine that created the item. */
+  readonly pauseRoutine: (routineId: string) => void
+  /**
+   * Open the reminder sheet for the item with the row already chosen (F05).
+   * Absent when the caller cannot write the reminder, so the three rows keep
+   * their place locked instead of offering a gesture with no server.
+   */
+  readonly remind?: (preset: ReminderPreset) => void
+}
+
+/** The reassign rows the card menu embeds once the host read for that item is known. */
+export interface CardReassignMenu {
+  /** The flat two-gesture menu the board built for this item. */
+  readonly menu: FaberLoomReassignMenu
+  /** Called with the chosen agent id; the current row never calls it. */
+  readonly choose: (agentId: string) => void
+}
+
+/**
+ * The flat reassign group of one card: the host title, the current agent with a
+ * neutral check and "(actual)", the other agents in the same popover, and the
+ * B11 note. No nested menu, so a choice costs the two gestures the brief prints.
+ * @param reassign - the host menu and what choosing one agent does.
+ * @returns the group entry.
+ */
+export function reassignGroupOf(reassign: CardReassignMenu): SurfaceMenuGroup {
+  return {
+    kind: 'group',
+    id: 'reassign',
+    label: reassign.menu.title,
+    note: reassign.menu.note,
+    rows: reassign.menu.rows.map(row => ({
+      id: `reassign-${row.agentId}`,
+      label: row.label,
+      ...row.current ? { check: 'neutral' as const } : { count: row.gestures },
+      ...row.blocked === null ? {} : { blockedReason: row.blocked.reason },
+      onSelect: () => { if (!row.current) reassign.choose(row.agentId) },
+    })),
+  }
+}
+
+/**
+ * The thirteen rows V3_01 names for a card's "⋯", in the brief's order, with
+ * the click count the catalogue prints. A row whose capability is not in this
+ * build keeps its place with a lock and one line of reason; no row adds an
+ * action the brief does not name. When the reassign read for the item is known,
+ * its flat rows replace the plain row in the same popover (B11).
+ * @param t - the panel translator.
+ * @param routineId - routine that created the item, when it names one.
+ * @param actions - what the available rows do.
+ * @param reassign - the flat reassign menu for this item, when it was read.
+ * @returns rows, groups and the two dividers, in render order.
+ */
+export function cardMenuEntriesOf(
+  t: TableroTranslate,
+  routineId: string | null,
+  actions: CardMenuActions,
+  reassign?: CardReassignMenu,
+): readonly SurfaceMenuEntry[] {
+  // The reminder rows open the sheet with the preset already chosen when the
+  // caller can write one; without that write they keep their place locked (F05).
+  const remind = actions.remind
+  const reminderRows: readonly SurfaceMenuEntry[] = remind === undefined
+    ? [
+      heldMenuRow('remindTomorrow', t('mesa.card.remindTomorrow'), 2, t('mesa.card.why.reminder')),
+      heldMenuRow('remindInThree', t('mesa.card.remindInThree'), 2, t('mesa.card.why.reminder')),
+      heldMenuRow('remindPick', t('mesa.card.remindPick'), t('mesa.card.pickCount'), t('mesa.card.why.reminder')),
+    ]
+    : [
+      { id: 'remindTomorrow', label: t('mesa.card.remindTomorrow'), count: 2, onSelect: () => { remind('tomorrow') } },
+      { id: 'remindInThree', label: t('mesa.card.remindInThree'), count: 2, onSelect: () => { remind('three-days') } },
+      { id: 'remindPick', label: t('mesa.card.remindPick'), count: t('mesa.card.pickCount'), onSelect: () => { remind('pick') } },
+    ]
+  return [
+    ...reminderRows,
+    { kind: 'divider', id: 'card-d1' },
+    { id: 'priority', label: t('mesa.card.priority'), count: 2, onSelect: actions.openPriority },
+    heldMenuRow('moveSpace', t('mesa.card.moveSpace'), 3, t('mesa.card.why.moveSpace')),
+    reassign === undefined
+      ? { id: 'reassign', label: t('mesa.card.reassign'), count: 2, onSelect: actions.openAgent }
+      : reassignGroupOf(reassign),
+    { kind: 'divider', id: 'card-d2' },
+    { id: 'archive', label: t('mesa.card.archive'), count: 2, onSelect: actions.archive },
+    heldMenuRow('save', t('mesa.card.save'), 2, t('mesa.card.why.save')),
+    routineId === null
+      ? heldMenuRow('pause', t('mesa.card.pauseRoutine'), 2, t('mesa.card.why.noRoutine'))
+      : { id: 'pause', label: t('mesa.card.pauseRoutine'), count: 2, onSelect: () => { actions.pauseRoutine(routineId) } },
+    heldMenuRow('rule', t('mesa.card.rememberRule'), 3, t('mesa.card.why.rule')),
+    heldMenuRow('routine', t('mesa.card.toRoutine'), 2, t('mesa.card.why.routine')),
+    heldMenuRow('askOther', t('mesa.card.askOther'), 2, t('mesa.card.why.ask')),
+  ]
+}
+
+/** What the mail row menu reads before it builds its rows. */
+export interface MailMenuFacts {
+  /** Space the mail repeats, or null when none matches. */
+  readonly space: { readonly id: string; readonly title: string } | null
+  /** Whether the account declares another folder to move the mail into. */
+  readonly canMoveFolder: boolean
+  /** Whether the mail already sits in the trash. */
+  readonly alreadyInTrash: boolean
+}
+
+/** What the mail row menu asks the Correo screen to do. */
+export interface MailMenuActions {
+  readonly markRead: () => void
+  readonly assign: () => void
+  readonly createTask: () => void
+  readonly createSpace: () => void
+  readonly toRoutine: () => void
+  readonly moveFolder: () => void
+  readonly forward: () => void
+  readonly trash: () => void
+}
+
+/**
+ * The eight rows and one divider V3_03 names for a mail row's "⋯". The row
+ * prints "2 + aprobar" as Reenviar's count because sending waits for the
+ * approval; a blocked row keeps its place with the reason.
+ * @param t - the panel translator.
+ * @param facts - the Space match, the folder availability, the trash state.
+ * @param actions - what each row does.
+ * @returns rows and the divider, in render order.
+ */
+export function mailRowMenuEntriesOf(
+  t: TableroTranslate,
+  facts: MailMenuFacts,
+  actions: MailMenuActions,
+): readonly SurfaceMenuEntry[] {
+  return [
+    { id: 'markRead', label: t('mail.row.markRead'), count: 2, onSelect: actions.markRead },
+    facts.space === null
+      ? heldMenuRow('assign', t('mail.row.assignNone'), 2, t('mail.row.why.noSpace'))
+      : { id: 'assign', label: t('mail.row.assign', { space: facts.space.title }), count: 2, onSelect: actions.assign },
+    { id: 'task', label: t('mail.row.task'), count: 3, onSelect: actions.createTask },
+    { id: 'space', label: t('mail.row.space'), count: 3, onSelect: actions.createSpace },
+    { id: 'routine', label: t('mail.row.routine'), count: 2, onSelect: actions.toRoutine },
+    facts.canMoveFolder
+      ? { id: 'folder', label: t('mail.row.folder'), count: 3, onSelect: actions.moveFolder }
+      : heldMenuRow('folder', t('mail.row.folder'), 3, t('mail.row.why.noFolder')),
+    {
+      id: 'forward',
+      label: t('mail.row.forward'),
+      count: t('mail.row.forwardCount'),
+      onSelect: actions.forward,
+    },
+    { kind: 'divider', id: 'mail-d1' },
+    facts.alreadyInTrash
+      ? heldMenuRow('trash', t('mail.row.trash'), 2, t('mail.row.why.inTrash'))
+      : { id: 'trash', label: t('mail.row.trash'), count: 2, onSelect: actions.trash },
+  ]
+}
+
+/** What the mail thread header menu asks the Correo screen to do. */
+export interface ThreadMenuActions {
+  readonly forward: () => void
+  readonly assignSpace: () => void
+  readonly createTask: () => void
+  readonly toRoutine: () => void
+}
+
+/**
+ * The five rows V3_03 names for the open thread's "⋯". Traducir todo keeps its
+ * place blocked: this build declares no translation capability.
+ * @param t - the panel translator.
+ * @param actions - what the available rows do.
+ * @returns rows in render order.
+ */
+export function threadHeaderMenuEntriesOf(
+  t: TableroTranslate,
+  actions: ThreadMenuActions,
+): readonly SurfaceMenuEntry[] {
+  return [
+    { id: 'forward', label: t('mail.thread.forward'), onSelect: actions.forward },
+    { id: 'space', label: t('mail.thread.space'), onSelect: actions.assignSpace },
+    { id: 'task', label: t('mail.thread.task'), onSelect: actions.createTask },
+    { id: 'routine', label: t('mail.thread.routine'), onSelect: actions.toRoutine },
+    heldMenuRow('translate', t('mail.thread.translate'), undefined, t('mail.thread.why.translate')),
+  ]
+}
+
+/** What the Space header menu asks the Space tablero to do. */
+export interface SpaceMenuActions {
+  /** Open this Space's conversation. */
+  readonly chat: () => void
+  /** Scroll to the Space's configuration sections. */
+  readonly configure: () => void
+}
+
+/**
+ * The five rows and one divider V3_04 names for a Space header's "⋯". Creating
+ * a task belongs to the Mesa, a rule to Memoria, and archiving passes through
+ * Decidir, so those three rows say so in place.
+ * @param t - the panel translator.
+ * @param actions - what the available rows do.
+ * @returns rows and the divider, in render order.
+ */
+export function spaceMenuEntriesOf(
+  t: TableroTranslate,
+  actions: SpaceMenuActions,
+): readonly SurfaceMenuEntry[] {
+  return [
+    { id: 'chat', label: t('spaces.menu.chat'), count: 2, onSelect: actions.chat },
+    heldMenuRow('task', t('spaces.menu.task'), 2, t('spaces.menu.why.task')),
+    heldMenuRow('rule', t('spaces.menu.rule'), 3, t('spaces.menu.why.rule')),
+    { id: 'configure', label: t('spaces.menu.configure'), count: 2, onSelect: actions.configure },
+    { kind: 'divider', id: 'space-d1' },
+    heldMenuRow('archive', t('spaces.menu.archive'), 3, t('spaces.menu.why.archive')),
+  ]
+}
 
 /**
  * Subject of a mail the Space stores as a memory entry, or its first line.
@@ -2508,6 +2849,15 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
               >
                 Abrir la Mesa
               </button>
+              <SurfaceMenu
+                label={t('spaces.menu.more')}
+                entries={spaceMenuEntriesOf(t, {
+                  chat: () => { chat(spaceId, null) },
+                  configure: () => {
+                    document.getElementById('ajustes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  },
+                })}
+              />
             </div>
           </div>
           <div className={styles.tableroHeaderInfo}>
@@ -5212,7 +5562,7 @@ function emailScreen() {
       t, emailInbox, emailRead, emailImage, emailAttachment, emailMarkSeen, emailTrash, emailMove, emailRestore, emailDrafts,
       emailFolders,
       saveEmailDraft, deleteEmailDraft, sendEmailDraft, emailSendIntents, emailResolveSend,
-      emailVoice, emailSignatures, saveEmailSignature, deleteEmailSignature, emailDraftWithAi, spaceFromEmail,
+      emailVoice, emailSignatures, saveEmailSignature, deleteEmailSignature, emailDraftWithAi, spaceFromEmail, createSpace,
       routineChat, emailChat, routineFromEmail,
       openRoutines, openTaskEntry, openSession, modelCatalog,
       openMailChat, openDraftChat, draftSessionHistory, draftRestore,
@@ -5259,6 +5609,14 @@ function emailScreen() {
     const [mailboxes, setMailboxes] = useState<readonly FaberLoomMailboxGroup[]>([])
     const [look, setLook] = useState<LookId>(() => readStoredLook(typeof localStorage === 'undefined' ? undefined : localStorage))
     const [selected, setSelected] = useState<string | null>(null)
+    // The v3 row menu: which row the pointer or the keyboard revealed, and the
+    // signal a long press sends to that row's menu (CA-07).
+    const [hoverMail, setHoverMail] = useState<string | null>(null)
+    const [mailMenuSignal, setMailMenuSignal] = useState<{ readonly id: string; readonly count: number }>({ id: '', count: 0 })
+    const mailPress = useRef<number | undefined>(undefined)
+    const mailLongPressed = useRef(false)
+    const [moveFocusPending, setMoveFocusPending] = useState(false)
+    const moveSelectRef = useRef<HTMLSelectElement>(null)
     const [message, setMessage] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
     /** A completed gesture is status, not a failed operation. */
@@ -5311,6 +5669,9 @@ function emailScreen() {
     const [spaceOpen, setSpaceOpen] = useState(false)
     const [spaceName, setSpaceName] = useState('')
     const [spaceTarget, setSpaceTarget] = useState('__new__')
+    // F27 · the entry sheet one mail opens: it creates the order or the Space and
+    // shows what the gesture created, once.
+    const [entryMail, setEntryMail] = useState<FaberLoomInboxRow | null>(null)
     const [routineOpen, setRoutineOpen] = useState(false)
     const [routineMessages, setRoutineMessages] = useState<readonly FaberLoomRoutineChatMessage[]>([])
     const [routineInput, setRoutineInput] = useState('')
@@ -6054,15 +6415,34 @@ function emailScreen() {
     /** Open the follow-up task this mail supports; footer and cards share it. */
     const createTaskFor = (mail: FaberLoomInboxRow): void => {
       setMessage(null)
-      void openTaskEntry({
-        kind: 'email',
-        title: mail.subject ?? t('email.read'),
-        ref: mail.id,
-        accountRef: mail.account,
-      }).then((result) => {
-        if (!result.ok) { setMessage(result.error.message); return }
-        setMessage(t('task.created', { title: mail.subject ?? t('email.read') }))
-      }).catch((cause: unknown) => { setMessage(String(cause)) })
+      setSelected(mail.id)
+      setEntryMail(mail)
+    }
+
+    /**
+     * Create what the open entry names: the order through the board's one
+     * idempotent task entry, or the Space with `inheritContext: false` so reading
+     * a message turns on no document, inheritance or permission.
+     * @param input - the target, the origin and the title the form sent.
+     * @returns what the write created, for the form's result line.
+     */
+    const createFromMailEntry = async (input: CreateEntryInput): Promise<CreateEntryResult> => {
+      const mail = entryMail
+      const accountRef = mail?.account ?? null
+      if (input.target === 'space') {
+        createSpace(input.title, null, null, false)
+        return { created: true, id: null }
+      }
+      const result = await openTaskEntry({
+        kind: input.kind === 'notice' ? 'notice' : input.kind === 'manual' ? 'scratch' : 'email',
+        title: input.title,
+        ...input.ref === null ? {} : { ref: input.ref },
+        ...input.spaceId === null ? {} : { spaceId: input.spaceId },
+        ...accountRef === null ? {} : { accountRef },
+      })
+      if (!result.ok) throw new Error(result.error.message)
+      setMessage(t('task.created', { title: input.title }))
+      return { created: true, id: result.value.id }
     }
 
     /** Run one smart card: ask the assistant, create the task, or link the Space. */
@@ -6217,6 +6597,32 @@ function emailScreen() {
       }).catch((cause: unknown) => { setMessage(String(cause)) })
     }
 
+    /** Start the long press that opens one row's menu without a fixed control. */
+    const beginMailPress = (id: string): void => {
+      mailLongPressed.current = false
+      window.clearTimeout(mailPress.current)
+      mailPress.current = window.setTimeout(() => {
+        mailLongPressed.current = true
+        setMailMenuSignal(current => ({ id, count: current.count + 1 }))
+      }, 450)
+    }
+
+    /** End the press timer without opening anything. */
+    const endMailPress = (): void => {
+      window.clearTimeout(mailPress.current)
+      mailPress.current = undefined
+    }
+
+    useEffect(() => () => { window.clearTimeout(mailPress.current) }, [])
+
+    // A row menu that moves a mail hands the focus to the reader's own folder
+    // control, which is where the destination is chosen (F29, B7).
+    useEffect(() => {
+      if (!moveFocusPending) return
+      setMoveFocusPending(false)
+      moveSelectRef.current?.focus()
+    }, [moveFocusPending])
+
     /** Remove one stored draft and leave its editor closed. */
     const removeDraft = (draft: FaberLoomEmailDraftRow): void => {
       setMessage(null)
@@ -6343,6 +6749,64 @@ function emailScreen() {
       }).catch((cause: unknown) => { setMessage(String(cause)) })
     }
 
+    /** Folders the mail's own account declares, minus the one it sits in. */
+    const foldersFor = (mail: FaberLoomInboxRow): readonly string[] => {
+      const group = mailboxes.find(entry => entry.connectionId === mail.connectionId)
+        ?? mailboxes.find(entry => entry.account === mail.account)
+      return (group?.folders ?? []).filter(entry => entry.name !== folder).map(entry => entry.name)
+    }
+
+    /**
+     * The rows V3_03 names for one mail row's "⋯". A row whose capability is
+     * missing keeps its place, blocked with one line of reason.
+     * @param mail - the row the menu belongs to.
+     * @returns rows and the divider the brief marks.
+     */
+    const rowMenuEntries = (mail: FaberLoomInboxRow): readonly SurfaceMenuEntry[] => {
+      const match = spaceMatchFor(mail, overview?.spaces ?? [])
+      const openWith = (run: () => void) => (): void => { setSelected(mail.id); run() }
+      return mailRowMenuEntriesOf(
+        t,
+        {
+          space: match === null ? null : { id: match.id, title: match.title },
+          canMoveFolder: foldersFor(mail).length > 0,
+          // Only a named mailbox can already be the trash one; with no folder
+          // selected the row must stay able to trash the mail.
+          alreadyInTrash: folder !== null && trashFolderOf(mail) === folder,
+        },
+        {
+          markRead: () => { markRead(mail) },
+          assign: openWith(() => { if (match !== null) { setSpaceTarget(match.id); setSpaceName(''); setSpaceOpen(true) } }),
+          createTask: openWith(() => {
+            setMessage(null)
+            setEntryMail(mail)
+          }),
+          createSpace: openWith(() => { setSpaceTarget('__new__'); setSpaceName(''); setSpaceOpen(true) }),
+          toRoutine: openWith(() => { setRoutineOpen(true) }),
+          moveFolder: openWith(() => { setMoveFocusPending(true) }),
+          forward: () => { openCompose('forward', mail) },
+          trash: () => { trashMail(mail) },
+        },
+      )
+    }
+
+    /** The five rows of the thread header menu (V3_03, center thread). */
+    const threadMenuEntries = chosenMail === null
+      ? []
+      : threadHeaderMenuEntriesOf(t, {
+        forward: () => { openCompose('forward', chosenMail) },
+        assignSpace: () => {
+          setSpaceTarget(assistantSpaceMatch?.id ?? '__new__')
+          setSpaceName('')
+          setSpaceOpen(true)
+        },
+        createTask: () => {
+          setMessage(null)
+          setEntryMail(chosenMail)
+        },
+        toRoutine: () => { setRoutineOpen(true) },
+      })
+
     /** Reader gestures; MCP offers only the actions its server advertises. */
     const chosenMailGroup = chosenMail === null
       ? undefined
@@ -6370,7 +6834,7 @@ function emailScreen() {
           : null}
         {canMove
           ? (
-            <select className={styles.secondary} aria-label={t('email.move')} value=""
+            <select ref={moveSelectRef} className={styles.secondary} aria-label={t('email.move')} value=""
               onChange={(event) => {
                 const destination = event.target.value
                 event.target.value = ''
@@ -6408,12 +6872,8 @@ function emailScreen() {
               }}>{t('email.trash')}</button>
             )
             : null)}
-        <button className={styles.secondary} type="button" title={t('email.hintForward')}
-          onClick={() => { if (chosenMail !== null) openCompose('forward', chosenMail) }}>{t('email.forward')}</button>
         <button className={styles.secondary} type="button" title={t('email.hintReplyAll')}
           onClick={() => { if (chosenMail !== null) openCompose('replyAll', chosenMail) }}>{t('email.replyAll')}</button>
-        <button className={styles.primary} type="button" title={t('email.hintReply')}
-          onClick={() => { if (chosenMail !== null) openCompose('reply', chosenMail) }}>{t('email.reply')}</button>
       </>
     )
 
@@ -6880,9 +7340,20 @@ function emailScreen() {
                             {visibleRows.map((mail) => {
                               const sender = senderOf(mail.from)
                               return (
-                                <li key={mail.id} className={mail.id === selected ? `${styles.mailListItem} ${styles.mailListItemActive}` : styles.mailListItem}>
+                                <li
+                                  key={mail.id}
+                                  className={mail.id === selected ? `${styles.mailListItem} ${styles.mailListItemActive}` : styles.mailListItem}
+                                  onPointerEnter={() => { setHoverMail(mail.id) }}
+                                  onPointerLeave={() => { endMailPress(); setHoverMail(null) }}
+                                  onPointerDown={() => { beginMailPress(mail.id) }}
+                                  onPointerUp={endMailPress}
+                                >
                                   <button type="button" className={styles.mailListRow} title={mail.from ?? undefined}
-                                    onClick={() => { setSelected(mail.id); setComposing(false) }}>
+                                    onClick={() => {
+                                      // A long press opened the menu; it must not also open the message.
+                                      if (mailLongPressed.current) { mailLongPressed.current = false; return }
+                                      setSelected(mail.id); setComposing(false)
+                                    }}>
                                     <span className={styles.mailAvatar} aria-hidden="true">{initialsOf(sender.name)}</span>
                                     <span className={styles.mailListBody}>
                                       <span className={styles.mailListLine}>
@@ -6908,12 +7379,13 @@ function emailScreen() {
                                     </span>
                                   </button>
                                   <span className={styles.mailActions}>
-                                    <button type="button" className={styles.mailAction} title={t('email.markRead')} aria-label={`${t('email.markRead')} ${mail.from ?? ''}`} onClick={() => { markRead(mail) }}>
-                                      <IconCheckOutline16 size={15} />
-                                    </button>
-                                    <button type="button" className={styles.mailActionDanger} title={t('email.trash')} aria-label={`${t('email.trash')} ${mail.from ?? ''}`} onClick={() => { trashMail(mail) }}>
-                                      <IconTrashOutline16 size={15} />
-                                    </button>
+                                    <SurfaceMenu
+                                      label={t('mail.row.more')}
+                                      entries={rowMenuEntries(mail)}
+                                      note={t('mail.row.note')}
+                                      revealed={hoverMail === mail.id || selected === mail.id}
+                                      openSignal={mailMenuSignal.id === mail.id ? mailMenuSignal.count : 0}
+                                    />
                                   </span>
                                 </li>
                               )
@@ -6993,7 +7465,15 @@ function emailScreen() {
                       <article className={styles.emailReaderCard}>
                         <header className={styles.emailReaderHeader}>
                           <h2 className={styles.emailReaderTitle}>{chosenMail.subject ?? t('email.read')}</h2>
-                          <button className={styles.ghost} type="button" onClick={() => { setSelected(null) }}>{t('action.close')}</button>
+                          <span className={styles.tools}>
+                            <button className={styles.secondary} type="button"
+                              onClick={() => { openCompose('reply', chosenMail) }}>{t('email.reply')}</button>
+                            <SurfaceMenu
+                              label={t('mail.thread.more')}
+                              entries={threadMenuEntries}
+                            />
+                            <button className={styles.ghost} type="button" onClick={() => { setSelected(null) }}>{t('action.close')}</button>
+                          </span>
                         </header>
                         {threadRows.length === 0
                           ? null
@@ -7052,6 +7532,25 @@ function emailScreen() {
             </Field>
           )}
         </Modal>
+        {entryMail === null ? null : (
+          <CreateEntry
+            t={t}
+            data={{
+              origin: { kind: 'email', ref: entryMail.id, label: entryMail.subject ?? null },
+              spaces: spaceOptions.map(space => ({ id: space.id, title: spaceLabel(space) })),
+              title: entryMail.subject ?? '',
+              // A mail names no delivery date until a person sets one.
+              dueGap: true,
+              needs: null,
+              blocked: null,
+              spaceId: spaceMatchFor(entryMail, overview?.spaces ?? [])?.id ?? null,
+            }}
+            actions={{
+              create: createFromMailEntry,
+              close: () => { setEntryMail(null) },
+            }}
+          />
+        )}
         <Modal open={routineOpen} onClose={() => { setRoutineOpen(false) }} title={t('routine.title')} closeLabel={t('action.close')}
           className={String(styles.emailModal)} contentClassName={String(styles.emailModalContent)}
           footer={(
@@ -8117,31 +8616,75 @@ function ProposalCard(props: {
 
   return function FaberloomMesa(props: ScreenProps) {
     const {
-      t, boardDetail, boardRouteInstruction, boardClassify, boardAccounts, boardAssignAgent, boardArtifactUrl,
-      boardSetSeverity, boardSaveEdits, boardApprove, boardApproveWithEdits,
+      t, boardDetail, caseP13, boardRouteInstruction, boardClassify, boardAccounts, boardAssignAgent, boardArtifactUrl,
+      boardSetSeverity, boardSetPriorityAdjustment, boardLastVisit, boardMarkVisit, boardVisitList,
+      boardSaveEdits, boardApprove, boardApproveWithEdits,
       boardDiscard, boardResolveCandidate, boardAssignWorkspace, boardTakeDraft, boardRevalidate,
-      boardSaveDraft, openTaskChat, goToWorkspace, openTaskEntry,
+      boardSaveDraft, openTaskChat, goToWorkspace, openTaskEntry, openEmail, createSpace,
+      deleteBoardItem, setRoutineActive,
       boardIteration, boardIterationContext, boardIterationStart, boardIterationSaveDraft,
       boardIterationApply, boardIterationRenew, boardIterationPause, boardIterationCancel, boardIterationResume,
       boardIterationRecover, boardIterationDraft,
       boardApproveWithExecution, boardEffectStatus, boardEffectAlerts, boardEffectPolicy,
       boardEffectRevert, boardEffectRetry, boardEffectReconcile, boardEffectProbe, boardEffectAdminClose,
       mwtWrites, mwtAuthorizeWrite,
+      noticeBanners, boardReassignMenu, boardReassignTaskAgent, openSurface,
+      boardSetReminder, boardSpaceLessRows, boardAssignWorkspaceBatch, boardReviewTogether, boardDecideReviewRow,
     } = props
     const { overview, error } = useOverview(props)
-    const [view, setView] = useState<'foco' | 'kanban' | 'lista'>('foco')
+    // The view and the filter live in one record, so a remount, a route or a
+    // reopened popover reads what the reader left (CA-27, V3_08).
+    const [viewState, setViewState] = useState<MesaViewState>(() =>
+      readMesaView(typeof window.sessionStorage === 'undefined' ? undefined : window.sessionStorage))
+    const { view, includeResolved, space: spaceFilter, account: accountFilter, severity: severityFilter } = viewState
+    useEffect(() => {
+      writeMesaView(typeof window.sessionStorage === 'undefined' ? undefined : window.sessionStorage, viewState)
+    }, [viewState])
+    /** Apply one view and keep the filters. */
+    const showView = (next: MesaView): void => {
+      setViewState(state => ({ ...state, view: next }))
+    }
+    /** Replace the view and the filters in one step. */
+    const setFilter = (id: MesaFilterId, value: string): void => {
+      setViewState(state => ({ ...state, [id]: value }))
+    }
     // The queue window grows on demand: the Foco rail starts at one screen and
     // every "Mostrar más" appends another block, so no item stays unreachable.
     const [railLimit, setRailLimit] = useState(RAIL_LIMIT)
     const [selected, setSelected] = useState<string | null>(null)
     const [message, setMessage] = useState<string | null>(null)
+    // The open notices above the queue, one line each (V3_09), and the flat
+    // reassign menu the card "⋯" embeds once its read for the row version lands.
+    const [openNotices, setOpenNotices] = useState<readonly FaberLoomNoticeBanner[]>([])
+    const [reassignMenus, setReassignMenus] = useState<Readonly<Record<string, {
+      readonly version: number
+      readonly menu: FaberLoomReassignMenu
+    }>>>({})
+    // Row versions that already claimed their one assignment change in this
+    // panel, so a repeated gesture never appends a second one (CA-36).
+    const reassignGate = useRef(createReassignGate())
+    // The comparison against the previous visit and the list one group opens.
+    // The list is a modal over the same Mesa, so opening and closing it keeps
+    // the view, the filters, the selection, and the focus of the card.
+    const [visit, setVisit] = useState<FaberLoomSinceLastVisit | null>(null)
+    const [visitList, setVisitList] = useState<{
+      readonly kind: 'new' | 'resolved' | 'priority'
+      readonly rows: readonly FaberLoomBoardRow[]
+    } | null>(null)
+    const visitClose = useRef<(() => void) | null>(null)
     // Whether the next agent assignment also records the account rule (O5-02C).
     const [assignRemember, setAssignRemember] = useState(false)
-    // From-zero task entry (O5-04). The ref is minted once per dialog, so a
-    // double click on Create resolves to one task instead of two.
-    const [scratchOpen, setScratchOpen] = useState(false)
-    const [scratchTitle, setScratchTitle] = useState('')
-    const [scratchRef, setScratchRef] = useState<string | null>(null)
+    // From-zero task entry (O5-04) through the F27 form. The ref is minted once
+    // per open form, so a double submit resolves to one task.
+    const [entryOpen, setEntryOpen] = useState(false)
+    const [entryRef, setEntryRef] = useState<string | null>(null)
+    // F05: the reminder sheet the card's "⋯" opens, already holding the row the
+    // panel read. F18: the space-less list the notice opens. F09: the review of
+    // the selection in force while its view is open.
+    const [reminder, setReminder] = useState<ReminderData | null>(null)
+    const [spaceLess, setSpaceLess] = useState<FaberLoomSpaceLessProjection | null>(null)
+    const [review, setReview] = useState<FaberLoomReviewProjection | null>(null)
+    const [reviewLoading, setReviewLoading] = useState(false)
     const [tick, setTick] = useState(0)
     const [classifying, setClassifying] = useState(false)
     const [catalogAccounts, setCatalogAccounts] = useState<readonly string[]>([])
@@ -8155,9 +8698,41 @@ function ProposalCard(props: {
       const timer = setInterval(() => { setTick(count => count + 1) }, 15_000)
       return () => { clearInterval(timer) }
     }, [])
-    const [spaceFilter, setSpaceFilter] = useState('')
-    const [severityFilter, setSeverityFilter] = useState('')
-    const [accountFilter, setAccountFilter] = useState('')
+    // The open notices are read from the notice service on the same poll as the
+    // detail. A state that resolved is already absent from this read, so the
+    // banner leaves the strip without a second dismissal step.
+    useEffect(() => {
+      let live = true
+      void noticeBanners().then((result) => {
+        if (live && result.ok) setOpenNotices(result.value)
+      })
+      return () => { live = false }
+    }, [tick])
+    // One read compares against the visit stored the last time this owner left
+    // the Mesa; leaving records the new visit, so the next open compares with
+    // it. Neither step changes what the Mesa shows or who may open it.
+    useEffect(() => {
+      let live = true
+      void boardLastVisit().then((result) => {
+        if (live && result.ok) setVisit(result.value)
+      })
+      return () => {
+        live = false
+        void boardMarkVisit()
+      }
+    }, [])
+    const closeVisitList = (): void => {
+      setVisitList(null)
+      const resolve = visitClose.current
+      visitClose.current = null
+      resolve?.()
+    }
+    const openVisitList = async (kind: 'new' | 'resolved' | 'priority'): Promise<void> => {
+      const result = await boardVisitList(kind)
+      if (!result.ok) { setMessage(result.error.message); return }
+      setVisitList({ kind, rows: result.value })
+      await new Promise<void>((resolve) => { visitClose.current = resolve })
+    }
     // Items Saltar and ArrowRight left behind in this round. Skipping never
     // reorders the queue, it only moves the reader on (G7).
     const [skipped, setSkipped] = useState<readonly string[]>([])
@@ -8222,29 +8797,29 @@ function ProposalCard(props: {
     // The board view an open item came from, remembered while the reader decides
     // inside Foco. A resolved command returns there (W-79); nothing renders it,
     // so it lives in a ref.
-    const originView = useRef<'kanban' | 'lista' | null>(null)
+    const originView = useRef<MesaView | null>(null)
     // The detail card and the Foco container scope the decision shortcuts: they
     // only act with the reader inside the card, and never while a dialog is open
     // (§9.9, W-71/W-73).
     const detailRef = useRef<HTMLElement | null>(null)
     const cardRef = useRef<HTMLDivElement | null>(null)
-
-    /** Switch views by an explicit gesture; a manual switch forgets the origin (W-79). */
-    const showView = (next: 'foco' | 'kanban' | 'lista'): void => {
-      originView.current = null
-      setView(next)
-    }
+    // Which control of the open detail one card-menu row asks for (F06, B11).
+    const [focusIntent, setFocusIntent] = useState<'priority' | 'agent' | null>(null)
+    const agentFieldRef = useRef<HTMLSelectElement>(null)
+    // The focus a removed filter hands back to the card (CA-27).
+    const cardFocusPending = useRef(false)
 
     /**
-     * Open one row in Foco and remember the board view it came from, so the
-     * command that resolves it returns the reader there (W-79). Foco itself
-     * keeps walking the queue and stores no origin.
+     * Open one row in the detail and remember the board view it came from, so
+     * the command that resolves it returns the reader there (W-79). The views
+     * that already read one item keep walking the queue and store no origin.
      * @param id - the board item to open.
      */
     const openItem = (id: string): void => {
       setSelected(id)
-      originView.current = view === 'foco' ? null : view
-      setView('foco')
+      if (view === 'foco' || view === 'prioridad') { originView.current = null; return }
+      originView.current = view
+      setViewState(state => ({ ...state, view: 'prioridad' }))
     }
 
     /**
@@ -8256,7 +8831,7 @@ function ProposalCard(props: {
       const target = originView.current
       if (target === null) return
       originView.current = null
-      setView(target)
+      setViewState(state => ({ ...state, view: target }))
       setSelected(itemId)
     }
 
@@ -8274,7 +8849,7 @@ function ProposalCard(props: {
       setConfirmations([])
     }
 
-    const rows = (overview?.board ?? []).filter(row => row.column !== 'CERRADO')
+    const rows = (overview?.board ?? []).filter(row => includeResolved || row.column !== 'CERRADO')
     /** Whether one row passes the selectors the filter bar shows (G7). */
     const matchesFilters = (row: FaberLoomBoardRow): boolean =>
       (spaceFilter.length === 0 || row.spaceId === spaceFilter)
@@ -8286,11 +8861,52 @@ function ProposalCard(props: {
     // Identity of the visible queue, so a board view notices a row that left it
     // without re-running on every render (W-79).
     const visibleKey = visible.map(row => row.id).join('|')
+    // The "Revisar juntos" view reviews the selection in force: the visible
+    // queue after the filters. It re-reads with the same tick as the detail, so
+    // a decision reaches the list without a reload (F09).
+    useEffect(() => {
+      if (view !== 'revisar') {
+        setReview(null)
+        setReviewLoading(false)
+        return
+      }
+      let live = true
+      setReviewLoading(true)
+      void boardReviewTogether(visibleKey.length === 0 ? [] : visibleKey.split('|')).then((result) => {
+        if (!live) return
+        setReviewLoading(false)
+        if (!result.ok) { setMessage(result.error.message); return }
+        setReview(result.value)
+      })
+      return () => { live = false }
+    }, [view, visibleKey, tick])
     const detail = useLazy<FaberLoomBoardDetail | undefined>(
       () => selected === null ? Promise.resolve({ ok: true, value: undefined }) : boardDetail(selected),
       [selected, tick],
     )
     const value = detail.kind === 'ready' ? detail.value : undefined
+    // The P13 case frame reads the board's projection of the six zones. The
+    // projection is a separate read: a missing one keeps the existing detail,
+    // and the frame becomes the item's screen only when the projection names a
+    // stage chain and at least one zone with content.
+    const caseRead = useLazy<CaseP13Projection | undefined>(
+      () => selected === null ? Promise.resolve({ ok: true, value: undefined }) : caseP13(selected),
+      [selected, tick],
+    )
+    const projection = caseRead.kind === 'ready' ? caseRead.value : undefined
+    const caseFrame = projection === undefined ? null : caseP13FrameOf(projection, t)
+    // The frame is the case screen; "Ver detalle de la decisión" opens the
+    // existing detail, which is also the fallback when the projection is absent.
+    const [caseFrameOpen, setCaseFrameOpen] = useState(true)
+    // One frame command ("Pedir cambios", "Editar") wants the draft field of the
+    // full detail once it opens; the intent is spent on the next render.
+    const [caseFocus, setCaseFocus] = useState(false)
+    useEffect(() => { setCaseFrameOpen(true) }, [selected])
+    useEffect(() => {
+      if (caseFrameOpen || !caseFocus) return
+      editRef.current?.focus()
+      setCaseFocus(false)
+    }, [caseFrameOpen, caseFocus])
     const pending = value?.pendingCandidate ?? null
     // Work a collision moved to this item from the one it closed (§2.3, W-98).
     const transferred = value?.transferredDrafts ?? []
@@ -8442,9 +9058,6 @@ function ProposalCard(props: {
     /** Minutes and seconds left in the reversal window. */
     const countdown = `${String(Math.floor(remainingMs / 60_000))}:${String(Math.floor((remainingMs % 60_000) / 1_000)).padStart(2, '0')}`
 
-    const selectedIndex = visible.findIndex(row => row.id === selected)
-    const railStart = selectedIndex < RAIL_LIMIT ? 0 : Math.max(0, selectedIndex - 10)
-    const railRows = visible.slice(railStart, railStart + railLimit)
     const unclassifiedCount = visible.filter(row => row.severity === null).length
     /** Ask the classifier for the pending items and refresh the overview. */
     const classifyPending = (): void => {
@@ -8550,10 +9163,10 @@ function ProposalCard(props: {
     }
 
     useEffect(() => {
-      if (view !== 'foco') return
+      if (view !== 'foco' && view !== 'prioridad') return
       if (selected !== null && visible.some(row => row.id === selected)) return
       setSelected(visible[0]?.id ?? null)
-    }, [view, spaceFilter, severityFilter, accountFilter, overview])
+    }, [view, spaceFilter, severityFilter, accountFilter, includeResolved, overview])
 
     // A different filter set or an empty queue starts a fresh round (G7).
     useEffect(() => {
@@ -8565,7 +9178,7 @@ function ProposalCard(props: {
     // longer holds it (an approval closed the item), the selection goes with it
     // (W-79). Foco keeps its own queue walk and is left alone.
     useEffect(() => {
-      if (view === 'foco' || selected === null) return
+      if (view === 'foco' || view === 'prioridad' || selected === null) return
       if (visible.some(row => row.id === selected)) return
       setSelected(null)
     }, [view, selected, visibleKey])
@@ -9403,7 +10016,7 @@ function ProposalCard(props: {
         if (event.key === 's' || event.key === 'S') { event.preventDefault(); severityRef.current?.focus(); return }
         if (event.key === 'd' || event.key === 'D') { event.preventDefault(); setShowDiscard(true); return }
         if (event.key === 'i' || event.key === 'I') { iterate(); return }
-        if (event.key === 'v' || event.key === 'V') { event.preventDefault(); showView(view === 'lista' ? 'foco' : 'lista'); return }
+        if (event.key === 'v' || event.key === 'V') { event.preventDefault(); showView(view === 'lista' ? 'prioridad' : 'lista'); return }
         if (event.key === 'r' || event.key === 'R') {
           event.preventDefault()
           if (!value.stale) { setMessage(t('mesa.notStale')); return }
@@ -9416,66 +10029,123 @@ function ProposalCard(props: {
       return () => { window.removeEventListener('keydown', onKey) }
     })
 
-    const createScratch = (): void => {
-      const title = scratchTitle.trim()
-      if (title.length === 0) return
+    /**
+     * Create what the open entry names. The manual entry keeps the ref minted
+     * when the form opened, so the board's idempotent entry resolves a repeated
+     * submit to the one task; a Space is created with `inheritContext: false`.
+     * @param input - the target, the origin and the title the form sent.
+     * @returns what the write created, for the form's result line.
+     */
+    const createFromEntry = async (input: CreateEntryInput): Promise<CreateEntryResult> => {
       setMessage(null)
-      void openTaskEntry({ kind: 'scratch', title, ...scratchRef === null ? {} : { ref: scratchRef } }).then((result) => {
-        if (!result.ok) { setMessage(result.error.message); return }
-        setScratchTitle('')
-        setScratchRef(null)
-        setScratchOpen(false)
-        setSelected(result.value.id)
-        setTick(count => count + 1)
-      }).catch((cause: unknown) => { setMessage(String(cause)) })
+      if (input.target === 'space') {
+        createSpace(input.title, null, null, false)
+        return { created: true, id: null }
+      }
+      const result = await openTaskEntry({
+        kind: 'scratch',
+        title: input.title,
+        ...entryRef === null ? {} : { ref: entryRef },
+        ...input.spaceId === null ? {} : { spaceId: input.spaceId },
+      })
+      if (!result.ok) throw new Error(result.error.message)
+      setSelected(result.value.id)
+      setTick(count => count + 1)
+      return { created: true, id: result.value.id }
     }
+
+    // Every view is named by the brief; the two whose work belongs to W3.6 say
+    // so in place instead of drawing a screen nobody can use yet.
+    const viewOptions: readonly MesaViewOption[] = MESA_VIEWS.map(id => ({
+      id,
+      label: t(MESA_VIEW_LABELS[id]),
+      ...MESA_VIEW_HINTS[id] === undefined ? {} : { hint: t(MESA_VIEW_HINTS[id]) },
+    }))
+    /** One tag per filter in force, so removing one is a single gesture. */
+    const filterTags = mesaFilterIds(viewState).map((id) => {
+      const label = id === 'space' ? spaceName(spaceFilter)
+        : id === 'account' ? accountFilter
+          : t(severityKey(severityFilter))
+      return { id, label, removeLabel: t('mesa.view.remove', { filter: label }) }
+    })
 
     const tabs = (
       <span className={styles.tools}>
-        <button className={view === 'foco' ? styles.primary : styles.secondary} type="button" onClick={() => { showView('foco') }}>{t('mesa.tab.foco')}</button>
-        <button className={view === 'kanban' ? styles.primary : styles.secondary} type="button" onClick={() => { showView('kanban') }}>{t('mesa.tab.kanban')}</button>
-        <button className={view === 'lista' ? styles.primary : styles.secondary} type="button" onClick={() => { showView('lista') }}>{t('mesa.tab.lista')}</button>
-        <button className={styles.secondary} type="button" onClick={() => { setScratchTitle(''); setScratchRef(randomUUID()); setScratchOpen(true) }}>{t('task.new')}</button>
-        <Modal
-          open={scratchOpen}
-          onClose={() => { setScratchOpen(false) }}
-          title={t('task.new')}
-          closeLabel={t('action.cancel')}
-          footer={(
-            <>
-              <button className={styles.ghost} type="button" onClick={() => { setScratchOpen(false) }}>{t('action.cancel')}</button>
-              <button className={styles.primary} type="button" disabled={scratchTitle.trim().length === 0} onClick={createScratch}>{t('task.create')}</button>
-            </>
-          )}
-        >
-          <label className={styles.mesaProperty}>
-            <span>{t('task.title')}</span>
-            <input
-              value={scratchTitle}
-              aria-label={t('task.title')}
-              onChange={(event) => { setScratchTitle(event.target.value) }}
-            />
-          </label>
-        </Modal>
-      </span>
-    )
-
-    const filters = (
-      <span className={`${styles.tools} ${styles.mesaFilters}`}>
-        <select value={spaceFilter} aria-label={t('mesa.space')} onChange={(event) => { setSpaceFilter(event.target.value) }}>
-          <option value="">{t('mesa.allSpaces')}</option>
-          {spaceOptions.map(space => (
-            <option key={space.id} value={space.id}>{`${'\u00a0\u00a0'.repeat(space.depth)}${space.title}`}</option>
-          ))}
-        </select>
-        <select value={accountFilter} aria-label={t('mesa.account')} onChange={(event) => { setAccountFilter(event.target.value) }}>
-          <option value="">{t('mesa.filter.accountAll')}</option>
-          {accountOptions.map(account => <option key={account} value={account}>{account}</option>)}
-        </select>
-        <select value={severityFilter} aria-label={t('mesa.severity')} onChange={(event) => { setSeverityFilter(event.target.value) }}>
-          <option value="">{t('mesa.allSeverities')}</option>
-          {SEVERITIES.map(severity => <option key={severity} value={severity}>{t(severityKey(severity))}</option>)}
-        </select>
+        <MesaViewControl
+          label={t('mesa.view.button', { view: t(MESA_VIEW_LABELS[view]) })}
+          view={view}
+          options={viewOptions}
+          onView={(next) => {
+            originView.current = null
+            showView(next)
+          }}
+          includeResolved={includeResolved}
+          includeLabel={t('mesa.view.includeResolved')}
+          onIncludeResolved={(value) => { setViewState(state => ({ ...state, includeResolved: value })) }}
+          groupLabel={t('mesa.view.group')}
+          filtersLabel={t('mesa.view.filters')}
+          fields={[
+            {
+              id: 'space',
+              label: t('mesa.space'),
+              value: spaceFilter,
+              options: [
+                { value: '', label: t('mesa.allSpaces') },
+                ...spaceOptions.map(space => ({
+                  value: space.id,
+                  label: `${'\u00a0\u00a0'.repeat(space.depth)}${space.title}`,
+                })),
+              ],
+              onChange: (value) => { setFilter('space', value) },
+            },
+            {
+              id: 'account',
+              label: t('mesa.account'),
+              value: accountFilter,
+              options: [
+                { value: '', label: t('mesa.filter.accountAll') },
+                ...accountOptions.map(account => ({ value: account, label: account })),
+              ],
+              onChange: (value) => { setFilter('account', value) },
+            },
+            {
+              id: 'severity',
+              label: t('mesa.severity'),
+              value: severityFilter,
+              options: [
+                { value: '', label: t('mesa.allSeverities') },
+                ...SEVERITIES.map(severity => ({ value: severity, label: t(severityKey(severity)) })),
+              ],
+              onChange: (value) => { setFilter('severity', value) },
+            },
+          ]}
+        />
+        <MesaFilterTags
+          tags={filterTags}
+          onRemove={(id) => {
+            setViewState(state => clearMesaFilter(state, id))
+            cardFocusPending.current = true
+          }}
+        />
+        <button className={styles.secondary} type="button" onClick={() => { setEntryRef(randomUUID()); setEntryOpen(true) }}>{t('task.new')}</button>
+        {entryOpen ? (
+          <CreateEntry
+            t={t}
+            data={{
+              origin: null,
+              spaces: (overview?.spaces ?? []).map(space => ({ id: space.id, title: space.title })),
+              title: '',
+              dueGap: true,
+              needs: null,
+              blocked: null,
+              spaceId: null,
+            }}
+            actions={{
+              create: createFromEntry,
+              close: () => { setEntryOpen(false); setEntryRef(null) },
+            }}
+          />
+        ) : null}
       </span>
     )
 
@@ -9503,43 +10173,210 @@ function ProposalCard(props: {
       </div>
     )
 
-    const queue = (
-      <nav className={styles.mesaQueue} aria-label={t('mesa.queue')}>
-        <div className={styles.mesaQueueHead}>
-          <span>{t('mesa.queue')}</span>
-          <span>{String(visible.length)}</span>
-        </div>
-        <ol className={styles.mesaQueueList}>
-          {railRows.map(row => (
-            <li key={row.id}>
-              <button
-                type="button"
-                className={styles.mesaQueueRow}
-                aria-current={row.id === selected ? 'true' : undefined}
-                onClick={() => { setSelected(row.id) }}
-              >
-                <span className={styles.mesaSeverity} data-severity={row.severity ?? 'none'}>{t(severityKey(row.severity))}</span>
-                {row.state === 'SUSPENDIDO'
-                  ? <span className={styles.mesaSeverity} data-severity="CRITICAL">{t('mesa.suspended')}</span>
-                  : null}
-                <span className={styles.mesaQueueTitle}>{row.title}</span>
-                <span className={styles.mesaQueueMeta}>{kickerOf(row.origin, row.accountRef, row.spaceId, row.ownerId)}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        {railRows.length < visible.length ? (
+    // Card-menu focus intents and the filter's focus return (CA-27, F06, B11).
+    useEffect(() => {
+      if (focusIntent === null) return
+      const host = detailRef.current
+      const target = focusIntent === 'priority'
+        ? host?.querySelector<HTMLElement>(`[aria-label="${t('mesa.priority.open')}"]`)
+        : agentFieldRef.current
+      ;(target ?? host)?.focus()
+      setFocusIntent(null)
+    }, [focusIntent, value?.id])
+
+    useEffect(() => {
+      if (!cardFocusPending.current) return
+      cardFocusPending.current = false
+      const host = cardRef.current
+      const target = host === null
+        ? null
+        : host.querySelector<HTMLElement>('[aria-current="true"]')
+          ?? (host.hasAttribute('data-card-focus') ? host : host.querySelector<HTMLElement>('button'))
+      target?.focus()
+    })
+
+    /**
+     * Read one card's flat reassign menu so its "⋯" can carry the rows in the
+     * same popover. The read is kept per row version: reopening the menu on the
+     * same version reuses it, and the next version reads again.
+     * @param row - the queue card whose menu opened.
+     */
+    const loadReassignMenu = (row: FaberLoomBoardRow): void => {
+      const known = reassignMenus[row.id]
+      if (known !== undefined && known.version === row.rowVersion) return
+      void boardReassignMenu(row.id).then((result) => {
+        if (!result.ok) return
+        const menu = result.value
+        setReassignMenus(state => ({ ...state, [row.id]: { version: row.rowVersion, menu } }))
+      })
+    }
+
+    /**
+     * Reassign one task's agent through the two-gesture menu. One change per row
+     * version: a repeated gesture, or a different agent on the version the person
+     * already changed, records nothing and never starts a second write. The
+     * agent definition is untouched; only this item's assignee moves.
+     * @param row - the queue card the gesture came from.
+     * @param agentId - the catalog agent the person chose.
+     */
+    const reassignAgent = (row: FaberLoomBoardRow, agentId: string): void => {
+      if (!reassignGate.current.claim(row.id, row.rowVersion)) return
+      void boardReassignTaskAgent(row.id, agentId, row.rowVersion).then((result) => {
+        if (!result.ok) {
+          // Nothing was recorded, so the same version may be tried again.
+          reassignGate.current.release(row.id, row.rowVersion)
+          setMessage(result.error.message)
+          return
+        }
+        setMessage(t('mesa.reassign.done'))
+        // The row version moved; the next open reads the menu for the new one.
+        setReassignMenus(state => Object.fromEntries(
+          Object.entries(state).filter(([key]) => key !== row.id),
+        ))
+        setTick(count => count + 1)
+      })
+    }
+
+    /**
+     * Follow one notice action. A banner only moves the reader to the panel that
+     * holds the object: nothing here sends, approves, or executes, and the case
+     * surface is the Mesa, where Decidir lives. The space-less notice opens the
+     * confirmation list with the rows the board returned; the strip re-reads
+     * afterwards, so a state the move resolved leaves it.
+     * @param route - the surface the chosen action named.
+     */
+    const followNotice = (route: NoticeRoute): void => {
+      if (route.surface === 'routine') openSurface?.('routines')
+      else if (route.surface === 'space') openSurface?.('spaces')
+      else if (route.surface === 'connection') openSurface?.('connections')
+      else openSurface?.('board')
+      setTick(count => count + 1)
+    }
+
+    /**
+     * Open the reminder sheet for one card (F05). The detail read supplies the
+     * stored reminder and its confirmation; an item the reader cannot open
+     * shows its reason instead of a sheet with invented state.
+     * @param row - the queue card the menu belongs to.
+     * @param preset - the row the menu already chose.
+     */
+    const openReminder = (row: FaberLoomBoardRow, preset: ReminderPreset): void => {
+      setMessage(null)
+      void boardDetail(row.id).then((result) => {
+        if (!result.ok) { setMessage(result.error.message); return }
+        if (result.value === undefined) { setMessage(t('mesa.empty')); return }
+        setReminder(reminderDataOf(result.value, preset))
+      })
+    }
+
+    /**
+     * Read the orders without a Space and the Spaces the reader may assign
+     * (F18). The list opens with the rows the board returned and nothing else.
+     */
+    const openSpaceLess = (): void => {
+      setMessage(null)
+      void boardSpaceLessRows().then((result) => {
+        if (!result.ok) { setMessage(result.error.message); return }
+        setSpaceLess(result.value)
+      })
+    }
+
+    /**
+     * The thirteen rows of the card menu (V3_01), in the brief's order, with the
+     * flat reassign group once this item's read is known (B11). A row whose
+     * capability is not in this build keeps its place with a lock and one line of
+     * reason; no row adds an action the brief does not name.
+     * @param row - the queue card the menu belongs to.
+     * @returns rows, groups and dividers in render order.
+     */
+    const cardMenuEntries = (row: FaberLoomBoardRow): readonly SurfaceMenuEntry[] => {
+      const known = reassignMenus[row.id]
+      return cardMenuEntriesOf(t, row.routineId, {
+        openPriority: () => { setFocusIntent('priority'); openItem(row.id) },
+        openAgent: () => { setFocusIntent('agent'); openItem(row.id) },
+        archive: () => {
+          void deleteBoardItem(row.id).then((result) => {
+            if (!result.ok) { setMessage(result.error.message); return }
+            setMessage(t('mesa.card.archived'))
+            setTick(count => count + 1)
+          }).catch((cause: unknown) => { setMessage(String(cause)) })
+        },
+        pauseRoutine: (routineId) => { setRoutineActive(routineId, false) },
+        remind: (preset) => { openReminder(row, preset) },
+      }, known === undefined ? undefined : {
+        menu: known.menu,
+        choose: (agentId) => { reassignAgent(row, agentId) },
+      })
+    }
+
+    /**
+     * One queue rail over a set of rows, so the priority views and the
+     * space-grouped view share the card, the block size and the menu.
+     */
+    const queueFor = (rowsInView: readonly FaberLoomBoardRow[], heading: string) => (
+      <MesaQueue
+        rows={rowsInView}
+        limit={railLimit}
+        selectedId={selected}
+        label={heading}
+        headLabel={heading}
+        countLabel={String(rowsInView.length)}
+        moreLabel={t('mesa.showMore')}
+        onMore={() => { setRailLimit(limit => limit + RAIL_LIMIT) }}
+        onSelect={(row) => { setSelected(row.id) }}
+        keyOf={row => row.id}
+        body={row => (
+          <>
+            <span className={styles.mesaSeverity} data-severity={row.severity ?? 'none'}>{t(severityKey(row.severity))}</span>
+            {row.priority?.effective === null || row.priority?.effective === undefined
+              ? null
+              : (
+                <span
+                  className={styles.mesaPriorityScore}
+                  aria-label={t('mesa.priority.system', { value: row.priority.effective })}
+                >
+                  {String(row.priority.effective)}
+                </span>
+              )}
+            {row.state === 'SUSPENDIDO'
+              ? <span className={styles.mesaSeverity} data-severity="CRITICAL">{t('mesa.suspended')}</span>
+              : null}
+            <span className={styles.mesaQueueTitle}>{row.title}</span>
+            <span className={styles.mesaQueueMeta}>{kickerOf(row.origin, row.accountRef, row.spaceId, row.ownerId)}</span>
+          </>
+        )}
+        menu={row => (
+          <SurfaceMenu
+            label={t('mesa.card.more')}
+            entries={cardMenuEntries(row)}
+            onOpenChange={(open) => { if (open) loadReassignMenu(row) }}
+          />
+        )}
+        action={row => (
           <button
-            className={styles.mesaMore}
+            className={styles.primary}
             type="button"
-            onClick={() => { setRailLimit(limit => limit + RAIL_LIMIT) }}
+            onClick={() => { openItem(row.id) }}
           >
-            {t('mesa.showMore')} · {String(visible.length - railRows.length)}
+            {t('mesa.card.review')}
           </button>
-        ) : null}
-      </nav>
+        )}
+      />
     )
 
+    const queue = queueFor(visible, t('mesa.queue'))
+
+    // Por espacio: one rail per Space, in the same priority order inside it.
+    const spaceGroups = (() => {
+      const groups = new Map<string, FaberLoomBoardRow[]>()
+      for (const row of visible) {
+        const key = row.spaceId ?? ''
+        const bucket = groups.get(key)
+        if (bucket === undefined) groups.set(key, [row])
+        else bucket.push(row)
+      }
+      return [...groups.entries()]
+    })()
     // One notice is visible; the rest fold behind a counter (spec E4).
     const notices: { title: string; body?: string; action?: ReactNode }[] = []
     // Another tab holds the attempt: the item is read here, the draft area stays
@@ -9678,6 +10515,151 @@ function ProposalCard(props: {
       </div>
     )
 
+    /**
+     * Follow one frame destination. A Space opens its conversation area, mail and
+     * routines open their panel; a revision, an item, or an address with no
+     * product surface opens the item's full detail, where the origin, revisions,
+     * and evidence live today.
+     * @param id - the chip or chain row the reader opened.
+     */
+    const openCaseDestination = (id: string): void => {
+      const row = projection === undefined
+        ? undefined
+        : [...projection.header.chips, ...projection.header.chain].find(candidate => candidate.id === id)
+      const destination = row?.destination ?? null
+      if (destination === null) { setCaseFrameOpen(false); return }
+      if (destination.kind === 'space') { goToWorkspace(destination.ref); return }
+      if (destination.kind === 'mail') { openEmail?.(); return }
+      if (destination.kind === 'routine') { openSurface?.('routines'); return }
+      setCaseFrameOpen(false)
+    }
+
+    /**
+     * Every frame command reaches a real product surface: sources, the full
+     * piece, certainty reasons, and the decision detail open the item's detail
+     * zones, and the one filled control is the existing approve path.
+     */
+    const caseActions: CaseP13Actions = {
+      onOpenChip: openCaseDestination,
+      onOpenChain: openCaseDestination,
+      onOpenSource: () => { setCaseFrameOpen(false) },
+      onOpenFull: () => { setCaseFrameOpen(false) },
+      onAskChanges: () => { setCaseFocus(true); setCaseFrameOpen(false) },
+      onEditPiece: () => { setCaseFocus(true); setCaseFrameOpen(false) },
+      onRemovePiece: () => { setCaseFrameOpen(false) },
+      onOpenCertainty: () => { setCaseFrameOpen(false) },
+      onOpenDecisionDetail: () => { setCaseFrameOpen(false) },
+      onApprove: openApprove,
+    }
+
+    const approveDialog = showApprove ? createPortal((
+      <div className={styles.mesaOverlay} role="presentation">
+        <section
+          className={`${styles.mesaNotice} ${styles.mesaDialog}`}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mesa-approve-title"
+          tabIndex={-1}
+          ref={approvePanelRef}
+          onKeyDown={trapDialogTab}
+        >
+          <strong id="mesa-approve-title">
+            {executing ? t('mesa.approveEffect.title') : t('mesa.confirmApprove')}
+          </strong>
+          <span>{executing ? t('mesa.approveEffect.text') : t('mesa.approvePanel')}</span>
+          <Field label={t('mesa.effect.action')}>
+            <select
+              value={execAction}
+              aria-label={t('mesa.effect.action')}
+              onChange={(event) => { setExecAction(event.target.value) }}
+            >
+              <option value="">{t('mesa.approveEffect.none')}</option>
+              {actionTypes.map(actionType => (
+                <option key={actionType} value={actionType}>{actionLabel(actionType)}</option>
+              ))}
+            </select>
+          </Field>
+          {execAction === 'mwt.write' ? (
+            <div className={styles.steps}>
+              <Field label={t('mwt.scope')} hint={t('mwt.scopeHint')}>
+                <input type="text" value={mwtScope}
+                  onChange={(event) => { setMwtScope(event.target.value) }} />
+              </Field>
+              {mwtProposals.length === 0
+                ? <p className={styles.hint}>{t('mwt.noProposal')}</p>
+                : mwtProposals.map(proposal => (
+                  <div key={proposal.id} className={styles.mesaHintLine}>
+                    <span>{`${proposal.target.label} · ${proposal.status} · ${String(proposal.fields.length)} ${t('mwt.fields')} · ${proposal.ambiguities.length === 0 ? t('mwt.ready') : proposal.ambiguities.join(', ')}`}</span>
+                    {proposal.status === 'proposed' && proposal.ambiguities.length === 0 ? (
+                      <button className={styles.secondary} type="button"
+                        onClick={() => { authorizeWrite(proposal.id) }}>{t('mwt.authorize')}</button>
+                    ) : null}
+                  </div>
+                ))}
+            </div>
+          ) : null}
+          {executing ? (
+            <>
+              <Field label={t('mesa.approveEffect.destination')}>
+                <input
+                  type="text"
+                  aria-label={t('mesa.approveEffect.destination')}
+                  value={execDestination}
+                  onChange={(event) => { setExecDestination(event.target.value) }}
+                />
+              </Field>
+              <dl className={styles.mesaFacts}>
+                <div>
+                  <dt>{t('mesa.approveEffect.amount')}</dt>
+                  <dd>
+                    {restricted || value === undefined || value.valueUsd === null
+                      ? t('mesa.approveEffect.restricted')
+                      : `${money.format(value.valueUsd)} ${t('mesa.usd')}`}
+                  </dd>
+                </div>
+              </dl>
+              {windowMsOf(execAction) === null ? null : (
+                <p className={styles.mesaHintLine}>
+                  {t('mesa.approveEffect.window')
+                    .replace('{minutes}', String(Math.round((windowMsOf(execAction) ?? 0) / 60_000)))}
+                </p>
+              )}
+            </>
+          ) : null}
+          {pendingConfirmations.length === 0 ? null : (
+            <fieldset className={styles.mesaConfirmations}>
+              <legend>{t('mesa.checks.confirmTitle')}</legend>
+              {pendingConfirmations.map(check => (
+                <label className={styles.mesaConfirmation} key={check.id}>
+                  <input
+                    type="checkbox"
+                    checked={confirmations.includes(check.id)}
+                    onChange={(event) => {
+                      setConfirmations(current => event.target.checked
+                        ? [...current, check.id]
+                        : current.filter(id => id !== check.id))
+                    }}
+                  />
+                  <span>{`${checkName(t, check.id)}: ${t(checkStatusKey(check.status))}`}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <span className={styles.tools}>
+            <button
+              className={styles.primary}
+              type="button"
+              disabled={!confirmedAll || (executing && execDestination.trim().length === 0)}
+              onClick={approve}
+            >
+              {executing ? t('mesa.approveEffect.confirm') : t('action.confirm')}
+            </button>
+            <button className={styles.ghost} type="button" onClick={resetApproval}>{t('action.cancel')}</button>
+          </span>
+        </section>
+      </div>
+    ), document.body) : null
+
     const detailBody = detail.kind === 'loading'
       ? <StateBlock kind="loading" title={t('state.loading')} />
       : detail.kind === 'error'
@@ -9693,6 +10675,11 @@ function ProposalCard(props: {
           ? <StateBlock kind="empty" title={t('mesa.empty')} text={rows.length === 0 ? t('mesa.emptyHint') : t('mesa.noSelection')} />
           : (
             <article className={styles.mesaMain} ref={detailRef} tabIndex={-1}>
+              {caseFrame === null ? null : (
+                <button className={styles.secondary} type="button" onClick={() => { setCaseFrameOpen(true) }}>
+                  {t('case.detail.back')}
+                </button>
+              )}
               {noticeBlock}
               <header className={styles.mesaIdentity} data-zone="1">
                 <div className={styles.mesaKicker}>
@@ -9728,9 +10715,34 @@ function ProposalCard(props: {
                       <span className={styles.mesaHintLine}>{t(severitySourceKey(value.severitySource))}</span>
                     )}
                   </label>
+                  {value.priority === undefined ? null : (
+                    <PriorityScale
+                      system={value.priority.system}
+                      coverage={value.priority.coverage}
+                      base={value.priority.base}
+                      adjustment={value.priority.adjustment}
+                      blocked={value.priority.blocked}
+                      disabled={!editable}
+                      onSave={async (next, reason) => {
+                        const result = await boardSetPriorityAdjustment(value.id, next, reason, value.rowVersion)
+                        const item = result.ok ? result.value : undefined
+                        const saved = item?.priority?.adjustment
+                        return saved === undefined || saved === null ? null : { version: saved.version }
+                      }}
+                      onClear={async () => {
+                        const result = await boardSetPriorityAdjustment(value.id, null, null, value.rowVersion)
+                        const item = result.ok ? result.value : undefined
+                        // Removing the adjustment has no adjustment version; the
+                        // row version the server returned is the confirmation.
+                        return item === undefined ? null : { version: item.rowVersion }
+                      }}
+                      t={t}
+                    />
+                  )}
                   <label className={styles.mesaProperty}>
                     <span>{t('mesa.agent')}</span>
                     <select
+                      ref={agentFieldRef}
                       value={value.assigneeId ?? ''}
                       disabled={!editable}
                       aria-label={t('mesa.agent')}
@@ -10276,113 +11288,7 @@ function ProposalCard(props: {
                 ? <p className={styles.mesaBlocked}>{t('mesa.effect.retryBlocked')}</p>
                 : null}
 
-              {showApprove ? createPortal((
-                <div className={styles.mesaOverlay} role="presentation">
-                  <section
-                    className={`${styles.mesaNotice} ${styles.mesaDialog}`}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="mesa-approve-title"
-                    tabIndex={-1}
-                    ref={approvePanelRef}
-                    onKeyDown={trapDialogTab}
-                  >
-                    <strong id="mesa-approve-title">
-                      {executing ? t('mesa.approveEffect.title') : t('mesa.confirmApprove')}
-                    </strong>
-                    <span>{executing ? t('mesa.approveEffect.text') : t('mesa.approvePanel')}</span>
-                    <Field label={t('mesa.effect.action')}>
-                      <select
-                        value={execAction}
-                        aria-label={t('mesa.effect.action')}
-                        onChange={(event) => { setExecAction(event.target.value) }}
-                      >
-                        <option value="">{t('mesa.approveEffect.none')}</option>
-                        {actionTypes.map(actionType => (
-                          <option key={actionType} value={actionType}>{actionLabel(actionType)}</option>
-                        ))}
-                      </select>
-                    </Field>
-                    {execAction === 'mwt.write' ? (
-                      <div className={styles.steps}>
-                        <Field label={t('mwt.scope')} hint={t('mwt.scopeHint')}>
-                          <input type="text" value={mwtScope}
-                            onChange={(event) => { setMwtScope(event.target.value) }} />
-                        </Field>
-                        {mwtProposals.length === 0
-                          ? <p className={styles.hint}>{t('mwt.noProposal')}</p>
-                          : mwtProposals.map(proposal => (
-                            <div key={proposal.id} className={styles.mesaHintLine}>
-                              <span>{`${proposal.target.label} · ${proposal.status} · ${String(proposal.fields.length)} ${t('mwt.fields')} · ${proposal.ambiguities.length === 0 ? t('mwt.ready') : proposal.ambiguities.join(', ')}`}</span>
-                              {proposal.status === 'proposed' && proposal.ambiguities.length === 0 ? (
-                                <button className={styles.secondary} type="button"
-                                  onClick={() => { authorizeWrite(proposal.id) }}>{t('mwt.authorize')}</button>
-                              ) : null}
-                            </div>
-                          ))}
-                      </div>
-                    ) : null}
-                    {executing ? (
-                      <>
-                        <Field label={t('mesa.approveEffect.destination')}>
-                          <input
-                            type="text"
-                            aria-label={t('mesa.approveEffect.destination')}
-                            value={execDestination}
-                            onChange={(event) => { setExecDestination(event.target.value) }}
-                          />
-                        </Field>
-                        <dl className={styles.mesaFacts}>
-                          <div>
-                            <dt>{t('mesa.approveEffect.amount')}</dt>
-                            <dd>
-                              {restricted || value.valueUsd === null
-                                ? t('mesa.approveEffect.restricted')
-                                : `${money.format(value.valueUsd)} ${t('mesa.usd')}`}
-                            </dd>
-                          </div>
-                        </dl>
-                        {windowMsOf(execAction) === null ? null : (
-                          <p className={styles.mesaHintLine}>
-                            {t('mesa.approveEffect.window')
-                              .replace('{minutes}', String(Math.round((windowMsOf(execAction) ?? 0) / 60_000)))}
-                          </p>
-                        )}
-                      </>
-                    ) : null}
-                    {pendingConfirmations.length === 0 ? null : (
-                      <fieldset className={styles.mesaConfirmations}>
-                        <legend>{t('mesa.checks.confirmTitle')}</legend>
-                        {pendingConfirmations.map(check => (
-                          <label className={styles.mesaConfirmation} key={check.id}>
-                            <input
-                              type="checkbox"
-                              checked={confirmations.includes(check.id)}
-                              onChange={(event) => {
-                                setConfirmations(current => event.target.checked
-                                  ? [...current, check.id]
-                                  : current.filter(id => id !== check.id))
-                              }}
-                            />
-                            <span>{`${checkName(t, check.id)}: ${t(checkStatusKey(check.status))}`}</span>
-                          </label>
-                        ))}
-                      </fieldset>
-                    )}
-                    <span className={styles.tools}>
-                      <button
-                        className={styles.primary}
-                        type="button"
-                        disabled={!confirmedAll || (executing && execDestination.trim().length === 0)}
-                        onClick={approve}
-                      >
-                        {executing ? t('mesa.approveEffect.confirm') : t('action.confirm')}
-                      </button>
-                      <button className={styles.ghost} type="button" onClick={resetApproval}>{t('action.cancel')}</button>
-                    </span>
-                  </section>
-                </div>
-              ), document.body) : null}
+
 
               {showDiscard ? createPortal((
                 <div className={styles.mesaOverlay} role="presentation">
@@ -10620,8 +11526,23 @@ function ProposalCard(props: {
                   </span>
                 </section>
               )}
+              {approveDialog}
             </article>
           )
+
+    // The case frame is the item's screen when the projection carries one; the
+    // existing detail is both the fallback and the "Ver detalle de la decisión"
+    // view, so a projection never hides origin, revisions, or evidence. The
+    // frame waits for the detail read too: its approve path uses that version.
+    const shownDetail = value !== undefined && caseFrame !== null && caseFrameOpen
+      ? (
+        <article className={styles.mesaMain} ref={detailRef} tabIndex={-1} data-case-frame>
+          {noticeBlock}
+          <CaseP13 t={t} data={caseFrame} actions={caseActions} heading="h2" />
+          {approveDialog}
+        </article>
+      )
+      : detailBody
 
     /** Catalog agent name for one id; an absent agent is its own state. */
     const agentName = (id: string | null): string =>
@@ -10729,12 +11650,43 @@ function ProposalCard(props: {
 
     const list = <DataTable columns={columns} rows={visible} selectedId={selected ?? ''} onSelect={openItem} emptyTitle={emptyTitle} emptyText={emptyText} labels={tableLabels(t)} />
 
+    // The words the strip paints beside its icon; the host supplies the notice
+    // text, its where line and every action label.
+    const noticeLabels: NoticeBannerLabels = {
+      grave: t('notice.word.grave'),
+      verify: t('notice.word.verify'),
+      amber: t('notice.word.amber'),
+      blocked: t('notice.blocked'),
+      strip: t('notice.strip'),
+    }
+    const noticeStrip = openNotices.length === 0 ? null : (
+      <V3NoticeBanners
+        banners={openNotices}
+        labels={noticeLabels}
+        onChoose={(_banner, action, route) => {
+          // The space-less notice opens the confirmation list with the rows the
+          // board returned; every other action only moves the reader (F18).
+          if (action.id === 'confirm-spaces') { openSpaceLess(); return }
+          followNotice(route)
+        }}
+      />
+    )
+    const reviewRows = review === null ? [] : reviewRowsOf(review)
+
     return (
       <Screen title={t('panel.board.title')} subtitle={t('panel.board.intro')} trailing={tabs}>
         <Feedback t={t} message={error ?? message} />
-        {filters}
         {scopeBar}
-        {roundExhausted && view === 'foco' ? (
+        {visit === null ? null : (
+          <SinceLastVisit
+            at={visit.at}
+            counts={visit.counts}
+            partial={!visit.complete && visit.at !== null}
+            onOpen={openVisitList}
+            t={t}
+          />
+        )}
+        {roundExhausted && (view === 'foco' || view === 'prioridad') ? (
           <div className={styles.mesaNotice} role="status">
             <div className={styles.mesaNoticeHead}><span>{t('mesa.skippedOnly')}</span></div>
             <span className={styles.tools}>
@@ -10743,18 +11695,97 @@ function ProposalCard(props: {
           </div>
         ) : null}
         {alertBlock}
-        {view === 'foco'
+        {noticeStrip}
+        {reminder === null ? null : (
+          <ReminderSheet
+            t={t}
+            data={reminder}
+            actions={{
+              save: reminderSaveOf(boardSetReminder, reminder.itemId, () => { setTick(count => count + 1) }),
+              close: () => { setReminder(null) },
+            }}
+          />
+        )}
+        {spaceLess === null ? null : (
+          <ConfirmSpaces
+            t={t}
+            rows={confirmSpaceRowsOf(spaceLess)}
+            destinations={confirmSpaceDestinationsOf(spaceLess)}
+            actions={{
+              apply: spaceBatchApplyOf(boardAssignWorkspaceBatch, () => { setTick(count => count + 1) }),
+              close: () => { setSpaceLess(null) },
+            }}
+          />
+        )}
+        {view === 'prioridad'
           ? (visible.length === 0
             ? emptyBlock
             : (
               <div className={styles.mesaFoco} ref={cardRef}>
                 {queue}
-                {detailBody}
+                {shownDetail}
               </div>
             ))
-          : view === 'kanban'
-            ? kanban
-            : list}
+          : view === 'foco'
+            ? (visible.length === 0 || selected === null
+              ? emptyBlock
+              : (
+                <div className={styles.mesaFocoSingle} ref={cardRef} tabIndex={-1} data-card-focus>
+                  {shownDetail}
+                </div>
+              ))
+            : view === 'espacio'
+              ? (visible.length === 0
+                ? emptyBlock
+                : (
+                  <div className={styles.mesaSpaceGroups} ref={cardRef}>
+                    {spaceGroups.map(([id, group]) => {
+                      const heading = spaceName(id.length === 0 ? null : id)
+                      return (
+                        <section key={id} className={styles.mesaSpaceGroup} aria-label={heading}>
+                          <h3 className={styles.mesaSpaceGroupTitle}>{heading}</h3>
+                          {queueFor(group, heading)}
+                        </section>
+                      )
+                    })}
+                  </div>
+                ))
+              : view === 'kanban'
+                ? kanban
+                : view === 'lista'
+                  ? list
+                  : view === 'revisar'
+                    ? (
+                      <ReviewTogether
+                        t={t}
+                        rows={reviewRows}
+                        loading={reviewLoading}
+                        actions={{
+                          ...reviewDecisionActionsOf(boardDecideReviewRow, () => { setTick(count => count + 1) }),
+                          close: () => { showView('prioridad') },
+                        }}
+                      />
+                    )
+                    : <StateBlock kind="empty" title={t('mesa.view.notBuilt')} />}
+        <Modal
+          open={visitList !== null}
+          onClose={closeVisitList}
+          title={t('mesa.since.more')}
+          closeLabel={t('action.cancel')}
+        >
+          {visitList === null || visitList.rows.length === 0 ? (
+            <p className={styles.hint}>{t('mesa.empty')}</p>
+          ) : (
+            <ul className={styles.mesaEvidenceList}>
+              {visitList.rows.map(row => (
+                <li key={row.id}>
+                  <span>{row.title}</span>
+                  <span className={styles.mesaQueueMeta}>{row.spaceId ?? t('mesa.noSpace')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Modal>
       </Screen>
     )
   }

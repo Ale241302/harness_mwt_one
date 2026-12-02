@@ -88,8 +88,41 @@ export interface BoardListFilter {
 /** Severity a rule, a model, or a human assigned. */
 export type BoardSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
 
+/**
+ * The human priority adjustment (F06). It lives beside the system value and
+ * never rewrites it: `value` is what the person chose, `version` is what the
+ * server returned, and `reason` stays optional. Removing it clears the field
+ * without touching the system calculation.
+ */
+export interface BoardPriorityAdjustment {
+  /** Chosen value, 1..10. */
+  readonly value: number
+  /** Optional reason the person wrote, or null. */
+  readonly reason: string | null
+  /** Monotonic version the server returns with the saved adjustment. */
+  readonly version: number
+  /** ISO-8601 instant of the write. */
+  readonly at: string
+  /** Identity that wrote the adjustment. */
+  readonly by: string
+}
+
 /** Data classification of the artifact. */
 export type BoardDataClass = 'N0' | 'N1' | 'N2' | 'N3' | 'N4'
+
+/**
+ * Where one manual entry came from (F27): the kind the source has, the stable
+ * reference it really carried, and the gesture identity the server stored
+ * before writing. A source without a reference keeps `ref: null`.
+ */
+export interface BoardEntryOrigin {
+  /** Source kind. */
+  readonly kind: 'mail' | 'notice' | 'manual'
+  /** Stable reference the source carried, or null when it had none. */
+  readonly ref: string | null
+  /** Gesture identity the server stored before the write. */
+  readonly gestureId: string
+}
 
 /** One immutable audit event, stored inside the item aggregate. */
 export interface BoardEvent {
@@ -498,6 +531,23 @@ export interface FaberLoomBoardItem {
   readonly severitySource: 'RULE' | 'LLM' | 'HUMAN' | null
   /** Classifier confidence, or null. */
   readonly severityConfidence: number | null
+  /**
+   * The person's own priority adjustment, or null. It is stored apart from
+   * `severity`, so the system calculation stays readable and a removal leaves
+   * the item's identity, Space, and permissions untouched (F06).
+   */
+  readonly priorityAdjustment?: BoardPriorityAdjustment | null
+  /**
+   * Reminder instant stored apart from `dueAt` (F05). Setting one changes no
+   * deadline, severity, state, Space, approval, or effect; `null` when the item
+   * carries none.
+   */
+  readonly reminderAt?: string | null
+  /**
+   * Whether the server confirmed the stored reminder with the version it
+   * committed. An instant painted by a client and never answered stays false.
+   */
+  readonly reminderConfirmed?: boolean
   /** Deadline in UTC, or null. */
   readonly dueAt: string | null
   /** Amount in the original currency, or null. */
@@ -524,6 +574,8 @@ export interface FaberLoomBoardItem {
   readonly businessKey: string | null
   /** Source reference the key hashes (purchase order, mail thread, order id), or null. */
   readonly sourceRef: string | null
+  /** Entry the item was created from (F27), or null when a run submitted it. */
+  readonly origin?: BoardEntryOrigin | null
   /**
    * Sources the item cites: a mail thread, an ERP lookup, a SICOP listing, or a
    * document. Rows the central API serves carry it; a row written before the
@@ -647,6 +699,8 @@ export interface BoardCreateInput extends BoardSubmitInput {
   readonly businessKey?: string
   /** Account/client reference. */
   readonly accountRef?: string
+  /** Entry the item is created from, when a person converted one (F27). */
+  readonly origin?: BoardEntryOrigin
 }
 
 /** Review input. */

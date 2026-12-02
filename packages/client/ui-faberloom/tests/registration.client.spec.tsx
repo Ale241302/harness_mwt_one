@@ -83,6 +83,10 @@ afterEach(async () => {
   } finally {
     runtimes.clear()
     cleanup()
+    // The Mesa keeps its view and filters in sessionStorage (V3_08); one spec
+    // must not inherit the view another one left.
+    window.sessionStorage.clear()
+    window.localStorage.clear()
   }
 })
 
@@ -192,10 +196,26 @@ async function bench(
     },
   }))
   const boardDetail = vi.fn(async () => ({ ok: true, value: undefined }))
+  // W3.5: the bench starts without a P13 projection, so every existing detail
+  // test keeps reading the legacy zones; a test that wants the frame overrides it.
+  const caseP13 = vi.fn(async (): Promise<unknown> => ({ ok: true, value: undefined }))
   const boardViews = vi.fn(async () => ({ ok: true, value: [] }))
   const boardClassify = vi.fn(async () => ({ ok: true, value: { classified: 3, failed: 0, remaining: 1 } }))
   const boardAccounts = vi.fn(async () => ({ ok: true, value: ['COMERCIALIZADORA UMMIE, S.A.', 'Sondel S.A.'] }))
   const boardAssignAgent = vi.fn(async () => ({ ok: true, value: undefined }))
+  // W3.4: no open notice in the bench, and one flat reassign menu for a card.
+  const noticeBanners = vi.fn(async (): Promise<unknown> => ({ ok: true, value: [] }))
+  const boardReassignMenu = vi.fn(async (): Promise<unknown> => ({
+    ok: true,
+    value: {
+      title: 'Reasignar agente · solo esta tarea',
+      note: 'No cambia la definición del agente',
+      flat: true,
+      gestures: 2,
+      rows: [],
+    },
+  }))
+  const boardReassignTaskAgent = vi.fn(async (): Promise<unknown> => ({ ok: true, value: undefined }))
   const openTaskEntry = vi.fn(async () => ({ ok: true, value: { id: 'task-1', status: 'PREPARADO', origin: 'entry:test' } }))
   const boardArtifactUrl = vi.fn(async () => ({ ok: true, value: { url: 'https://example.test/bl.pdf' } }))
   const boardRouteInstruction = vi.fn(async (_id: string, text: string) => text.startsWith('@summary')
@@ -204,6 +224,17 @@ async function bench(
   const boardSaveView = vi.fn(async () => ({ ok: true, value: [] }))
   const boardRemoveView = vi.fn(async () => ({ ok: true, value: [] }))
   const boardSetSeverity = vi.fn(async () => ({ ok: true, value: undefined }))
+  const boardSetPriorityAdjustment = vi.fn(async () => ({ ok: true, value: undefined }))
+  // W3.1's visit comparison: no previous visit in the bench, so counts are null.
+  const boardLastVisit = vi.fn(async () => ({
+    ok: true,
+    value: { at: null, complete: false, newIds: [], resolvedIds: [], priorityChangedIds: [], counts: null },
+  }))
+  const boardMarkVisit = vi.fn(async () => ({
+    ok: true,
+    value: { at: '2026-11-26T18:10:00.000Z', complete: true, newIds: [], resolvedIds: [], priorityChangedIds: [], counts: { new: 0, resolved: 0, priority: 0 } },
+  }))
+  const boardVisitList = vi.fn(async (): Promise<unknown> => ({ ok: true, value: [] }))
   const boardSaveEdits = vi.fn(async (): Promise<unknown> => ({
     ok: true, value: { detail: null, correctionError: null },
   }))
@@ -212,6 +243,23 @@ async function bench(
   const boardDiscard = vi.fn(async () => ({ ok: true, value: undefined }))
   const boardResolveCandidate = vi.fn(async () => ({ ok: true, value: undefined }))
   const boardAssignWorkspace = vi.fn(async () => ({ ok: true, value: undefined }))
+  // W3.6: the three wired gestures read and write through these remotes.
+  const boardSetReminder = vi.fn(async (): Promise<unknown> => ({
+    ok: true, value: { at: null, version: 5, confirmed: true },
+  }))
+  const boardSpaceLessRows = vi.fn(async (): Promise<unknown> => ({
+    ok: true, value: { rows: [], destinations: [] },
+  }))
+  const boardAssignWorkspaceBatch = vi.fn(async (): Promise<unknown> => ({
+    ok: true, value: { rows: [], applied: 0, conflicted: 0, blocked: 0, stale: 0 },
+  }))
+  const boardReviewTogether = vi.fn(async (): Promise<unknown> => ({
+    ok: true,
+    value: { title: 'Revisar juntos', note: 'Resultado por fila, sin Aprobar todo', summary: { approved: 0, pending: 0, toReview: 0, blocked: 0 }, rows: [], gestures: 0 },
+  }))
+  const boardDecideReviewRow = vi.fn(async (): Promise<unknown> => ({
+    ok: true, value: { id: 'item-1', decision: 'skipped', version: null, recordedAt: '2026-12-02T12:00:00.000Z', warningConfirmed: false },
+  }))
   const boardEvents = vi.fn(async () => ({ ok: true, value: [] }))
   const boardGetDraft = vi.fn(async (): Promise<unknown> => ({ ok: true, value: null }))
   const boardSaveDraft = vi.fn(async (): Promise<unknown> => ({ ok: true, value: { revision: 1, writerSession: 'tab', changes: {} } }))
@@ -403,11 +451,14 @@ async function bench(
     purgeAgent, saveAgent, agentDetail, deleteWorkflow,
     spaceDetail, spaceWorkspace, spaceTree, readSpaceFile, openSpaceFile, renameSpaceEntry, deleteSpaceEntries, moveSpaceEntry, costs,
     spaceLinks, linkSpace, unlinkSpace, searchSpaceSessions, setAgentPermission,
-    saveSpace, routineDetail, saveRoutine, boardDetail, boardViews,
+    saveSpace, routineDetail, saveRoutine, boardDetail, caseP13, boardViews,
     boardSaveView, boardRemoveView, boardRouteInstruction, boardClassify, boardAccounts, boardAssignAgent, openTaskEntry,
+    noticeBanners, boardReassignMenu, boardReassignTaskAgent,
     boardArtifactUrl, setBoardRoutine, prepareHarness,
-    boardSetSeverity, boardSaveEdits, boardApprove, boardApproveWithEdits, boardDiscard, boardResolveCandidate,
+    boardSetSeverity, boardSetPriorityAdjustment, boardLastVisit, boardMarkVisit, boardVisitList,
+    boardSaveEdits, boardApprove, boardApproveWithEdits, boardDiscard, boardResolveCandidate,
     boardAssignWorkspace, boardEvents, boardGetDraft, boardSaveDraft, boardTakeDraft, boardDiscardDraft, boardRevalidate,
+    boardSetReminder, boardSpaceLessRows, boardAssignWorkspaceBatch, boardReviewTogether, boardDecideReviewRow,
     boardIteration, boardIterationContext, boardIterationStart, boardIterationSaveDraft, boardIterationApply,
     boardIterationRenew, boardIterationPause, boardIterationCancel, boardIterationResume, boardIterationRecover,
     boardIterationDraft,
@@ -534,10 +585,13 @@ async function bench(
     runtime, theme, layout, locale, overview, createSpace, deleteSpace, openSpaceWorkspace, spaceDetail,
     startSession,
     spaceTree, readSpaceFile, saveSpace, prepareHarness,
-    deleteBoardItem, boardDetail, boardViews, boardSaveView, boardRemoveView, boardRouteInstruction,
+    deleteBoardItem, boardDetail, caseP13, boardViews, boardSaveView, boardRemoveView, boardRouteInstruction,
     boardClassify, boardAccounts, boardAssignAgent, openTaskEntry, boardArtifactUrl, boardSaveEdits,
+    noticeBanners, boardReassignMenu, boardReassignTaskAgent,
     boardTakeDraft, boardRevalidate, boardApprove, boardApproveWithEdits,
-    boardSetSeverity, boardSaveDraft, boardAssignWorkspace, boardDiscard, boardResolveCandidate,
+    boardSetSeverity, boardSetPriorityAdjustment, boardLastVisit, boardMarkVisit, boardVisitList,
+    boardSaveDraft, boardAssignWorkspace, boardDiscard, boardResolveCandidate,
+    boardSetReminder, boardSpaceLessRows, boardAssignWorkspaceBatch, boardReviewTogether, boardDecideReviewRow,
     boardIteration, boardIterationContext, boardIterationStart, boardIterationSaveDraft, boardIterationApply,
     boardIterationRenew, boardIterationPause, boardIterationCancel, boardIterationResume, boardIterationRecover,
     boardIterationDraft,
@@ -578,12 +632,69 @@ async function bench(
  * @param subject - subject the row must show.
  */
 function openMailRow(view: Awaited<ReturnType<typeof bench>>['view'], subject: string): void {
-  const list = view.getByRole('list', { name: faberloomEn['email.inbox'] })
+  const surface = within(view.container)
+  const list = surface.getByRole('list', { name: faberloomEn['email.inbox'] })
   const item = within(list).getAllByRole('listitem').find(row => row.textContent?.includes(subject))
   if (item === undefined) throw new Error(`no mail row shows ${subject}`)
   const toggle = within(item).getAllByRole('button')[0]
   if (toggle === undefined) throw new Error(`the mail row for ${subject} has no toggle`)
   fireEvent.click(toggle)
+}
+
+/**
+ * Open one mail row's "⋯" menu. V3_03 keeps every row action inside it, so the
+ * row carries no fixed control beside its body.
+ * @param view - the rendered surface.
+ * @param subject - subject the row must show.
+ */
+function openMailRowMenu(view: Awaited<ReturnType<typeof bench>>['view'], subject: string): void {
+  const surface = within(view.container)
+  const list = surface.getByRole('list', { name: faberloomEn['email.inbox'] })
+  const item = within(list).getAllByRole('listitem').find(row => row.textContent?.includes(subject))
+  if (item === undefined) throw new Error(`no mail row shows ${subject}`)
+  fireEvent.click(within(item).getByRole('button', { name: faberloomEn['mail.row.more'] }))
+}
+
+/**
+ * Open the Mesa "Vista" popover. V3_08 replaced the view tabs and the inline
+ * filter selects with this one button, so every view and filter gesture starts
+ * here.
+ * @param view - the rendered surface.
+ * @returns the open popover.
+ */
+function openViewPopover(view: Awaited<ReturnType<typeof bench>>['view']): HTMLElement {
+  // Two benches can be mounted at once in this file, so every query is scoped
+  // to the surface the caller named.
+  const surface = within(view.container)
+  fireEvent.click(surface.getByRole('button', { name: new RegExp(`^${faberloomEn['mesa.view.button'].replace('{view}', '')}`, 'u') }))
+  return surface.getByRole('dialog')
+}
+
+/**
+ * Choose one Mesa view from the "Vista" popover.
+ * @param view - the rendered surface.
+ * @param label - the view name the radio prints.
+ */
+function chooseView(view: Awaited<ReturnType<typeof bench>>['view'], label: string): void {
+  const popover = openViewPopover(view)
+  fireEvent.click(within(popover).getByRole('radio', { name: new RegExp(`^${label}`, 'u') }))
+}
+
+/**
+ * Change one Mesa filter from its select inside the "Vista" popover, then close
+ * the popover so the queue is read again.
+ * @param view - the rendered surface.
+ * @param label - accessible name of the select.
+ * @param value - option value to pick.
+ */
+function changeFilter(
+  view: Awaited<ReturnType<typeof bench>>['view'],
+  label: string,
+  value: string,
+): void {
+  const popover = openViewPopover(view)
+  fireEvent.change(within(popover).getByRole('combobox', { name: label }), { target: { value } })
+  fireEvent.keyDown(popover, { key: 'Escape' })
 }
 
 describe('faberloom surface', () => {
@@ -1764,7 +1875,7 @@ describe('faberloom surface', () => {
 
     // Shortcuts are card commands: the List offers no card, so R waits until the
     // reader is back in Foco with the card focused (§9.9).
-    fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.tab.foco'] }))
+    chooseView(view, faberloomEn['mesa.tab.foco'])
     await view.findByText('③ Draft')
     ;(view.getByRole('article')).focus()
     fireEvent.keyDown(window, { key: 'r' })
@@ -1786,6 +1897,123 @@ describe('faberloom surface', () => {
     expect((await view.findAllByText('PF 2520-2026')).length).toBeGreaterThan(0)
     expect(view.getAllByText(faberloomEn['mesa.severity.critical']).length).toBeGreaterThan(0)
     expect(view.getByText(faberloomEn['mesa.queue'])).toBeTruthy()
+  })
+
+  it('opens the reminder sheet from the card menu and writes once with the row version', async () => {
+    const { runtime, view, boardDetail, boardSetReminder } = await bench()
+    boardDetail.mockResolvedValue({
+      ok: true,
+      value: { ...DETAIL, reminderAt: null, reminderConfirmed: false },
+    } as never)
+    boardSetReminder.mockResolvedValue({
+      ok: true,
+      value: { at: '2026-12-03T14:00:00.000Z', version: 3, confirmed: true },
+    })
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await view.findByText('Preparar proforma')
+
+    fireEvent.click(view.getAllByRole('button', { name: faberloomEn['mesa.card.more'] })[0] as HTMLElement)
+    fireEvent.click(view.getByRole('menuitem', { name: new RegExp(faberloomEn['mesa.card.remindTomorrow'], 'u') }))
+    const sheet = await view.findByRole('dialog')
+
+    fireEvent.click(within(sheet).getByRole('button', { name: faberloomEn['w36.reminder.save'] }))
+    await waitFor(() => { expect(boardSetReminder).toHaveBeenCalledTimes(1) })
+    expect(boardSetReminder).toHaveBeenCalledWith('item-1', expect.any(String), 2)
+    expect(await within(sheet).findByText(faberloomEn['w36.reminder.confirmed'])).toBeTruthy()
+  })
+
+  it('opens the space-less list from the notice and shows the per-row result', async () => {
+    const { runtime, view, noticeBanners, boardSpaceLessRows, boardAssignWorkspaceBatch } = await bench()
+    noticeBanners.mockResolvedValue({
+      ok: true,
+      value: [{
+        state: 'no-space',
+        icon: 'neutral',
+        text: '212 sin espacio',
+        where: 'Mesa · pedidos',
+        actions: [{
+          id: 'confirm-spaces',
+          label: 'Confirm spaces',
+          filled: false,
+          blocked: null,
+          destination: { kind: 'navigate', to: 'mesa' },
+        }],
+      }],
+    })
+    boardSpaceLessRows.mockResolvedValue({
+      ok: true,
+      value: {
+        rows: [{ id: 'item-9', title: 'Pedido sin espacio', signal: 'marluvas', rowVersion: 4 }],
+        destinations: [{ id: 'space-1', title: 'Marluvas', signals: ['marluvas'] }],
+      },
+    })
+    boardAssignWorkspaceBatch.mockResolvedValue({
+      ok: true,
+      value: {
+        rows: [{ id: 'item-9', spaceId: 'space-1', status: 'applied', block: null, rowVersion: 5 }],
+        applied: 1, conflicted: 0, blocked: 0, stale: 0,
+      },
+    })
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+
+    fireEvent.click(await view.findByRole('button', { name: 'Confirm spaces' }))
+    await view.findByText('Pedido sin espacio')
+    const list = view.getByRole('dialog')
+    fireEvent.change(within(list).getByRole('combobox'), { target: { value: 'space-1' } })
+    fireEvent.click(within(list).getByRole('button', { name: faberloomEn['w36.spaces.applyOne'] }))
+    await waitFor(() => { expect(boardAssignWorkspaceBatch).toHaveBeenCalledTimes(1) })
+    expect(boardAssignWorkspaceBatch).toHaveBeenCalledWith([
+      { id: 'item-9', spaceId: 'space-1', expectedVersion: 4 },
+    ])
+    expect(await within(list).findByText(faberloomEn['w36.spaces.result.applied'])).toBeTruthy()
+  })
+
+  it('opens the together review from the view control and approves one row', async () => {
+    const { runtime, view, boardReviewTogether, boardDecideReviewRow } = await bench()
+    boardReviewTogether.mockResolvedValue({
+      ok: true,
+      value: {
+        title: 'Revisar juntos',
+        note: 'Resultado por fila, sin Aprobar todo',
+        summary: { approved: 0, pending: 0, toReview: 1, blocked: 0 },
+        rows: [{
+          id: 'item-1',
+          title: 'Preparar proforma',
+          where: 'eguisa',
+          state: 'ready',
+          block: null,
+          warning: null,
+          decision: 'allow',
+          expected: { rowVersion: 2, artifactVersion: 1, artifactHash: 'h1' },
+          version: 'v1',
+          gestures: 1,
+        }],
+        gestures: 1,
+      },
+    })
+    boardDecideReviewRow.mockResolvedValue({
+      ok: true,
+      value: {
+        id: 'item-1',
+        decision: 'approved',
+        version: 'v2',
+        recordedAt: '2026-12-02T12:00:00.000Z',
+        warningConfirmed: false,
+      },
+    })
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await view.findByText('Preparar proforma')
+
+    chooseView(view, faberloomEn['mesa.view.revisar'])
+    // The view reads the selection in force and shows the row the board returned.
+    await waitFor(() => { expect(boardReviewTogether).toHaveBeenCalledWith(['item-1']) })
+    const sheet = await view.findByRole('dialog')
+    fireEvent.click(within(sheet).getByRole('button', { name: new RegExp(faberloomEn['w36.review.rowLabel'].replace('{n}', '1'), 'u') }))
+    fireEvent.click(within(sheet).getByRole('button', { name: new RegExp(`^${faberloomEn['w36.review.approve'].replace('{version}', '')}`, 'u') }))
+    await waitFor(() => {
+      expect(boardDecideReviewRow).toHaveBeenCalledWith('item-1', { decision: 'approve', confirmWarning: false })
+    })
+    expect(await within(sheet).findByText(faberloomEn['w36.review.result.approved'].replace('{version}', 'v2'))).toBeTruthy()
   })
 
   it('names the channel an item arrived through instead of an uninformative account', async () => {
@@ -1909,7 +2137,7 @@ describe('faberloom surface', () => {
   it('keeps a priority column with no cards and explains it', async () => {
     const { runtime, view } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
-    fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.tab.kanban'] }))
+    chooseView(view, faberloomEn['mesa.tab.kanban'])
     for (const key of ['mesa.severity.low', 'mesa.severity.medium', 'mesa.severity.high', 'mesa.severity.critical'] as const) {
       expect(await view.findByRole('heading', { name: new RegExp(faberloomEn[key], 'u') })).toBeTruthy()
     }
@@ -1935,8 +2163,7 @@ describe('faberloom surface', () => {
     const { runtime, view } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
     expect(await view.findByText('Preparar proforma')).toBeTruthy()
-    expect(view.getByRole('button', { name: faberloomEn['mesa.tab.kanban'] })).toBeTruthy()
-    expect(view.getByRole('button', { name: faberloomEn['mesa.tab.lista'] })).toBeTruthy()
+    expect(view.getByRole('button', { name: new RegExp(`^${faberloomEn['mesa.view.button'].replace('{view}', '')}`, 'u') })).toBeTruthy()
   })
 
   it('adds recipients as chips with suggestions, removes them, and starts with the account signature', async () => {
@@ -2230,10 +2457,31 @@ describe('faberloom surface', () => {
     })
 
     fireEvent.click(view.getByRole('button', { name: faberloomEn['task.new'] }))
-    fireEvent.change(await view.findByRole('textbox', { name: faberloomEn['task.title'] }), { target: { value: 'Revisar precios' } })
-    fireEvent.click(view.getByRole('button', { name: faberloomEn['task.create'] }))
+    fireEvent.change(await view.findByRole('textbox', { name: faberloomEn['w36.create.titleField'] }), { target: { value: 'Revisar precios' } })
+    fireEvent.click(view.getByRole('button', { name: faberloomEn['w36.create.create'] }))
     await waitFor(() => {
       expect(openTaskEntry).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'scratch', title: 'Revisar precios' }))
+    })
+  })
+
+  it('O5-04 · creates a task from a mail through the F27 form, once', async () => {
+    const message = { id: '42', messageId: '<x@y>', from: 'proveedor@mwt.one', subject: 'OC 505433', date: '2026-09-27' }
+    const { runtime, view, openTaskEntry } = await bench({ ok: true, value: OVERVIEW }, undefined, { drafts: [], inbox: [message] })
+    act(() => { runtime.panelInfo.set({ activePanelId: EMAIL }) })
+    await view.findByText('OC 505433')
+
+    openMailRowMenu(view, 'OC 505433')
+    fireEvent.click(view.getByRole('menuitem', { name: new RegExp(`^${faberloomEn['mail.row.task']}`, 'u') }))
+
+    // The form names the origin with the mail's own reference.
+    const dialog = await view.findByRole('dialog', { name: faberloomEn['w36.create.title'] })
+    expect(within(dialog).getByText('42').tagName).toBe('CODE')
+    const create = within(dialog).getByRole('button', { name: faberloomEn['w36.create.create'] }) as HTMLButtonElement
+    fireEvent.click(create)
+    fireEvent.click(create)
+    await waitFor(() => {
+      expect(openTaskEntry).toHaveBeenCalledTimes(1)
+      expect(openTaskEntry).toHaveBeenCalledWith(expect.objectContaining({ kind: 'email', ref: '42', title: 'OC 505433' }))
     })
   })
 
@@ -2246,9 +2494,11 @@ describe('faberloom surface', () => {
     await view.findByText('OC 505433')
     openMailRow(view, 'OC 505433')
     expect(await view.findByRole('button', { name: faberloomEn['email.reply'] })).toBeTruthy()
-    fireEvent.click(view.getByRole('button', { name: `${faberloomEn['email.markRead']} proveedor@mwt.one` }))
+    openMailRowMenu(view, 'OC 505433')
+    fireEvent.click(view.getByRole('menuitem', { name: new RegExp(`^${faberloomEn['mail.row.markRead']}`, 'u') }))
     await waitFor(() => { expect(emailMarkSeen).toHaveBeenCalledWith('42', true, undefined) })
-    fireEvent.click(view.getByRole('button', { name: `${faberloomEn['email.trash']} proveedor@mwt.one` }))
+    openMailRowMenu(view, 'OC 505433')
+    fireEvent.click(view.getByRole('menuitem', { name: new RegExp(`^${faberloomEn['mail.row.trash']}`, 'u') }))
     await waitFor(() => { expect(emailTrash).toHaveBeenCalledWith('42', 'proveedor@mwt.one', 'OC 505433', undefined) })
   })
 
@@ -2293,7 +2543,8 @@ describe('faberloom surface', () => {
     // Forward starts with no recipient and names the mail it forwards.
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['action.close'] }))
     openMailRow(view, 'OC 505433')
-    fireEvent.click(await view.findByRole('button', { name: faberloomEn['email.forward'] }))
+    openMailRowMenu(view, 'OC 505433')
+    fireEvent.click(view.getByRole('menuitem', { name: new RegExp(`^${faberloomEn['mail.row.forward']}`, 'u') }))
     expect((await view.findByRole('textbox', { name: faberloomEn['field.subject'] }) as HTMLInputElement).value)
       .toBe(`${faberloomEn['email.forwardPrefix']} OC 505433`)
     const forwardTo = await view.findByRole('group', { name: faberloomEn['field.to'] })
@@ -3808,15 +4059,15 @@ describe('mesa decision safety, filters, rounds, and grouping', () => {
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
     expect(await view.findByText('PF 1000')).toBeTruthy()
 
-    fireEvent.change(view.getByRole('combobox', { name: faberloomEn['mesa.account'] }), { target: { value: 'otra' } })
+    changeFilter(view, faberloomEn['mesa.account'], 'otra')
     await waitFor(() => { expect(view.queryByText('PF 1000')).toBeNull() })
     expect(view.getByText(`${faberloomEn['mesa.scope.outside']}: 2`)).toBeTruthy()
     expect(view.getByText('unclassified: 1')).toBeTruthy()
     expect(view.getByText('no space: 1')).toBeTruthy()
     expect(view.getByText('critical: 1')).toBeTruthy()
 
-    fireEvent.change(view.getByRole('combobox', { name: faberloomEn['mesa.account'] }), { target: { value: '' } })
-    fireEvent.change(view.getByRole('combobox', { name: faberloomEn['mesa.severity'] }), { target: { value: 'MEDIUM' } })
+    changeFilter(view, faberloomEn['mesa.account'], '')
+    changeFilter(view, faberloomEn['mesa.severity'], 'MEDIUM')
     await waitFor(() => { expect(view.queryByText('PF 1000')).toBeNull() })
     expect(await view.findByText('PF 3000')).toBeTruthy()
   })
@@ -3827,7 +4078,7 @@ describe('mesa decision safety, filters, rounds, and grouping', () => {
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
     expect(await view.findByText('PF 1000')).toBeTruthy()
 
-    fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.skip'] }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.skip'] }))
     await waitFor(() => { expect(boardDetail).toHaveBeenLastCalledWith('item-2') })
     fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.skip'] }))
     await waitFor(() => { expect(boardDetail).toHaveBeenLastCalledWith('item-3') })
@@ -3869,7 +4120,7 @@ describe('mesa traceability (W criteria)', () => {
     expect(await filtered.view.findByText('PF 1000')).toBeTruthy()
 
     // Only CRITICAL passes, so a HIGH filter hides the whole authorized queue.
-    fireEvent.change(filtered.view.getByRole('combobox', { name: faberloomEn['mesa.severity'] }), { target: { value: 'CRITICAL' } })
+    changeFilter(filtered.view, faberloomEn['mesa.severity'], 'CRITICAL')
     await waitFor(() => { expect(filtered.view.queryByText('PF 1000')).toBeNull() })
     expect(filtered.view.queryByText(faberloomEn['mesa.empty'])).toBeNull()
     expect(filtered.view.getByText('outside the filter: 2 · Queue: 2')).toBeTruthy()
@@ -4088,7 +4339,9 @@ describe('mesa traceability (W criteria)', () => {
     list.boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     const listScreen = within(list.view.container)
     act(() => { list.runtime.panelInfo.set({ activePanelId: BOARD }) })
-    fireEvent.click(await listScreen.findByRole('button', { name: faberloomEn['mesa.tab.lista'] }))
+    // The queue loads from the store; wait for it before switching the view.
+    expect(await listScreen.findByText('PF 1000')).toBeTruthy()
+    chooseView(list.view, faberloomEn['mesa.tab.lista'])
     expect(listScreen.getByRole('table')).toBeTruthy()
 
     fireEvent.click((await listScreen.findByText('PF 1000')).closest('tr') as HTMLElement)
@@ -4120,7 +4373,8 @@ describe('mesa traceability (W criteria)', () => {
     kanban.boardEffectStatus.mockResolvedValue({ ok: true, value: effectStatus({ reversalDeadline: deadline }) })
     const kanbanScreen = within(kanban.view.container)
     act(() => { kanban.runtime.panelInfo.set({ activePanelId: BOARD }) })
-    fireEvent.click(await kanbanScreen.findByRole('button', { name: faberloomEn['mesa.tab.kanban'] }))
+    expect(await kanbanScreen.findByText('PF 1000')).toBeTruthy()
+    chooseView(kanban.view, faberloomEn['mesa.tab.kanban'])
     fireEvent.click(kanbanScreen.getByRole('button', { name: /PF 1000/u }))
     expect(await kanbanScreen.findByText('③ Draft')).toBeTruthy()
 
@@ -4187,7 +4441,8 @@ describe('mesa traceability (W criteria)', () => {
     boardEffectStatus.mockResolvedValue({ ok: true, value: effectStatus({ reversalDeadline: deadline }) })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
 
-    fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.tab.kanban'] }))
+    expect(await view.findByText('PF 1000')).toBeTruthy()
+    chooseView(view, faberloomEn['mesa.tab.kanban'])
     const column = view.getByRole('heading', { name: new RegExp(faberloomEn['mesa.severity.medium'], 'u') }).closest('section') as HTMLElement
     fireEvent.click(within(column).getByRole('button', { name: /PF 1000/u }))
 
@@ -4301,8 +4556,7 @@ it('§9.4 · filters the queue by the account', async () => {
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
   await view.findByText('③ Draft')
 
-  const account = view.getByRole('combobox', { name: faberloomEn['mesa.account'] })
-  fireEvent.change(account, { target: { value: 'Sondel S.A.' } })
+  changeFilter(view, faberloomEn['mesa.account'], 'Sondel S.A.')
   await waitFor(() => {
     expect(view.queryAllByRole('button', { name: /PF 2000/u })).toHaveLength(0)
     expect(view.getAllByRole('button', { name: /PF 1000/u }).length).toBeGreaterThan(0)
@@ -4336,7 +4590,8 @@ it('§9.7 · applies a deterministic field instruction without the agent', async
 it('§9.2 · Kanban shows the four priorities even when a column is empty', async () => {
   const { runtime, view } = await bench()
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
-  fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.tab.kanban'] }))
+  expect(await view.findByText('Preparar proforma')).toBeTruthy()
+  chooseView(view, faberloomEn['mesa.tab.kanban'])
   for (const key of ['mesa.severity.low', 'mesa.severity.medium', 'mesa.severity.high', 'mesa.severity.critical'] as const) {
     expect(await view.findByRole('heading', { name: new RegExp(faberloomEn[key], 'u') })).toBeTruthy()
   }
@@ -4346,7 +4601,8 @@ it('§9.2 · Kanban shows the four priorities even when a column is empty', asyn
 it('moves a card to another priority and writes the human priority', async () => {
   const { runtime, view, boardSetSeverity } = await bench()
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
-  fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.tab.kanban'] }))
+  expect(await view.findByText('Preparar proforma')).toBeTruthy()
+  chooseView(view, faberloomEn['mesa.tab.kanban'])
   const card = await view.findByRole('button', { name: /Preparar proforma/u })
   const critical = view.getByRole('heading', { name: new RegExp(faberloomEn['mesa.severity.critical'], 'u') }).closest('section') as HTMLElement
   fireEvent.dragStart(card, { dataTransfer: { setData: () => {}, effectAllowed: '' } })
@@ -4369,7 +4625,10 @@ it('offers the MWT client book in the account filter, not only the accounts with
   const { runtime, view, boardDetail } = await bench()
   boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
-  const accounts = await view.findByRole('combobox', { name: faberloomEn['mesa.account'] })
+  // V3_08 keeps the three selects inside the "Vista" popover, so the filter
+  // opens from its one button before the accounts are read.
+  await view.findByRole('button', { name: new RegExp(`^${faberloomEn['mesa.view.button'].replace('{view}', '')}`, 'u') })
+  const accounts = within(openViewPopover(view)).getByRole('combobox', { name: faberloomEn['mesa.account'] })
   await waitFor(() => { expect(within(accounts).getByRole('option', { name: 'COMERCIALIZADORA UMMIE, S.A.' })).toBeTruthy() })
   // An account the queue already names stays selectable next to the catalog.
   expect(within(accounts).getByRole('option', { name: 'eguisa' })).toBeTruthy()
@@ -4379,7 +4638,8 @@ it('offers no agent filter, only the item agent field', async () => {
   const { runtime, view, boardDetail } = await bench()
   boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
-  await view.findByRole('combobox', { name: faberloomEn['mesa.account'] })
+  await view.findByRole('button', { name: new RegExp(`^${faberloomEn['mesa.view.button'].replace('{view}', '')}`, 'u') })
+  openViewPopover(view)
   // The only agent combobox is the detail's responsibility field.
   await waitFor(() => { expect(view.getAllByRole('combobox', { name: faberloomEn['mesa.agent'] })).toHaveLength(1) })
 })

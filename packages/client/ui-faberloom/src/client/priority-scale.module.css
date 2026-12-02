@@ -1,0 +1,284 @@
+/* The priority scale of one Mesa item (F06). Tokens only; the row never wraps. */
+
+.priority {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.label {
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-panel-label);
+}
+
+.score,
+.mine {
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mine {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.none {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.reason {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+.coverage {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.base {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+.state {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: var(--dsw-font-overline);
+  white-space: nowrap;
+}
+
+.state[data-state='confirmed'] {
+  color: var(--dsw-alias-state-success-primary);
+  border: 1px solid var(--dsw-alias-state-success-primary);
+}
+
+.state[data-state='pending'],
+.state[data-state='saving'],
+.state[data-state='error'] {
+  color: var(--dsw-alias-state-warn-primary);
+  border: 1px solid var(--dsw-alias-state-warn-primary);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  /* The blocked chip is the lavender business tertiary, never a literal. */
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-overline);
+  white-space: nowrap;
+}
+
+.lock {
+  flex: none;
+}
+
+.blockedLine {
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+.actions {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.trigger,
+.more,
+.option,
+.reasonToggle {
+  min-height: var(--dsw-control-hit-target);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-control);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.trigger {
+  padding: 0 12px;
+}
+
+.more {
+  width: 44px;
+  padding: 0;
+}
+
+.trigger:focus-visible,
+.more:focus-visible,
+.option:focus-visible,
+.reasonToggle:focus-visible,
+.save:focus-visible,
+.menuItem:focus-visible {
+  outline: 2px solid var(--dsw-alias-border-l4);
+  outline-offset: 1px;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.menuItem {
+  min-height: var(--dsw-control-hit-target);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-control);
+  text-align: start;
+  cursor: pointer;
+}
+
+.menuItem:disabled {
+  color: var(--dsw-alias-label-tertiary);
+  cursor: default;
+}
+
+.reconcile {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--dsw-alias-state-warn-primary);
+  border-radius: 6px;
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-caption);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+/* One row, never two lines: the range scrolls horizontally and the chosen
+   value is what the component scrolls into view. */
+.scale {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 2px;
+  min-height: var(--dsw-control-hit-target);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.option {
+  flex: 0 0 44px;
+  width: 44px;
+  padding: 0;
+}
+
+.option[aria-checked='true'] {
+  border-color: var(--dsw-alias-border-l4);
+  background: var(--dsw-alias-bg-layer-1);
+  font-weight: 700;
+}
+
+.option[aria-checked='true']::after {
+  content: '';
+  display: block;
+  width: 6px;
+  height: 2px;
+  margin: 0 auto;
+  background: currentColor;
+}
+
+.reasonToggle {
+  align-self: flex-start;
+  padding: 0 10px;
+  border-style: dashed;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.reasonField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reasonField input {
+  min-height: var(--dsw-control-hit-target);
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-ui-body);
+}
+
+.reasonLabel,
+.reasonHint {
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+.panelActions {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.save {
+  min-height: var(--dsw-control-hit-target);
+  padding: 0 14px;
+  border: 1px solid var(--dsw-alias-button-primary-fill);
+  border-radius: 8px;
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+  font: var(--dsw-font-control);
+  cursor: pointer;
+}
+
+.save:disabled {
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-caption);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .option {
+    transition: border-color 120ms ease-out;
+  }
+}

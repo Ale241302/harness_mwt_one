@@ -1,0 +1,69 @@
+.status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-ui-body);
+}
+
+.icon {
+  flex: none;
+  align-self: center;
+}
+
+.label {
+  min-width: 0;
+}
+
+.reason {
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+.chip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-business-tertiary, var(--dsw-alias-bg-layer-2));
+  color: var(--dsw-alias-state-business-primary, var(--dsw-alias-label-secondary));
+  font: var(--dsw-font-caption);
+  white-space: nowrap;
+}
+
+.neutral .icon {
+  color: currentColor;
+}
+
+.confirmed .icon {
+  color: var(--dsw-alias-state-success-primary);
+}
+
+.pending {
+  color: var(--dsw-alias-state-warn-label, var(--dsw-alias-label-primary));
+}
+
+.pending .icon,
+.verify .icon {
+  color: var(--dsw-alias-state-warn-primary);
+}
+
+.verify {
+  color: var(--dsw-alias-state-warn-label, var(--dsw-alias-label-primary));
+}
+
+.blocked {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.blocked .icon {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.error {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.error .icon {
+  color: var(--dsw-alias-state-error-primary);
+}

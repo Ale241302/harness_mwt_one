@@ -17,7 +17,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: pulls the settings shell's SlotMap merge (the 'settings.section' entry).
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 // Type-only: the shared MainPanelId used as the sidebar id and main key.
-import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 // Type-only: the sidebar shell's `sidebar.brand.name` and `sidebar.panellist` slots.
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 // Type-only: pulls the generated Remote client and the ctx.remote merge.
@@ -25,6 +25,7 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 // Type-only: pulls ctx.inputTriggers, ctx.commandUi, and ctx.sessions for the chat gestures.
 import type {} from '@deepseek-ai/dsh-client-ui-input-trigger/client'
 import { runAdoptSpaceWorkspace } from './adopt-space-workspace.ts'
+import { CtrlKHost, type CtrlKNavigateTarget, type CtrlKSource } from './v3/ctrl-k.tsx'
 import { ensureViewRemote, reportFailure, viewRemoteOf } from './view-remote.ts'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { createElement } from 'react'
@@ -77,6 +78,39 @@ type WorkspaceActions = BoundActions<ReturnType<typeof createWorkspaceStore>>
 type OverviewResult =
   | { readonly ok: true; readonly value: FaberLoomOverview }
   | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } }
+
+/** The service face the `Ctrl+K` overlay host receives. */
+interface CtrlKInjected {
+  /** Authorized search, open, and recent reads. */
+  readonly source: CtrlKSource
+  /** Routes a destination the host authorized. */
+  readonly onNavigate: (target: CtrlKNavigateTarget) => void
+}
+
+/** The main panel each destination control opens. */
+const CTRL_K_PANEL: Readonly<Record<string, MainPanelId>> = {
+  P13: 'faberloom-board' as MainPanelId,
+  P03: 'faberloom-board' as MainPanelId,
+  correo: 'faberloom-email' as MainPanelId,
+  archivo: 'faberloom-files' as MainPanelId,
+  configurar: 'faberloom-spaces' as MainPanelId,
+}
+
+/**
+ * Move the reader to the destination one `Ctrl+K` row opened. A Session opens as
+ * a conversation; every other control selects the panel that owns it. Nothing is
+ * approved, sent, or executed here.
+ * @param ctx - client context owning navigation.
+ * @param target - the destination the host authorized.
+ */
+function navigateCtrlK(ctx: ClientContext, target: CtrlKNavigateTarget): void {
+  if (target.control === 'sesion' && target.resourceId !== null) {
+    ctx.sessions.open(target.resourceId as never)
+    ctx.layout.selectPanel(null)
+    return
+  }
+  ctx.layout.selectPanel(CTRL_K_PANEL[target.control] ?? ('faberloom-board' as MainPanelId))
+}
 
 /**
  * Client plugin body: identity tokens, the brand name, and every global panel.
@@ -435,6 +469,17 @@ function registerSurface(ctx: ClientContext): void {
         bound.openWorkflow({ workflowId, spaceId })
         ctx.layout.selectPanel('faberloom-workflows' as never)
       },
+      openSurface: (surface) => {
+        // A notice names the surface it opens; the panel id is the shell's.
+        const panel = surface === 'routines'
+          ? 'faberloom-routines'
+          : surface === 'spaces'
+            ? 'faberloom-spaces'
+            : surface === 'connections'
+              ? 'faberloom-connections'
+              : 'faberloom-board'
+        ctx.layout.selectPanel(panel as never)
+      },
       startConversation: () => { ctx.uiWorkspace.startSession() },
       openMailChat: (input) => {
         writeMailSuggestion({
@@ -555,8 +600,23 @@ function registerSurface(ctx: ClientContext): void {
         void run.then((result) => { if (result.ok) refresh() })
         return run
       },
+      boardSetPriorityAdjustment: (id, value, reason, rowVersion) => {
+        const run = viewRemote().boardSetPriorityAdjustment(id, value, reason, rowVersion)
+        void run.then((result) => { if (result.ok) refresh() })
+        return run
+      },
+      boardLastVisit: () => viewRemote().boardLastVisit(),
+      boardMarkVisit: () => viewRemote().boardMarkVisit(),
+      boardVisitList: kind => viewRemote().boardVisitList(kind),
       boardAssignAgent: (id, agentId, rowVersion, remember) => {
         const run = viewRemote().boardAssignAgent(id, agentId, rowVersion, remember ?? false)
+        void run.then((result) => { if (result.ok) refresh() })
+        return run
+      },
+      noticeBanners: () => viewRemote().noticeBanners(),
+      boardReassignMenu: id => viewRemote().boardReassignMenu(id),
+      boardReassignTaskAgent: (id, agentId, rowVersion) => {
+        const run = viewRemote().boardReassignTaskAgent(id, agentId, rowVersion)
         void run.then((result) => { if (result.ok) refresh() })
         return run
       },
@@ -606,6 +666,23 @@ function registerSurface(ctx: ClientContext): void {
       },
       boardAssignWorkspace: (id, workspaceId) => {
         const run = viewRemote().boardAssignWorkspace(id, workspaceId)
+        void run.then((result) => { if (result.ok) refresh() })
+        return run
+      },
+      boardSetReminder: (itemId, at, expectedVersion) => {
+        const run = viewRemote().boardSetReminder(itemId, at, expectedVersion)
+        void run.then((result) => { if (result.ok) refresh() })
+        return run
+      },
+      boardSpaceLessRows: () => viewRemote().boardSpaceLessRows(),
+      boardAssignWorkspaceBatch: (rows) => {
+        const run = viewRemote().boardAssignWorkspaceBatch(rows)
+        void run.then((result) => { if (result.ok) refresh() })
+        return run
+      },
+      boardReviewTogether: ids => viewRemote().boardReviewTogether(ids),
+      boardDecideReviewRow: (id, input) => {
+        const run = viewRemote().boardDecideReviewRow(id, input)
         void run.then((result) => { if (result.ok) refresh() })
         return run
       },
@@ -858,6 +935,7 @@ function registerSurface(ctx: ClientContext): void {
         return run
       },
       boardDetail: id => viewRemote().boardDetail(id),
+      caseP13: itemId => viewRemote().caseP13(itemId),
       boardViews: () => viewRemote().boardViews(),
       boardSaveView: (name, filters) => viewRemote().boardSaveView(name, filters),
       boardRemoveView: name => viewRemote().boardRemoveView(name),
@@ -1255,6 +1333,33 @@ function registerSurface(ctx: ClientContext): void {
     locale: NS,
     inject: () => ({}),
   }, WorkspaceSubspaceMenuItem))
+
+  // Ctrl+K · buscar y llegar: one overlay host owns the shortcut, the open
+  // state, and the focus return. It searches through the view's authority-first
+  // remotes and only navigates to the destination a row opened.
+  const ctrlKInjected = (): CtrlKInjected => ({
+    source: {
+      search: async (phrase) => {
+        const result = await viewRemote().search(phrase)
+        return result.ok ? result.value : null
+      },
+      open: async (id, group) => {
+        const result = await viewRemote().searchOpen({ id, group })
+        return result.ok ? result.value : null
+      },
+      recent: async () => {
+        const result = await viewRemote().searchRecent()
+        return result.ok ? result.value : []
+      },
+    },
+    onNavigate: (target) => { navigateCtrlK(ctx, target) },
+  })
+  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay',
+    id: 'faberloom-ctrl-k',
+    locale: NS,
+    inject: ctrlKInjected,
+  }, CtrlKHost))
 
   // Event-driven refresh: the harness forwards session activity, so a space or
   // agent created during a conversation appears without a reload. Throttled so a

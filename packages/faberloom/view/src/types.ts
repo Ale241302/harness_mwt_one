@@ -12,6 +12,64 @@ export type {
   SpaceTreeEntry as FaberLoomSpaceTreeEntry,
 } from './space-files.ts'
 
+/** One action a notice banner offers as the panel reads it (V3_09). */
+export interface FaberLoomNoticeBannerAction {
+  /** Stable action identity. */
+  readonly id: string
+  /** Text the panel shows. */
+  readonly label: string
+  /** True only for the one action the brief marks `[F]`. */
+  readonly filled: boolean
+  /** Set when the state blocks a known action; null when it can run. */
+  readonly blocked: { readonly lock: true; readonly reason: string } | null
+  /** Where choosing the action goes; always a navigation, never a send effect. */
+  readonly destination: { readonly kind: 'navigate'; readonly to: string; readonly decision?: true }
+}
+
+/** One one-line notice banner as the panel reads it (V3_09). */
+export interface FaberLoomNoticeBanner {
+  /** State identity. */
+  readonly state: string
+  /** Icon role the banner paints. */
+  readonly icon: 'grave' | 'warning' | 'verify' | 'amber' | 'success' | 'error' | 'neutral'
+  /** One line the panel shows. */
+  readonly text: string
+  /** Grey line saying where the notice appears. */
+  readonly where: string
+  /** Exactly the actions valid in this state. */
+  readonly actions: readonly FaberLoomNoticeBannerAction[]
+}
+
+/** One row of the flat reassign menu (B11). */
+export interface FaberLoomReassignMenuRow {
+  /** Catalog agent id. */
+  readonly agentId: string
+  /** Label the row shows; the current row adds `(actual)`. */
+  readonly label: string
+  /** True for the agent currently responsible for the task. */
+  readonly current: boolean
+  /** Neutral check on the current row; null on every other row. */
+  readonly check: 'neutral' | null
+  /** Gestures from the closed menu to the assignment. */
+  readonly gestures: number
+  /** Set when the row stays but cannot be chosen. */
+  readonly blocked: { readonly code: 'AGENT_REVOKED' | 'AGENT_RESTRICTED'; readonly lock: true; readonly reason: string } | null
+}
+
+/** The flat two-gesture reassign menu as the panel reads it (B11). */
+export interface FaberLoomReassignMenu {
+  /** Menu title. */
+  readonly title: string
+  /** The note that the agent definition does not change. */
+  readonly note: string
+  /** True: there is no nested submenu. */
+  readonly flat: true
+  /** Gestures from the open task to the assignment: two. */
+  readonly gestures: number
+  /** Flat rows: the current agent first, then the catalog. */
+  readonly rows: readonly FaberLoomReassignMenuRow[]
+}
+
 /** One unread incident notice as the panel reads it. */
 export interface FaberLoomIncidentNotice {
   /** Stable notice id. */
@@ -225,6 +283,58 @@ export interface FaberLoomShares {
   readonly incoming: readonly FaberLoomShareRow[]
 }
 
+/**
+ * The priority reading the Mesa card and its scale render (F06). The system
+ * value comes from the board's calculation and is never edited by hand; the
+ * adjustment is the person's own value stored beside it.
+ */
+export interface FaberLoomBoardPriorityRow {
+  /** System value 1..10, or null when the item has no calculation. */
+  readonly system: number | null
+  /** One-line reason of the system value, or null without a calculation. */
+  readonly reason: string | null
+  /** What the calculation read. */
+  readonly base: {
+    /** Signals that carried a usable value. */
+    readonly used: readonly string[]
+    /** Severity the item declares, or null. */
+    readonly severity: string | null
+    /** Deadline, or null. */
+    readonly dueAt: string | null
+    /** Whole days until the deadline, or null. */
+    readonly dueInDays: number | null
+    /** USD amount the formula could read, or null. */
+    readonly valueUsd: number | null
+    /** Points each signal contributed. */
+    readonly points: {
+      readonly severity: number
+      readonly due: number
+      readonly value: number
+    }
+  }
+  /** What the calculation could not see. */
+  readonly coverage: {
+    /** Fields that carried no usable value. */
+    readonly gaps: readonly string[]
+    /** True when every field the formula reads was available. */
+    readonly complete: boolean
+    /** One operator line naming the gaps, or empty. */
+    readonly detail: string
+  }
+  /** The person's adjustment, or null. */
+  readonly adjustment: {
+    readonly value: number
+    readonly reason: string | null
+    readonly version: number
+    readonly at: string
+    readonly by: string
+  } | null
+  /** Adjustment when present, otherwise the system value. */
+  readonly effective: number | null
+  /** Why the scale cannot open: suspended, archived, or null. */
+  readonly blocked: 'suspended' | 'archived' | null
+}
+
 /** One board item as the Mesa de trabajo panel renders it. */
 export interface FaberLoomBoardRow {
   /** Board item id. */
@@ -243,6 +353,12 @@ export interface FaberLoomBoardRow {
   readonly rowVersion: number
   /** Severity, or null while unclassified. */
   readonly severity: string | null
+  /**
+   * The explainable priority reading (F06): system value, reason, base,
+   * coverage, human adjustment, effective value, and block. Absent on a row
+   * served before the surface projected it.
+   */
+  readonly priority?: FaberLoomBoardPriorityRow
   /** Routine this task feeds, or null when it is standalone. */
   readonly routineId: string | null
   /** Owning space, or null. */
@@ -1313,8 +1429,20 @@ export interface FaberLoomBoardDetail {
   readonly severitySource: string | null
   /** Classifier confidence, or null. */
   readonly severityConfidence: number | null
+  /** The explainable priority reading (F06). */
+  readonly priority?: FaberLoomBoardPriorityRow
   /** Deadline, or null. */
   readonly dueAt: string | null
+  /**
+   * Reminder instant in ISO-8601 UTC, or null when the item carries none (F05).
+   * It is its own instant, separate from the deadline.
+   */
+  readonly reminderAt: string | null
+  /**
+   * True only when the stored reminder names the version the server wrote. A
+   * value a client painted before the answer stays false.
+   */
+  readonly reminderConfirmed: boolean
   /** Amount in USD, or null. */
   readonly valueUsd: number | null
   /** Data classification. */
@@ -1386,6 +1514,192 @@ export interface FaberLoomBoardDetail {
   readonly transferredDrafts: readonly FaberLoomBoardTransferredDraft[]
 }
 
+/** One reminder write as the panel paints it (F05). */
+export interface FaberLoomBoardReminder {
+  /** Instant stored in ISO-8601 UTC, or null when the reminder was removed. */
+  readonly at: string | null
+  /** Row version the write committed; the panel paints green only with it. */
+  readonly version: number
+  /** True only when the stored instant names the version the write committed. */
+  readonly confirmed: boolean
+}
+
+/** One order without a Space, as the confirmation list reads it (F18). */
+export interface FaberLoomSpaceLessRow {
+  /** Board item id. */
+  readonly id: string
+  /** Item title. */
+  readonly title: string
+  /** Client the order declares, or null when it names none. */
+  readonly signal: string | null
+  /** Row version the reader saw; the batch names it back. */
+  readonly rowVersion: number
+}
+
+/** One destination Space the confirmation list offers (F18). */
+export interface FaberLoomSpaceLessDestination {
+  /** Space id. */
+  readonly id: string
+  /** Display title. */
+  readonly title: string
+  /** `mwt-client` source ids the Space serves, in declaration order. */
+  readonly signals: readonly string[]
+}
+
+/**
+ * The two lists the "sin espacio" notice opens: the orders without a Space and
+ * the Spaces the reader may assign. Neither list implies a row the reader cannot
+ * write, so no count names one.
+ */
+export interface FaberLoomSpaceLessProjection {
+  /** Orders without a Space, in the board's order. */
+  readonly rows: readonly FaberLoomSpaceLessRow[]
+  /** Spaces the reader may assign, with the signals each one serves. */
+  readonly destinations: readonly FaberLoomSpaceLessDestination[]
+}
+
+/** One requested batch row, as the panel names it (F18). */
+export interface FaberLoomSpaceBatchRequest {
+  /** Board item id. */
+  readonly id: string
+  /** Destination Space id. */
+  readonly spaceId: string
+  /** Row version the reader saw. */
+  readonly expectedVersion: number
+}
+
+/** The block one refused batch row carries. */
+export interface FaberLoomSpaceBatchBlock {
+  /** Stable reason code. */
+  readonly code: string
+  /** The row keeps its place with the lock icon. */
+  readonly lock: true
+  /** Spanish line the row shows without a click. */
+  readonly reason: string
+}
+
+/** What happened to one requested batch row. */
+export type FaberLoomSpaceBatchStatus = 'applied' | 'conflict' | 'blocked' | 'stale' | 'denied'
+
+/** One batch result. A denied row is listed and counted in no total. */
+export interface FaberLoomSpaceBatchRow {
+  /** Item the request named. */
+  readonly id: string
+  /** Destination Space the request named. */
+  readonly spaceId: string
+  /** What happened. */
+  readonly status: FaberLoomSpaceBatchStatus
+  /** Why the row was not applied, or null. */
+  readonly block: FaberLoomSpaceBatchBlock | null
+  /** Row version the server returned, or null when nothing was written. */
+  readonly rowVersion: number | null
+}
+
+/** One batch, one result per requested row plus the counts of the visible ones. */
+export interface FaberLoomSpaceBatchResult {
+  /** One result per requested row, in request order. */
+  readonly rows: readonly FaberLoomSpaceBatchRow[]
+  /** Rows whose Space write committed. */
+  readonly applied: number
+  /** Rows blocked by a signal that contradicts the destination. */
+  readonly conflicted: number
+  /** Rows the server refused for a state it does not assign from. */
+  readonly blocked: number
+  /** Rows whose version moved before the write. */
+  readonly stale: number
+}
+
+/** The block one reviewed row carries (F09). */
+export interface FaberLoomReviewBlock {
+  /** Stable reason code. */
+  readonly code: string
+  /** The row keeps its place with the lock icon. */
+  readonly lock: true
+  /** Spanish line the row shows without a click. */
+  readonly reason: string
+}
+
+/** The doubt one reviewed row must be told to confirm (F09). */
+export interface FaberLoomReviewWarning {
+  /** Where the warning came from. */
+  readonly code: 'DOUBT'
+  /** The doubt, as the item records it. */
+  readonly text: string
+  /** The checkbox the person ticks for this row alone. */
+  readonly confirmation: string
+}
+
+/** The versions one approval has to name. */
+export interface FaberLoomReviewExpectation {
+  /** Row version the server held. */
+  readonly rowVersion: number
+  /** Artifact version the server held. */
+  readonly artifactVersion: number
+  /** Artifact hash the server held, or null. */
+  readonly artifactHash: string | null
+}
+
+/** One row of the together review, as the view projects it. */
+export interface FaberLoomReviewRow {
+  /** Item id. */
+  readonly id: string
+  /** Title the row shows. */
+  readonly title: string
+  /** Account the order declares, shown as where it lives; empty when it names none. */
+  readonly where: string
+  /** The row's own state. */
+  readonly state: 'blocked' | 'warning' | 'pending-verification' | 'ready'
+  /** Why the row is blocked, or null. */
+  readonly block: FaberLoomReviewBlock | null
+  /** The doubt the row must confirm, or null. */
+  readonly warning: FaberLoomReviewWarning | null
+  /** What the row allows: a blocked row only skips. */
+  readonly decision: 'allow' | 'skip'
+  /** What an approval of this row has to name, or null when the row is blocked. */
+  readonly expected: FaberLoomReviewExpectation | null
+  /** Version label the approval names, or empty when the row names no version. */
+  readonly version: string
+  /** Gestures this row costs. */
+  readonly gestures: number
+}
+
+/** The together-review model the view renders. */
+export interface FaberLoomReviewProjection {
+  /** View title. */
+  readonly title: string
+  /** The line that says each row decides. */
+  readonly note: string
+  /** Counts per state. */
+  readonly summary: {
+    /** Rows already approved before this review. */
+    readonly approved: number
+    /** Rows whose severity no human confirmed. */
+    readonly pending: number
+    /** Rows waiting for a decision, with or without a warning. */
+    readonly toReview: number
+    /** Rows that accept no decision. */
+    readonly blocked: number
+  }
+  /** One row per requested id, in request order. */
+  readonly rows: readonly FaberLoomReviewRow[]
+  /** Gestures the whole review costs. */
+  readonly gestures: number
+}
+
+/** What one reviewed row accepted (F09). */
+export interface FaberLoomReviewDecision {
+  /** Item the decision named. */
+  readonly id: string
+  /** What the decision did. */
+  readonly decision: 'approved' | 'skipped'
+  /** Version the approval committed, or null for a skip. */
+  readonly version: string | null
+  /** ISO-8601 instant the decision was recorded. */
+  readonly recordedAt: string
+  /** Whether the row's warning was confirmed. */
+  readonly warningConfirmed: boolean
+}
+
 /** One executed verification control, as the detail projects it. */
 export interface FaberLoomBoardCheckRow {
   /** Declared control id. */
@@ -1430,6 +1744,32 @@ export interface FaberLoomBoardEventRow {
 
 /** Severity a human, rule, or model assigned to a board item. */
 export type FaberLoomBoardSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
+
+/** One of the three lists the last-visit line opens. */
+export type FaberLoomVisitKind = 'new' | 'resolved' | 'priority'
+
+/**
+ * What changed since the owner's previous visit (F19). `complete` is false when
+ * no previous visit exists, so the panel says so instead of showing zeros.
+ */
+export interface FaberLoomSinceLastVisit {
+  /** Instant of the previous visit, or null. */
+  readonly at: string | null
+  /** True when a previous visit exists and the comparison is complete. */
+  readonly complete: boolean
+  /** Items that did not exist at the previous visit. */
+  readonly newIds: readonly string[]
+  /** Items that were open then and are resolved at the source now. */
+  readonly resolvedIds: readonly string[]
+  /** Items whose effective priority changed. */
+  readonly priorityChangedIds: readonly string[]
+  /** Counts per group, or null without a previous visit. */
+  readonly counts: {
+    readonly new: number
+    readonly resolved: number
+    readonly priority: number
+  } | null
+}
 
 /** Editable fields of one board revision. */
 export interface FaberLoomBoardDraftInput {
@@ -3284,4 +3624,419 @@ export interface DondeQuedoRow {
     /** Text the panel shows for the anchor. */
     readonly label: string
   }
+}
+
+/**
+ * The six pieces the P13 case frame can carry. The discriminator is the
+ * artifact type the piece was prepared as, or the variant its content declares.
+ */
+export type CaseP13PieceKind = 'email' | 'proforma' | 'quote' | 'awb' | 'registry' | 'notice'
+
+/**
+ * The six zones the frame draws. `quantity` is not a seventh zone: the
+ * breakdown renders inside the current-stage zone, as the measured screen does.
+ */
+export type CaseP13Zone = 'header' | 'stages' | 'current' | 'sections' | 'side' | 'decide'
+
+/**
+ * The mark of one stage. `neutral` is a recorded decision (a human said yes),
+ * `confirmed` is the system's confirmation, `selected` is the stage shown now,
+ * and `later` is a step that still waits.
+ */
+export type CaseP13StageState = 'neutral' | 'confirmed' | 'selected' | 'later'
+
+/** Whether the footer may offer the single approve action. */
+export type CaseP13DecisionState = 'OFFERED' | 'BLOCKED' | 'REVOKED'
+
+/** Where a chip, a chain row, or the decision detail takes the reader. */
+export interface CaseP13Destination {
+  /** Object the destination opens. */
+  readonly kind: 'space' | 'mail' | 'routine' | 'revision' | 'item' | 'external'
+  /** Identity inside that kind of object. */
+  readonly ref: string
+}
+
+/**
+ * One field the projection could not fill. `path` is the field of the
+ * projection and `source` is the source that would fill it, so a reader can
+ * tell a missing record from a missing value.
+ */
+export interface CaseP13Gap {
+  /** Field of the projection, e.g. `quantity.context`. */
+  readonly path: string
+  /** Source that would answer, e.g. `content._caseP13.quantity.context`. */
+  readonly source: string
+  /** Why the field is null. */
+  readonly reason: string
+}
+
+/** One reference line of the header, for example `PF 7512-2026 v2`. */
+export interface CaseP13ReferenceRow {
+  /** Stable identity inside the reference line. */
+  readonly id: string
+  /** Text the reference primitive renders. */
+  readonly value: string
+  /** Source the value comes from. */
+  readonly source: string
+}
+
+/** One clickable object of the frame: a chip or a solution in the chain. */
+export interface CaseP13LinkRow {
+  /** Stable row identity. */
+  readonly id: string
+  /** Visible label, or null when no source names the object. */
+  readonly label: string | null
+  /** Where opening the row goes, or null when the source names no destination. */
+  readonly destination: CaseP13Destination | null
+  /** Source the row comes from. */
+  readonly source: string
+}
+
+/** One of the five stages, with the mark and the instant the log recorded. */
+export interface CaseP13StageRow {
+  /** Stable stage identity. */
+  readonly id: string
+  /** Visible stage name. */
+  readonly label: string
+  /** The mark the screen draws. */
+  readonly state: CaseP13StageState
+  /** Visible state word the record declares, or null. */
+  readonly word: string | null
+  /** ISO-8601 instant the stage settled, or null while it waits. */
+  readonly settledAt: string | null
+  /** Source of the state: the audit event or the operation aggregate that proved it. */
+  readonly source: string
+}
+
+/** One fact of the main piece. */
+export interface CaseP13FactRow {
+  /** Stable fact identity the caller maps to its label: `from`, `subject`, `language`. */
+  readonly id: string
+  /** Value the piece carries. */
+  readonly value: string
+  /** Render the value quoted, as an email subject. */
+  readonly quoted: boolean
+  /** Render the value as one unbreakable data reference. */
+  readonly reference: boolean
+  /** Source the value comes from. */
+  readonly source: string
+}
+
+/** The file that leaves with the piece. */
+export interface CaseP13AttachmentRow {
+  /** File name. */
+  readonly name: string
+  /** Declared size, or null when the source states none. */
+  readonly size: string | null
+  /** Source the attachment comes from. */
+  readonly source: string
+}
+
+/** The main piece of the current stage, in any of the six variants. */
+export interface CaseP13Piece {
+  /** Variant the frame draws, or null when neither the artifact nor the content names one. */
+  readonly kind: CaseP13PieceKind | null
+  /** Visible piece title, or null. */
+  readonly title: string | null
+  /** Facts the piece carries; empty is a declared empty state, not an error. */
+  readonly facts: readonly CaseP13FactRow[]
+  /** Attachment that leaves with the piece, or null. */
+  readonly attachment: CaseP13AttachmentRow | null
+  /** Why the variant carries no data, or null when it does. */
+  readonly empty: { readonly reason: string } | null
+  /** Source the piece comes from. */
+  readonly source: string
+}
+
+/** One addend of the quantity check. */
+export interface CaseP13QuantityRow {
+  /** Stable row identity. */
+  readonly id: string
+  /** Quantity the line bills, or null when the line states none. */
+  readonly amount: number | null
+  /** SKU or reference of the line, or null. */
+  readonly reference: string | null
+  /** Content field the amount comes from. */
+  readonly source: string
+  /** Where inside the source document the line sits, from the field origin, or null. */
+  readonly sourceRef: string | null
+}
+
+/** The quantity check the current stage reads. */
+export interface CaseP13Quantity {
+  /** Sum of the addends, or null when any addend is missing. */
+  readonly total: number | null
+  /** Unit the total counts, or null when no source names it. */
+  readonly unit: string | null
+  /** Addends in line order, or null when the check has no rows. */
+  readonly parts: readonly number[] | null
+  /** One row per billed line. */
+  readonly rows: readonly CaseP13QuantityRow[]
+  /** Artifact version the proposal used, as `v2`, or null. */
+  readonly version: string | null
+  /** Context the proposal read, or null. */
+  readonly context: string | null
+  /** Lessons the proposal used, or null. */
+  readonly lessons: number | null
+  /** Source of the addends. */
+  readonly source: string
+}
+
+/** One row of the three sections that close the stage. */
+export interface CaseP13SectionRow {
+  /** Stable row identity. */
+  readonly id: string
+  /** Visible row text. */
+  readonly label: string
+  /** Second line of the row, or null when the source states none. */
+  readonly detail: string | null
+  /** Whether the row still waits to run, or null when the row is not an execution. */
+  readonly pending: boolean | null
+  /** Source the row comes from. */
+  readonly source: string
+}
+
+/** The three sections of the current stage. */
+export interface CaseP13Sections {
+  /** SALE DE LA EMPRESA: what leaves with the stage. */
+  readonly leaves: readonly CaseP13SectionRow[]
+  /** QUEDA ESCRITO: what stays written after the stage runs. */
+  readonly written: readonly CaseP13SectionRow[]
+  /** QUEDA ABIERTO: what stays open after the stage runs. */
+  readonly open: readonly CaseP13SectionRow[]
+}
+
+/** One declared effect of the piece, as the decision and drawing read it. */
+export interface CaseP13EffectRow {
+  /** Stable effect identity. */
+  readonly id: string
+  /** Effect family. */
+  readonly kind: string
+  /** Visible label. */
+  readonly label: string
+  /** Recipient the effect reaches. */
+  readonly recipient: string
+  /** Whether the effect can be undone. */
+  readonly reversible: boolean
+  /** What stays written after the effect. */
+  readonly written: string
+  /** Source the effect comes from. */
+  readonly source: string
+}
+
+/** One entry of the case history. */
+export interface CaseP13HistoryRow {
+  /** Stable row identity. */
+  readonly id: string
+  /** ISO-8601 instant of the revision. */
+  readonly at: string
+  /** Visible summary, or null when the revision states none. */
+  readonly label: string | null
+  /** Source the row comes from. */
+  readonly source: string
+}
+
+/** One step the drawing unfolds: an effect and where it lands. */
+export interface CaseP13DrawingStep {
+  /** Stable step identity. */
+  readonly id: string
+  /** Effect the step draws. */
+  readonly effectId: string
+  /** Visible label. */
+  readonly label: string
+  /** Destination the effect reaches. */
+  readonly destination: string
+  /** Whether the step can be undone. */
+  readonly reversible: boolean
+  /** Source the step comes from. */
+  readonly source: string
+}
+
+/**
+ * Certainty of the proposal and the adjustment that is not built yet. The
+ * adjustment carries the visible `por construir · E4` tag so the caller never
+ * offers a control that would do nothing.
+ */
+export interface CaseP13Certainty {
+  /** Certainty 0-100, or null when no certainty record exists. */
+  readonly percent: number | null
+  /** Destination of the reasons link, or null. */
+  readonly reasons: string | null
+  /** State of the adjustment control: built by E4, never by this wave. */
+  readonly adjustment: {
+    /** `building` while E4 has not shipped it. */
+    readonly state: 'building'
+    /** Visible tag the disabled controls show. */
+    readonly tag: 'por construir · E4'
+  }
+  /** Source of the number. */
+  readonly source: string
+}
+
+/**
+ * The single action Decidir offers. `effect` is always null: approving is a
+ * recorded decision, and the effects run in the operation ledger after E1, never
+ * from the projection.
+ */
+export interface CaseP13DecisionAction {
+  /** Stable action identity. */
+  readonly id: 'approve'
+  /** The one kind of action the footer carries. */
+  readonly kind: 'approve'
+  /** Always null: the action itself sends nothing. */
+  readonly effect: null
+}
+
+/** The decision the footer names. */
+export interface CaseP13Decision {
+  /** Whether the footer offers, blocks, or has lost the item. */
+  readonly state: CaseP13DecisionState
+  /** What will happen, in one line, or null when no source states it. */
+  readonly what: string | null
+  /** Whether every effect can be undone, or null when the piece declares no effects. */
+  readonly undoable: boolean | null
+  /** Why the action is blocked, or null when it is offered. */
+  readonly blockReason: string | null
+  /** Declared effects, empty when the piece declares none. */
+  readonly effects: readonly CaseP13EffectRow[]
+  /** Exactly one action while offered; none when blocked or revoked. */
+  readonly actions: readonly CaseP13DecisionAction[]
+  /** Where the decision detail opens, or null. */
+  readonly detail: CaseP13Destination | null
+  /** Sources the state was read from. */
+  readonly source: string
+}
+
+/** The header of the case frame. */
+export interface CaseP13Header {
+  /** Case title. */
+  readonly title: string
+  /** Reference lines, in reading order. */
+  readonly references: readonly CaseP13ReferenceRow[]
+  /** Chips that open their object. */
+  readonly chips: readonly CaseP13LinkRow[]
+  /** Chain of solutions, shown inside the header menu. */
+  readonly chain: readonly CaseP13LinkRow[]
+}
+
+/**
+ * The six-zone read model the P13 screen renders. Every value comes from the
+ * board item, its audit log, its operation aggregates, or a declared record in
+ * its content; every field that no source fills is null and appears in
+ * `coverage` with the source that would fill it.
+ */
+export interface CaseP13Projection {
+  /** Board item id. */
+  readonly itemId: string
+  /** Zones this projection fills; a zone with no source is still present, empty. */
+  readonly zones: readonly CaseP13Zone[]
+  /** Title, references, chips, and the chain of solutions. */
+  readonly header: CaseP13Header
+  /** The five stages. */
+  readonly stages: readonly CaseP13StageRow[]
+  /** One-based number of the stage shown, or null without a chain. */
+  readonly currentStage: number | null
+  /** Short current-stage line, or null. */
+  readonly summary: string | null
+  /** The main piece of the current stage. */
+  readonly piece: CaseP13Piece
+  /** The quantity check of the current stage. */
+  readonly quantity: CaseP13Quantity
+  /** The three sections that close the stage. */
+  readonly sections: CaseP13Sections
+  /** Certainty, reasons, and the unbuilt adjustment. */
+  readonly certainty: CaseP13Certainty
+  /** Case history, oldest first. */
+  readonly history: readonly CaseP13HistoryRow[]
+  /** Drawing steps, one per declared effect. */
+  readonly drawing: readonly CaseP13DrawingStep[]
+  /** The decision the footer names. */
+  readonly decision: CaseP13Decision
+  /** Every field no source filled. */
+  readonly coverage: readonly CaseP13Gap[]
+}
+
+/** Result groups `Ctrl+K` returns, in presentation order. */
+export type FaberLoomSearchGroupId = 'ACCIONES' | 'TAREAS' | 'ARCHIVOS' | 'SESIONES' | 'CONFIGURAR'
+
+/**
+ * One `Ctrl+K` row the search authorized. A row the requester cannot open is
+ * absent; a row that needs a grant it lacks stays with `blockedReason`.
+ */
+export interface FaberLoomSearchRow {
+  /** Stable id within its group. */
+  readonly id: string
+  /** Group the row belongs to. */
+  readonly group: FaberLoomSearchGroupId
+  /** Row title. */
+  readonly title: string
+  /** Second line (sender, excerpt), or null. */
+  readonly fragment: string | null
+  /** Grey destination line under the title. */
+  readonly where: string
+  /** Lock reason when the row cannot open, otherwise null. */
+  readonly blockedReason: string | null
+}
+
+/** One result group; `count` never includes a resource the requester cannot open. */
+export interface FaberLoomSearchGroup {
+  /** Group the rows belong to. */
+  readonly group: FaberLoomSearchGroupId
+  /** Spanish label the dialog prints. */
+  readonly label: string
+  /** Rows in this group. */
+  readonly count: number
+  /** Whether more matching rows existed than `results` carries. */
+  readonly truncated: boolean
+  /** Authorized rows, in catalog order. */
+  readonly results: readonly FaberLoomSearchRow[]
+}
+
+/** One `Ctrl+K` answer: the five groups in presentation order. */
+export interface FaberLoomSearchPage {
+  /** Phrase as received, trimmed. */
+  readonly query: string
+  /** All five groups, always present. */
+  readonly groups: readonly FaberLoomSearchGroup[]
+}
+
+/** One recent phrase, already filtered against the requester's current authority. */
+export interface FaberLoomSearchRecentRow {
+  /** Phrase that produced results. */
+  readonly query: string
+  /** ISO-8601 instant it was searched. */
+  readonly at: string
+  /** Targets that still pass the authority check. */
+  readonly count: number
+}
+
+/** The row or recent target `searchOpen` revalidates. */
+export interface FaberLoomSearchTargetRef {
+  /** Row id within its group. */
+  readonly id: string
+  /** Group the row belongs to. */
+  readonly group: string
+}
+
+/**
+ * What opening one search row answers. Only `OPENED` carries a destination the
+ * client routes to; `Ctrl+K` itself never approves, sends, or executes.
+ */
+export interface FaberLoomSearchOpenResult {
+  /** Outcome of the revalidation. */
+  readonly status: 'OPENED' | 'BLOCKED' | 'REVOKED'
+  /** Control or view id to route to, or null when the row did not open. */
+  readonly control: string | null
+  /** Whether the control is canonical (`control`) or read-only (`view`), or null. */
+  readonly mode: 'control' | 'view' | null
+  /** Spanish destination label, or null. */
+  readonly label: string | null
+  /** Resource the destination focuses, or null. */
+  readonly resourceId: string | null
+  /** Space the destination opens in, or null. */
+  readonly spaceId: string | null
+  /** Lock or revocation reason, or null when the row opened. */
+  readonly reason: string | null
+  /** Typed revocation code, or null when the row opened or is merely blocked. */
+  readonly code: string | null
 }

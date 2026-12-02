@@ -55,6 +55,28 @@ function compareNullableValueDescending(left: number | null, right: number | nul
 }
 
 /**
+ * Compare two items by the canonical tiebreakers alone: due date ascending with
+ * null last, USD value descending with null last, creation ascending, then id.
+ * Priority is the caller's first leg; the queue order and the 1..10 priority
+ * order share this tail so both stay total and deterministic.
+ * @param left - first item.
+ * @param right - second item.
+ * @returns negative when `left` sorts first, positive when `right` does, and 0 only when every field, including the id, matches.
+ */
+export function compareBoardTiebreak(left: BoardOrderFields, right: BoardOrderFields): number {
+  const byDueAt = compareNullableText(left.dueAt, right.dueAt)
+  if (byDueAt !== 0) return byDueAt
+
+  const byValue = compareNullableValueDescending(left.valueUsd, right.valueUsd)
+  if (byValue !== 0) return byValue
+
+  const byCreatedAt = compareText(left.createdAt, right.createdAt)
+  if (byCreatedAt !== 0) return byCreatedAt
+
+  return compareText(left.id, right.id)
+}
+
+/**
  * Compare two items by the whole tuple: priority rank descending, due date
  * ascending with null last, USD value descending with null last, creation
  * ascending, then id ascending as the final tiebreaker.
@@ -66,16 +88,7 @@ export function compareBoardOrder(left: BoardOrderFields, right: BoardOrderField
   const byPriority = priorityRank(right) - priorityRank(left)
   if (byPriority !== 0) return byPriority
 
-  const byDueAt = compareNullableText(left.dueAt, right.dueAt)
-  if (byDueAt !== 0) return byDueAt
-
-  const byValue = compareNullableValueDescending(left.valueUsd, right.valueUsd)
-  if (byValue !== 0) return byValue
-
-  const byCreatedAt = compareText(left.createdAt, right.createdAt)
-  if (byCreatedAt !== 0) return byCreatedAt
-
-  return compareText(left.id, right.id)
+  return compareBoardTiebreak(left, right)
 }
 
 /**

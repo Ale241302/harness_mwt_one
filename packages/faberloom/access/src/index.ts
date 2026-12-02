@@ -31,6 +31,8 @@ import type {
 } from './types.ts'
 
 export type * from './types.ts'
+export type * from './search-types.ts'
+export { FaberLoomSearch, SEARCH_GROUP_LABELS, sessionSearchCatalog, spaceFileCatalog } from './search.ts'
 export { FaberLoomAccessRefusal } from './refusal.ts'
 export { FaberLoomCredentialMediator, credentialDomainSpec, redactSecret } from './credentials.ts'
 export type { CredentialDescription } from './credentials.ts'

@@ -69,7 +69,11 @@ Commands mutate through one `KvTable.update` transform, so the state change and 
 - `approveWithEdits(writer, id, approval + edits)`
 - `discard(writer, id, { expectedRowVersion, reason, note? })`
 - `resolveCandidate(writer, id, candidateId, candidateHash, 'adopt' | 'keep')`
-- `assignWorkspace(writer, id, workspaceId)`
+- `assignWorkspace(writer, id, workspaceId, { expectedRowVersion? })`
+- `setReminder(writer, id, at | null, expectedVersion)`
+- `assignWorkspaceBatch(writer, rows)`
+- `reviewTogether(writer, ids)`, `decideReviewRow(writer, id, input)`
+- `createFromEntry(writer, input)`
 - `archiveItem(writer, id, reason?)`, `restoreItem(writer, id)`, `listArchived(actor, filter?)`
 - `suspendForIncident(writer, id, incidentKey, reason)`, `releaseIncident(writer, id)`
 - `events(actor, id)`
@@ -83,6 +87,18 @@ Commands mutate through one `KvTable.update` transform, so the state change and 
 `reviewPending(writer, { limit? })` turns a classified queue into an answerable one. A severity says how urgent an item is; it does not say what the account should do, so an item can sit in `PENDIENTE_CRITERIO` with a `MEDIUM` and no question at all. The pass reads every pending item without a doubt whose severity no human set, takes the criterion `criteria.ts` derives from its title — the action the defect asks for and the question that settles it — and records that question as the item's doubt through `setSeverity`, keeping the severity and its source. An item that already asks something, one whose title no rule recognizes, and one a human already judged are left untouched; the answer is a human correction with its scope, which is the input the learning side reads. It never approves, discards, or changes a state.
 
 `submitProposal(writer, proposal)` receives the seven business fields — `archivo`, `versionBase`, `cambio`, `motivo`, `evidencia`, `claveCliente`, and `title` — and refuses every other key, including `ownerId`, `companyId`, `spaceId`, `state`, and any approval field, with `PROPOSAL_AUTHORITY_FIELD` or `PROPOSAL_FIELD_UNKNOWN`. The namespace is tenant, owner, space, and client key, and appears readably in `sourceRef`; the space slot is part of the identity but stays `null` in this cut because the seven fields carry no space, and a later wave derives it from a verified reference. The item id is derived from the namespace, so two processes receiving the same proposal write the same row, and the `idem`/`bkey` claims are durable. An identical retry returns `{ recibida: true, id }`; a different content on the same key, or a live item that already holds the business key, is `PROPOSAL_CONFLICT` and leaves the first row untouched. The item enters `PENDIENTE_CRITERIO`, carries no effect, and its artifact type has its own LOW severity and N2 permitted-fields rule in `classify.ts`.
+
+### Beyond the original scope (W3.6)
+
+Four surfaces of the seven lienzos W3.6 opened had a server behind them, and each one keeps its authority: a reminder is one person's own instant, a Space confirmation is a row-by-row decision, a together review decides one item at a time, and an entry creates once.
+
+`setReminder(writer, id, at | null, expectedVersion)` stores the reminder in `reminderAt`, apart from `dueAt`, and changes nothing else: not the deadline, the severity, the state, the Space, an approval, or an effect. It requires the row version the caller read (`STALE_ROW`), refuses a suspended or archived item with `REMINDER_BLOCKED`, refuses a value that is not an instant with `REMINDER_INVALID`, and `null` removes the reminder. One `set_reminder` event records the previous value, the new one, and the actor. The item reports `reminderConfirmed` true only when the stored instant names the version the server committed, so a value a client painted before the answer reads as unconfirmed.
+
+`assignWorkspaceBatch(writer, rows)` assigns one Space to several items and answers one `WorkspaceBatchRow` per requested row — `applied`, `conflict`, `blocked`, `stale`, or `denied` — each with its typed reason (`SPACE_SIGNAL_CONFLICT`, `ITEM_SUSPENDED`, `ITEM_CLOSED`, `ROW_STALE`, `ROW_REFUSED`, `ROW_NOT_VISIBLE`). Each row compares its own `expectedVersion`, so a row another gesture moved is `stale` instead of being overwritten; a row whose client signal contradicts the destination Space is `conflict` with both signals named and is not applied, while the rest continue; and a row the actor may not write is `denied` and appears in `rows` only, because `WorkspaceBatchResult` counts applied, conflicted, blocked, and stale and carries no denied count. Applying a row writes its `spaceId` through `assignWorkspace` and creates no rule, source, or future assignment.
+
+`reviewTogether(writer, ids)` returns `ReviewTogetherRow`s with their own state — `blocked`, `warning`, `pending-verification`, or `ready` — the doubt a warning row must confirm, its allow/skip decision, and the row version, artifact version, and hash an approval has to name. `decideReviewRow(writer, id, { decision, confirmWarning?, reason? })` decides one row: an approval reuses `approve` with those versions, a blocked row is refused with `REVIEW_ROW_BLOCKED`, a warning is refused with `REVIEW_WARNING_UNCONFIRMED` until `confirmWarning` is true, and a skip writes `review_results` and leaves the item untouched. The model carries no aggregate decision: `approveBulk` stays the separate §6.4 path behind `bulkApprovalEnabled` and is not reachable from the together review.
+
+`createFromEntry(writer, input)` creates one order or one Space from a mail thread, a notice, or a manual title. The gesture identity is derived from what the source carries — an explicit `gestureId`, then the source reference, then the title — and written to `entry_gestures` before the item or the Space exists, so a double submit returns the first result with `created: false`, and a stored gesture whose write did not finish refuses with `ENTRY_IN_PROGRESS`. A source without a reference records `origin.ref: null` and leaves `sourceRef` empty instead of minting one. A Space created from a mail carries the title with `inheritContext: false`, no members, no sources, no agent permission, and no file, because reading a message decides none of those.
 
 ### Verifications (E12)
 
@@ -244,6 +260,9 @@ Independent of live requests: the registration never touches a request prefix.
 - **An expired attempt is derived, not rewritten** — the record keeps `ITERANDO` and its draft key until the next command writes the item, so a raw-row reader still sees `ITERANDO` for a lock the service already reports as paused.
 - **A candidate can still be resolved outside an attempt** — `resolveCandidate` does not check the iteration lock, so adopting during an attempt moves the version and the attempt then refuses with `ITERATION_STALE` instead of applying over it.
 - **No iteration surface outside the service** — MCP tools and Remote methods for iteration are not part of this package, so the panel reaches these commands through the host service only.
+- **Create-from-entry has no panel caller yet** — the reminder, the Space batch, and the together review reach the panel through the `faberloom-view` Remotes; `createFromEntry` is still reachable through `ctx.faberloomBoard` alone, because the panel's manual and mail entries create through the host's existing row and Space paths.
+- **Entry gestures and review skips are never pruned** — `entry_gestures` and `review_results` grow with use and no sweeper deletes them; a skip is one row per actor and item, while a gesture row stays for the life of the tenant.
+- **A reminder is not a deadline** — `setReminder` stores its own instant and never moves `dueAt`; a caller that wants the item's deadline changed uses the deadline it already has, and the board offers no command that rewrites `dueAt`.
 
 
 No invariant companion is published because this service exposes no independent observation that its unit specs do not already assert.

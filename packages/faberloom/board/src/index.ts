@@ -29,13 +29,16 @@ import {
   type BoardKeyRecord,
   type BoardReferenceRecord,
   type BoardViewRecord,
+  type BoardVisitRecord,
   type SeverityLearningRecord,
   type ShadowEvaluationRecord,
   type EffectAlertRecord,
   type EffectEventRecord,
   type EffectOutboxRecord,
   type EffectReservationRecord,
+  type EntryGestureRecord,
   type IterationChatRecord,
+  type ReviewResultRecord,
 } from './spec.ts'
 import { routeFieldInstruction, type BoardFieldChange } from './router.ts'
 import { businessKeyOf, sourceRefOf, proposalItemId, proposalKeyHash, proposalSourceRef, canonicalIdentityField } from './keys.ts'
@@ -48,6 +51,7 @@ import {
 import { submittedSeverity, classifyDataClass, resolveSeverity, DATA_CLASS_POLICY_VERSION, CLASSIFY_RULES_VERSION } from './classify.ts'
 import { reviewQuestion } from './criteria.ts'
 import { orderBoardItems } from './order.ts'
+import { priorityOf, sinceLastVisit, visitKeyOf, visitSnapshotOf, type BoardSinceLastVisit } from './priority.ts'
 import { approvalEvidence, verifiedItemsTable } from './knowledge-approval.ts'
 import { CHECKS_VERSION, artifactOf, checkClass, checkKey, declaredChecks } from './checks.ts'
 import { fieldOriginsOf, mergeOrigins, revisionContent } from './projection.ts'
@@ -96,6 +100,53 @@ import {
 } from './iteration.ts'
 import { boardRemoteConfigFromEnv } from './remote-port.ts'
 import { createBoardRemoteAdapter } from './remote-adapter.ts'
+import {
+  REMINDER_COMMAND,
+  reminderBlockOf,
+  reminderEventDataOf,
+  reminderInstantOf,
+  reminderProjectionOf,
+} from './reminder.ts'
+import {
+  workspaceBatchDenial,
+  workspaceBatchRefusal,
+  workspaceBatchStatusOf,
+  workspaceBatchSummary,
+  workspaceRowVerdictOf,
+  type WorkspaceBatchRequest,
+  type WorkspaceBatchResult,
+  type WorkspaceBatchRow,
+} from './workspace-batch.ts'
+import {
+  reviewItemViewOf,
+  reviewRefusedRow,
+  reviewRowOf,
+  reviewTogetherModelOf,
+  type ReviewDecisionInput,
+  type ReviewDecisionResult,
+  type ReviewRowExpectation,
+  type ReviewSkipRecord,
+  type ReviewTogetherModel,
+  type ReviewTogetherRow,
+} from './review-together.ts'
+import {
+  ENTRY_ORDER_ARTIFACT_TYPE,
+  entryGestureKey,
+  entryGestureRowKey,
+  entryOriginOf,
+  entrySourceOf,
+  type BoardEntryResult,
+  type CreateFromEntryInput,
+  type EntrySource,
+} from './create-from-entry.ts'
+import {
+  buildReassignMenu,
+  reassignBlockOf,
+  reassignChangeOf,
+  type ReassignAgentView,
+  type ReassignMenu,
+  type ReassignOutcome,
+} from './reassign.ts'
 import type {
   BoardRemoteAdapter,
   BoardRemoteAdapterFactory,
@@ -209,10 +260,16 @@ export * from './checks.ts'
 export * from './projection.ts'
 export * from './classify.ts'
 export * from './order.ts'
+export * from './priority.ts'
 export * from './iteration.ts'
 export * from './effects.ts'
 export * from './remote-port.ts'
 export * from './proposal.ts'
+export * from './reassign.ts'
+export * from './reminder.ts'
+export * from './workspace-batch.ts'
+export * from './review-together.ts'
+export * from './create-from-entry.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -393,6 +450,14 @@ export const DISCARD_REASONS = [
 ] as const
 
 const TERMINAL: readonly BoardState[] = ['APROBADO', 'EJECUTADO', 'DESCARTADO', 'SUSTITUIDO']
+
+/**
+ * The catalog the reassign gesture reads, structurally. A deployment without
+ * the agents service still reassigns: there is no definition to check.
+ */
+interface AgentCatalogView {
+  listAgents(): Promise<readonly ReassignAgentView[]>
+}
 /** Identity the outbox consumer writes into the audit and the alerts. */
 const EFFECT_CONSUMER = 'faberloom-effect-consumer'
 /**
@@ -428,6 +493,23 @@ interface BoardSpace {
 /** The `faberloomSpaces` surface the board reads through `ctx.get`. */
 interface BoardSpaces {
   get(actor: { id: string; companyId?: string | undefined; role: string; readOnly: boolean }, id: string): Promise<BoardSpace>
+}
+
+/**
+ * The `faberloomSpaces` surface that can create a Space (F27). The board only
+ * names the title and the inheritance switch; documents, members, and agent
+ * permissions stay at their defaults because reading a mail decides none of
+ * them.
+ */
+interface BoardSpacesWriter {
+  create(
+    actor: { id: string; companyId?: string | undefined; role: string; readOnly: boolean },
+    input: {
+      readonly title: string
+      readonly parentId?: string | undefined
+      readonly inheritContext?: boolean | undefined
+    },
+  ): Promise<{ readonly id: string }>
 }
 
 /**
@@ -729,22 +811,38 @@ function toView(record: BoardViewRecord): BoardView {
 function toItem(id: FaberLoomBoardItemId, record: BoardItemRecord): FaberLoomBoardItem {
   const state = stateOf(record)
   const content = revisionContent(record.revisions[record.revisions.length - 1])
+  const reminder = reminderProjectionOf(record)
   // The approval evidence stays internal: the public item already exposes the
   // decision through `state`, and the evidence names the approving actor.
   const { approvalEvidence: _approvalEvidence, suspendedFrom: _suspendedFrom, ...rest } = record
   return {
     id,
     ...rest,
+    priorityAdjustment: record.priorityAdjustment ?? null,
+    reminderAt: reminder.at,
+    reminderConfirmed: reminder.confirmed,
+    origin: record.origin ?? null,
     state,
     column: columnOf(state),
     content,
     fieldOrigins: fieldOriginsOf(content, record.fieldOrigins),
-    events: record.events.map(event => ({
-      ...event,
-      fromState: event.fromState as BoardState | null,
-      toState: event.toState as BoardState,
-    })),
+    events: eventsOf(record),
   }
+}
+
+/**
+ * Narrow the stored event rows to the public event shape. A row written by an
+ * older process carries plain strings for its states; the public event keeps the
+ * closed `BoardState` union.
+ * @param record - stored row whose events are read.
+ * @returns the same events with their state fields narrowed.
+ */
+function eventsOf(record: BoardItemRecord): readonly BoardEvent[] {
+  return record.events.map(event => ({
+    ...event,
+    fromState: event.fromState as BoardState | null,
+    toState: event.toState as BoardState,
+  }))
 }
 
 /**
@@ -1319,6 +1417,16 @@ export class FaberLoomBoard extends Service {
   /** The severity lessons a human has taught. */
   private async severityLearning(): Promise<KvTable<string, SeverityLearningRecord>> {
     return (await this.domain()).table('severity_learning')
+  }
+
+  /** The skips the together review recorded; a skip never writes the item (F09). */
+  private async reviewResults(): Promise<KvTable<string, ReviewResultRecord>> {
+    return (await this.domain()).table('review_results')
+  }
+
+  /** The gesture identities create-from-entry claims before writing (F27). */
+  private async entryGestures(): Promise<KvTable<string, EntryGestureRecord>> {
+    return (await this.domain()).table('entry_gestures')
   }
 
   private draftId(itemId: FaberLoomBoardItemId | string, userId: string): string {
@@ -2075,6 +2183,9 @@ export class FaberLoomBoard extends Service {
       severitySource: severity.source,
       severityConfidence: severity.confidence,
       doubts: [...severity.doubts ?? []],
+      reminderAt: null,
+      reminderWrittenVersion: null,
+      reminderBy: null,
       dueAt: input.dueAt ?? null,
       valueAmount: input.valueAmount ?? null,
       valueCurrency: input.valueCurrency ?? null,
@@ -2088,6 +2199,7 @@ export class FaberLoomBoard extends Service {
       idempotencyKey: input.idempotencyKey ?? null,
       businessKey: input.businessKey ?? null,
       sourceRef: input.sourceRef ?? null,
+      origin: input.origin ?? null,
       supersedesItemId: input.supersedesItemId ?? null,
       artifactType,
       accountRef,
@@ -2468,6 +2580,136 @@ export class FaberLoomBoard extends Service {
   }
 
   /**
+   * Save or remove the person's priority adjustment (F06).
+   *
+   * The adjustment is written to `priorityAdjustment` and nowhere else: the
+   * command does not change `severity`, `state`, `spaceId`, approvals, or
+   * permissions. A suspended or archived item refuses the write, and a value
+   * outside 1..10 is rejected instead of clamped, so the caller sees the
+   * mistake. Passing `value: null` removes the adjustment and leaves the system
+   * value untouched.
+   * @param writer - the acting identity.
+   * @param id - item id.
+   * @param input - value (or null to remove), optional reason, and optimistic token.
+   * @returns the updated item, with the adjustment version the server stored.
+   */
+  async setPriorityAdjustment(
+    writer: BoardWriter,
+    id: FaberLoomBoardItemId,
+    input: {
+      readonly value: number | null
+      readonly reason?: string | null
+      readonly expectedRowVersion?: number
+    },
+  ): Promise<FaberLoomBoardItem> {
+    const record = await this.requireItem(id)
+    this.authorizeWrite(record, writer)
+    const actor = this.actorOf(writer)
+    const blocked = priorityOf({
+      id: String(id),
+      severity: record.severity,
+      spaceId: record.spaceId,
+      dueAt: record.dueAt,
+      valueUsd: record.valueUsd,
+      createdAt: record.createdAt,
+      state: stateOf(record),
+      archivedAt: record.archivedAt,
+      dataClass: record.dataClass,
+    }).blocked
+    if (blocked !== null) {
+      throw new Error(`faberloom: PRIORITY_BLOCKED — a ${blocked} item does not accept a priority adjustment`)
+    }
+    if (input.value !== null && (!Number.isInteger(input.value) || input.value < 1 || input.value > 10)) {
+      throw new Error('faberloom: PRIORITY_INVALID — the priority must be a whole number from 1 to 10')
+    }
+    const previous = record.priorityAdjustment ?? null
+    const reason = input.reason?.trim() ?? ''
+    const adjustment = input.value === null
+      ? null
+      : {
+        value: input.value,
+        reason: reason.length > 0 ? reason : null,
+        version: (previous?.version ?? 0) + 1,
+        at: new Date().toISOString(),
+        by: actor.id,
+      }
+    return await this.mutate(writer, id, 'set_priority_adjustment', current => ({
+      ...current,
+      priorityAdjustment: adjustment,
+    }), {
+      expectedRowVersion: input.expectedRowVersion,
+      data: {
+        previous,
+        value: input.value,
+        reason: adjustment?.reason ?? null,
+        version: adjustment?.version ?? null,
+      },
+    })
+  }
+
+  /**
+   * The stored visit of one owner and company, or undefined when they have none.
+   * @param actor - the reader whose visit is read.
+   * @returns the durable snapshot.
+   */
+  private async visitRecordOf(actor: BoardActor): Promise<BoardVisitRecord | null> {
+    const record = (await this.domain()).table('visits').get(visitKeyOf(actor.id, actor.companyId))
+    return record ?? null
+  }
+
+  /**
+   * Compare the current Mesa with the previous visit (F19) without recording a
+   * new one. The read is scoped to the actor by `list`, so the comparison only
+   * counts what the person can open.
+   * @param writer - the acting identity.
+   * @returns the three id lists, or an incomplete comparison when no visit exists.
+   */
+  async lastVisit(
+    writer: BoardWriter,
+    options: { readonly visibleSpaceIds?: ReadonlySet<string> | undefined } = {},
+  ): Promise<BoardSinceLastVisit> {
+    const actor = this.actorOf(writer)
+    const previous = await this.visitRecordOf(actor)
+    const items = await this.list(actor)
+    return sinceLastVisit(previous, items, { visibleSpaceIds: options.visibleSpaceIds })
+  }
+
+  /**
+   * Record the current Mesa as this owner's visit and answer what changed since
+   * the previous one. The snapshot is written to the independent `visits` table,
+   * so it survives an item being archived or removed and is durable per owner.
+   *
+   * In `on` mode the items come from the central board while the snapshot stays
+   * local to this process; the comparison is therefore per process until the
+   * central board exposes a visit row. The limitation is recorded in the
+   * package README.
+   * @param writer - the acting identity.
+   * @returns what changed since the previous visit.
+   */
+  async markVisit(
+    writer: BoardWriter,
+    options: { readonly visibleSpaceIds?: ReadonlySet<string> | undefined } = {},
+  ): Promise<BoardSinceLastVisit> {
+    const actor = this.actorOf(writer)
+    const previous = await this.visitRecordOf(actor)
+    const items = await this.list(actor)
+    // A Space the reader lost is not a resolved item: it leaves both sides of
+    // the comparison and the snapshot, so its ids never inflate a count.
+    const visible = options.visibleSpaceIds === undefined
+      ? items
+      : items.filter(item => item.spaceId === null || options.visibleSpaceIds?.has(item.spaceId) === true)
+    const now = Date.now()
+    const comparison = sinceLastVisit(previous, items, { now, visibleSpaceIds: options.visibleSpaceIds })
+    const at = new Date(now).toISOString()
+    const snapshot = visitSnapshotOf(actor.id, actor.companyId ?? null, visible, at, now)
+    await (await this.domain()).table('visits').put(visitKeyOf(actor.id, actor.companyId), {
+      ...snapshot,
+      items: [...snapshot.items],
+    })
+    return comparison
+  }
+
+  /**
    * Ask every pending item the question its defect names, so the panel offers a
    * criterion instead of a bare severity.
    *
@@ -2537,6 +2779,105 @@ export class FaberLoomBoard extends Service {
       data: { assigneeId: agentId },
     })
     return updated
+  }
+
+  /**
+   * The flat two-gesture menu that reassigns one task's agent, and that task
+   * only. The current agent carries a neutral check; a revoked or restricted
+   * agent keeps its row with a lock and the reason.
+   * @param writer - the acting identity.
+   * @param id - item id.
+   * @returns the menu, built from the item and the mounted agent catalog.
+   */
+  async reassignMenu(writer: BoardWriter, id: FaberLoomBoardItemId): Promise<ReassignMenu> {
+    const actor = this.actorOf(writer)
+    const record = await this.requireItem(id)
+    await this.authorizeRead(record, actor)
+    return buildReassignMenu(
+      { assigneeId: record.assigneeId, spaceId: record.spaceId },
+      await this.agentsForAssign(),
+    )
+  }
+
+  /**
+   * Reassign one task's agent, for that task alone. The item's `assigneeId`
+   * changes; the agent definition and every other item stay as they were.
+   *
+   * Exactly one change is recorded per row version: a repeated gesture on the
+   * version the person saw returns the change already stored and appends no
+   * second event. A new row version accepts a new change.
+   * @param writer - the acting identity.
+   * @param id - item id.
+   * @param agentId - catalog agent to assign.
+   * @param expectedRowVersion - row version the person saw.
+   * @returns the item, the recorded change, and whether this call appended it.
+   * @throws when the row moved, the agent is absent, revoked, or restricted, or the item is closed.
+   */
+  async reassignTaskAgent(
+    writer: BoardWriter,
+    id: FaberLoomBoardItemId,
+    agentId: string,
+    expectedRowVersion: number,
+  ): Promise<ReassignOutcome> {
+    const record = await this.requireItem(id)
+    this.authorizeWrite(record, writer)
+    if (TERMINAL.includes(stateOf(record))) {
+      throw new Error('faberloom: NO_ACCESS — a closed item cannot change its agent')
+    }
+    // The stored event row carries plain strings for its states; the public item
+    // narrows them, so the change reader takes the projected item.
+    const projected = toItem(id, record)
+    const existing = reassignChangeOf({ id: String(id), events: projected.events }, expectedRowVersion)
+    if (existing !== null) {
+      if (existing.toAgentId === agentId) return { item: projected, change: existing, applied: false }
+      throw new Error('faberloom: STALE_ROW — the assignment already changed on this row version')
+    }
+    if (record.rowVersion !== expectedRowVersion) {
+      throw new Error('faberloom: STALE_ROW — the item changed since it was read')
+    }
+    if (record.assigneeId === agentId) return { item: projected, change: null, applied: false }
+    const target = (await this.agentsForAssign()).find(agent => agent.id === agentId)
+    if (target !== undefined) {
+      const block = reassignBlockOf(record, target)
+      if (block !== null) throw new Error(`faberloom: ${block.code} — ${block.reason}`)
+    }
+    let updated: FaberLoomBoardItem
+    try {
+      updated = await this.mutate(writer, id, 'assign_agent', current => ({
+        ...current, assigneeId: agentId,
+      }), {
+        expectedRowVersion,
+        data: { assigneeId: agentId, fromAgentId: record.assigneeId, baseRowVersion: expectedRowVersion },
+      })
+    } catch (error: unknown) {
+      // Two clicks of the same gesture can race: the second commit sees the
+      // row moved. If the first one recorded this version's change, return it
+      // instead of failing the person with a stale row.
+      const raced = toItem(id, await this.requireItem(id))
+      const recorded = reassignChangeOf({ id: String(id), events: raced.events }, expectedRowVersion)
+      if (recorded !== null && recorded.toAgentId === agentId) {
+        return { item: raced, change: recorded, applied: false }
+      }
+      throw error
+    }
+    return {
+      item: updated,
+      change: reassignChangeOf({ id: String(id), events: updated.events }, expectedRowVersion),
+      applied: true,
+    }
+  }
+
+  /** The catalog agents the reassign menu offers, or none when the service is not mounted. */
+  private async agentsForAssign(): Promise<readonly ReassignAgentView[]> {
+    const catalog = this.ctx.get('faberloomAgents') as AgentCatalogView | undefined
+    if (catalog === undefined) return []
+    const agents = await catalog.listAgents()
+    return agents.map(agent => ({
+      id: agent.id,
+      name: agent.name,
+      active: agent.active,
+      spaceId: agent.spaceId,
+    }))
   }
 
   /**
@@ -3125,12 +3466,14 @@ export class FaberLoomBoard extends Service {
    * @param writer - the acting identity.
    * @param id - item id.
    * @param workspaceId - target space/workspace id.
+   * @param options - row version the caller read; a moved row is refused with `STALE_ROW`.
    * @returns the live item and the drafts the collision moved to it.
    */
   async assignWorkspace(
     writer: BoardWriter,
     id: FaberLoomBoardItemId,
     workspaceId: string,
+    options: { readonly expectedRowVersion?: number | undefined } = {},
   ): Promise<BoardAssignment> {
     const actor = this.actorOf(writer)
     const record = await this.requireItem(id)
@@ -3148,6 +3491,9 @@ export class FaberLoomBoard extends Service {
     return await this.serial(companyId, async () => {
       const current = await this.requireItem(id)
       this.authorizeWrite(current, writer)
+      // The version is compared inside the section that writes, so a batch row
+      // moved by another gesture is refused instead of overwriting it.
+      this.requireRowVersion(current, options.expectedRowVersion)
       if (stateOf(current) === 'SUSPENDIDO') {
         throw new Error('faberloom: ITEM_SUSPENDED — release the incident before assigning the item to a space')
       }
@@ -3202,6 +3548,356 @@ export class FaberLoomBoard extends Service {
       if (previousKey !== null && previousKey !== key) await this.release(companyId, 'bkey', previousKey)
       return { item, transferredDrafts }
     })
+  }
+
+  // ── W3.6 · the surfaces outside the original scope ──────────────────
+
+  /**
+   * Save or remove the person's reminder for one item (F05).
+   *
+   * The reminder is written to `reminderAt` and nothing else: the command does
+   * not touch `dueAt`, `severity`, the state, the Space, an approval, or an
+   * effect. A suspended or archived item refuses the write with
+   * `REMINDER_BLOCKED`, and `null` removes the reminder. The row version the
+   * caller read is required, so a save over a moved row is refused with
+   * `STALE_ROW` instead of overwriting the newer instant. One `set_reminder`
+   * event records the previous value, the new one, and the actor; the returned
+   * item reports the instant as confirmed because the write committed it.
+   * @param writer - the acting identity.
+   * @param id - item id.
+   * @param at - ISO-8601 instant to remember, or null to remove it.
+   * @param expectedVersion - row version the caller read.
+   * @returns the item with its reminder and its confirmation.
+   * @throws {Error} `REMINDER_BLOCKED`, `REMINDER_INVALID`, or `STALE_ROW`.
+   */
+  async setReminder(
+    writer: BoardWriter,
+    id: FaberLoomBoardItemId,
+    at: string | null,
+    expectedVersion: number,
+  ): Promise<FaberLoomBoardItem> {
+    const record = await this.requireItem(id)
+    this.authorizeWrite(record, writer)
+    const blocked = reminderBlockOf({ state: stateOf(record), archivedAt: record.archivedAt })
+    if (blocked !== null) throw new Error(`faberloom: ${blocked.code} — ${blocked.reason}`)
+    const reminderAt = at === null ? null : reminderInstantOf(at)
+    const actor = this.actorOf(writer)
+    return await this.mutate(writer, id, REMINDER_COMMAND, current => ({
+      ...current,
+      reminderAt,
+      // The instant is confirmed only by the version this commit writes.
+      reminderWrittenVersion: reminderAt === null ? null : current.rowVersion + 1,
+      reminderBy: actor.id,
+    }), {
+      expectedRowVersion: expectedVersion,
+      data: current => ({
+        ...reminderEventDataOf(current.reminderAt ?? null, reminderAt, actor.id, current.rowVersion + 1),
+      }),
+    })
+  }
+
+  /**
+   * Assign a Space to several items, reporting one result per row (F18).
+   *
+   * Every row checks its own version, its own authority, and its own signal, so
+   * one stale or contradictory row never stops the rest. A row whose signal
+   * contradicts the destination is blocked with both signals named and is not
+   * applied; a row the actor may not write is denied and stays out of every
+   * count. Applying writes the rows' Space and creates no rule, source, or
+   * future assignment.
+   * @param writer - the acting identity.
+   * @param rows - the items, destinations, and row versions the person confirmed.
+   * @returns one result per requested row plus the counts of the visible ones.
+   */
+  async assignWorkspaceBatch(
+    writer: BoardWriter,
+    rows: readonly WorkspaceBatchRequest[],
+  ): Promise<WorkspaceBatchResult> {
+    const actor = this.actorOf(writer)
+    const results: WorkspaceBatchRow[] = []
+    for (const row of rows) results.push(await this.assignWorkspaceRow(writer, actor, row))
+    return workspaceBatchSummary(results)
+  }
+
+  /**
+   * Apply one batch row through the single-row command, turning its refusal
+   * into that row's result instead of failing the batch.
+   * @param writer - the acting identity.
+   * @param actor - the same identity, read once.
+   * @param request - the row the person confirmed.
+   * @returns the row result.
+   */
+  private async assignWorkspaceRow(
+    writer: BoardWriter,
+    actor: BoardActor,
+    request: WorkspaceBatchRequest,
+  ): Promise<WorkspaceBatchRow> {
+    const id = brandString<FaberLoomBoardItemId>(request.id)
+    let record: BoardItemRecord
+    try {
+      record = await this.requireItem(id)
+    } catch {
+      return workspaceBatchDenial(request, 'El pedido no está entre los que podés confirmar.')
+    }
+    try {
+      this.authorizeWrite(record, writer)
+    } catch {
+      return workspaceBatchDenial(request, 'El pedido no está entre los que podés confirmar.')
+    }
+    let space: BoardSpace
+    try {
+      space = await this.requireTenantSpace(actor, record.companyId, request.spaceId, 'NO_ACCESS')
+    } catch {
+      return workspaceBatchDenial(request, `El espacio ${request.spaceId} no está entre los que podés confirmar.`)
+    }
+    const verdict = workspaceRowVerdictOf({
+      id: request.id,
+      state: stateOf(record),
+      rowVersion: record.rowVersion,
+      expectedVersion: request.expectedVersion,
+      accountRef: record.accountRef,
+    }, space)
+    if (verdict.status === 'stale') {
+      return workspaceBatchRefusal(request, 'stale', {
+        code: 'ROW_STALE', lock: true, reason: 'La fila cambió desde que se leyó.',
+      })
+    }
+    if (verdict.status !== 'apply') return workspaceBatchRefusal(request, verdict.status, verdict.block)
+    try {
+      const assigned = await this.assignWorkspace(writer, id, request.spaceId, {
+        expectedRowVersion: request.expectedVersion,
+      })
+      return {
+        id: request.id,
+        spaceId: request.spaceId,
+        status: 'applied',
+        block: null,
+        item: assigned.item,
+        rowVersion: assigned.item.rowVersion,
+      }
+    } catch (error: unknown) {
+      const status = workspaceBatchStatusOf(errorCodeOf(error))
+      const detail = messageOf(error).replace(/^faberloom: [A-Z0-9_]+ — /u, '')
+      if (status === 'denied') return workspaceBatchDenial(request, detail)
+      return workspaceBatchRefusal(request, status, { code: 'ROW_REFUSED', lock: true, reason: detail })
+    }
+  }
+
+  /**
+   * Build the together-review model for the items a person selected (F09).
+   *
+   * Each row carries its own state and its own decision: a blocked row accepts
+   * no approval, a warning names the doubt that must be confirmed for that row,
+   * and a severity no human confirmed reads as pending verification. The model
+   * offers no aggregate decision: every approval names one item and reuses
+   * {@link approve}.
+   * @param writer - the acting identity.
+   * @param ids - the items the person selected.
+   * @returns the rows, their states, and the fixed summary.
+   */
+  async reviewTogether(writer: BoardWriter, ids: readonly string[]): Promise<ReviewTogetherModel> {
+    const actor = this.actorOf(writer)
+    const rows: ReviewTogetherRow[] = []
+    for (const raw of ids) {
+      const id = brandString<FaberLoomBoardItemId>(raw)
+      let record: BoardItemRecord
+      try {
+        record = await this.requireItem(id)
+        await this.authorizeRead(record, actor)
+      } catch {
+        rows.push(reviewRowOf(raw, null))
+        continue
+      }
+      const item = toItem(id, record)
+      try {
+        this.authorizeWrite(record, writer)
+      } catch {
+        rows.push(reviewRefusedRow(raw, item.title, 'El pedido no está entre los que podés decidir.'))
+        continue
+      }
+      rows.push(reviewRowOf(raw, reviewItemViewOf(item), await this.reviewSkipOf(actor, raw)))
+    }
+    return reviewTogetherModelOf(rows)
+  }
+
+  /**
+   * Decide one reviewed row. An approval reuses {@link approve} with the
+   * versions the row was built from, so a row that moved is refused; a blocked
+   * row is refused with `REVIEW_ROW_BLOCKED`, and a warning needs
+   * `confirmWarning` for that row alone. A skip records its result in
+   * `review_results` and leaves the item untouched.
+   * @param writer - the acting identity.
+   * @param id - the item the person decided.
+   * @param input - approve or skip, the row's confirmation, and an optional reason.
+   * @returns what the decision did.
+   * @throws {Error} `REVIEW_ROW_BLOCKED`, `REVIEW_WARNING_UNCONFIRMED`, or the approval's refusal.
+   */
+  async decideReviewRow(writer: BoardWriter, id: string, input: ReviewDecisionInput): Promise<ReviewDecisionResult> {
+    const actor = this.actorOf(writer)
+    const itemId = brandString<FaberLoomBoardItemId>(id)
+    const record = await this.requireItem(itemId)
+    this.authorizeWrite(record, writer)
+    const row = reviewRowOf(id, reviewItemViewOf(toItem(itemId, record)))
+    if (input.decision === 'skip') {
+      const at = new Date().toISOString()
+      await (await this.reviewResults()).put(this.reviewResultKey(actor, id), {
+        companyId: record.companyId,
+        itemId: id,
+        actor: actor.id,
+        decision: 'skipped',
+        reason: input.reason?.trim() || null,
+        rowVersion: record.rowVersion,
+        at,
+      })
+      return { id, decision: 'skipped', item: toItem(itemId, record), recordedAt: at, warningConfirmed: false }
+    }
+    if (row.state === 'blocked') {
+      throw new Error(`faberloom: REVIEW_ROW_BLOCKED — ${row.block?.reason ?? 'the row accepts no decision'}`)
+    }
+    if (row.warning !== null && input.confirmWarning !== true) {
+      throw new Error(`faberloom: REVIEW_WARNING_UNCONFIRMED — ${row.warning.text}`)
+    }
+    const expected: ReviewRowExpectation | null = row.expected
+    if (expected === null) throw new Error('faberloom: REVIEW_ROW_BLOCKED — the row names no version to approve')
+    const approved = await this.approve(writer, itemId, {
+      expectedRowVersion: expected.rowVersion,
+      expectedArtifactVersion: expected.artifactVersion,
+      expectedArtifactHash: expected.artifactHash ?? '',
+    })
+    return {
+      id,
+      decision: 'approved',
+      item: approved,
+      recordedAt: approved.updatedAt,
+      warningConfirmed: row.warning !== null,
+    }
+  }
+
+  /**
+   * Create one order or one Space from an entry, once (F27).
+   *
+   * The gesture identity is derived from what the source actually carries and
+   * stored before the write, so a double submit reads it back and answers the
+   * item or the Space the first submit created. A source without a reference
+   * records `ref: null` and mints no reference. Creating a Space from a mail
+   * writes its title and nothing else: no document, no inherited context, and
+   * no permission is activated by reading the message.
+   * @param writer - the acting identity.
+   * @param input - the source, the target, and an optional gesture id.
+   * @returns the created (or already created) result and whether this call wrote it.
+   * @throws {Error} `ENTRY_SOURCE_MISSING`, `ENTRY_IN_PROGRESS`, or the create's refusal.
+   */
+  async createFromEntry(writer: BoardWriter, input: CreateFromEntryInput): Promise<BoardEntryResult> {
+    const actor = this.actorOf(writer)
+    const source = entrySourceOf(input)
+    const companyId = actor.companyId ?? null
+    const gestureId = entryGestureKey(actor.id, input.target.kind, source, input.gestureId)
+    const key = entryGestureRowKey(companyId, gestureId)
+    // The gesture lane is its own section: `create` takes the tenant section,
+    // so sharing it would wait on the call that is already inside this one.
+    return await this.serial(`entrada:${companyId ?? 'sin-empresa'}`, async () => {
+      const table = await this.entryGestures()
+      const existing = table.get(key)
+      if (existing !== undefined) {
+        if (existing.itemId === null && existing.spaceId === null) {
+          throw new Error('faberloom: ENTRY_IN_PROGRESS — the gesture was stored and its write did not finish; consult it before repeating')
+        }
+        return await this.entryResultOf(existing, actor, source, gestureId)
+      }
+      const claim: EntryGestureRecord = {
+        companyId,
+        actor: actor.id,
+        gestureId,
+        target: input.target.kind,
+        sourceKind: source.kind,
+        sourceRef: source.ref,
+        itemId: null,
+        spaceId: null,
+        at: new Date().toISOString(),
+      }
+      // The identity is durable before anything is created: two submits of the
+      // same gesture meet on this row instead of on two items.
+      await table.put(key, claim)
+      const origin = entryOriginOf(source, gestureId)
+      try {
+        if (input.target.kind === 'order') {
+          const item = await this.create(writer, {
+            title: source.title,
+            summary: input.target.summary?.trim() || source.title,
+            evidence: [source.evidence],
+            artifactType: ENTRY_ORDER_ARTIFACT_TYPE,
+            origin,
+            ...source.ref === null ? {} : { sourceRef: source.ref },
+            ...input.target.spaceId === undefined ? {} : { spaceId: input.target.spaceId },
+            ...input.target.accountRef === undefined ? {} : { accountRef: input.target.accountRef },
+            ...actor.companyId === undefined ? {} : { companyId: actor.companyId },
+          })
+          await table.put(key, { ...claim, itemId: item.id, spaceId: item.spaceId })
+          return { origin, gestureId, created: true, item, spaceId: item.spaceId }
+        }
+        const space = await this.requireSpaceWriter().create(
+          { id: actor.id, companyId: actor.companyId, role: actor.role ?? 'client_b2b', readOnly: false },
+          {
+            title: source.title,
+            // Reading a mail activates nothing: no inherited context, no member,
+            // no document, and no permission.
+            inheritContext: false,
+            ...input.target.parentId === undefined ? {} : { parentId: input.target.parentId },
+          },
+        )
+        await table.put(key, { ...claim, spaceId: space.id })
+        return { origin, gestureId, created: true, item: null, spaceId: space.id }
+      } catch (error: unknown) {
+        // A write that never happened must not keep the gesture taken: the next
+        // submit retries instead of reading a claim with no item.
+        await table.delete(key).catch(() => false)
+        throw error
+      }
+    })
+  }
+
+  /**
+   * Resolve a stored gesture to what it created, without writing.
+   * @param row - the stored gesture.
+   * @param actor - the reader the result is authorized for.
+   * @param source - the normalised source of this submit.
+   * @param gestureId - the stored gesture identity.
+   * @returns the same result the first submit returned, with `created: false`.
+   */
+  private async entryResultOf(
+    row: EntryGestureRecord,
+    actor: BoardActor,
+    source: EntrySource,
+    gestureId: string,
+  ): Promise<BoardEntryResult> {
+    const origin = entryOriginOf(source, gestureId)
+    if (row.itemId === null) return { origin, gestureId, created: false, item: null, spaceId: row.spaceId }
+    const id = brandString<FaberLoomBoardItemId>(row.itemId)
+    const record = await this.requireItem(id)
+    await this.authorizeRead(record, actor)
+    return { origin, gestureId, created: false, item: toItem(id, record), spaceId: row.spaceId }
+  }
+
+  /** The skip already recorded by one actor for one item, or undefined. */
+  private async reviewSkipOf(actor: BoardActor, itemId: string): Promise<ReviewSkipRecord | undefined> {
+    const row = (await this.reviewResults()).get(this.reviewResultKey(actor, itemId))
+    return row === undefined ? undefined : { at: row.at }
+  }
+
+  private reviewResultKey(actor: BoardActor, itemId: string): string {
+    return `${actor.companyId ?? 'sin-empresa'}\u0000${actor.id}\u0000${itemId}`
+  }
+
+  /**
+   * The Spaces service that can create the space a mail becomes. Without it the
+   * reference cannot be honored, so the call is refused instead of dropped.
+   */
+  private requireSpaceWriter(): BoardSpacesWriter {
+    const spaces = this.ctx.get('faberloomSpaces') as BoardSpacesWriter | undefined
+    if (spaces === undefined || typeof spaces.create !== 'function') {
+      throw new Error('faberloom: NO_ACCESS — no Spaces service can create the space')
+    }
+    return spaces
   }
 
   /**

@@ -110,6 +110,37 @@ export const boardItemRecord = z.object({
   severity: z.union([z.literal('LOW'), z.literal('MEDIUM'), z.literal('HIGH'), z.literal('CRITICAL')]).nullable().default(null),
   severitySource: z.union([z.literal('RULE'), z.literal('LLM'), z.literal('HUMAN')]).nullable().default(null),
   severityConfidence: z.number().nullable().default(null),
+  /**
+   * The person's own priority adjustment (F06), stored apart from `severity`.
+   * Optional so a row written before the field existed still reads; a write
+   * replaces the whole object and a removal stores null.
+   */
+  priorityAdjustment: z.object({
+    /** Chosen value, 1..10. */
+    value: z.number().int().min(1).max(10),
+    /** Optional reason, or null. */
+    reason: z.string().nullable().default(null),
+    /** Monotonic version returned with the save. */
+    version: z.number().int().positive(),
+    /** ISO-8601 instant of the write. */
+    at: z.string(),
+    /** Identity that wrote it. */
+    by: z.string(),
+  }).nullable().optional(),
+  /**
+   * Reminder instant (F05), stored apart from `dueAt`. Setting one changes no
+   * deadline, severity, state, Space, approval, or effect; `null` removes it.
+   * Optional so a row written before the field existed still reads.
+   */
+  reminderAt: z.string().nullable().optional(),
+  /**
+   * Row version the server committed with the stored reminder. A stored instant
+   * without it is "por confirmar": the value did not come back from a write of
+   * this service.
+   */
+  reminderWrittenVersion: z.number().nullable().optional(),
+  /** Identity that wrote the reminder, or null. */
+  reminderBy: z.string().nullable().optional(),
   dueAt: z.string().nullable().default(null),
   valueAmount: z.number().nullable().default(null),
   valueCurrency: z.string().nullable().default(null),
@@ -125,6 +156,18 @@ export const boardItemRecord = z.object({
   businessKey: z.string().nullable().default(null),
   /** Source reference the business key hashes. */
   sourceRef: z.string().nullable().default(null),
+  /**
+   * Entry the item was created from (F27): the kind it has, the reference it
+   * really carried, and the gesture identity stored before the write. Null for
+   * an item a run submitted.
+   */
+  origin: z.object({
+    kind: z.union([z.literal('mail'), z.literal('notice'), z.literal('manual')]),
+    /** Reference the source carried, or null when it had none. */
+    ref: z.string().nullable().default(null),
+    /** Gesture identity the server stored before writing. */
+    gestureId: z.string(),
+  }).nullable().optional(),
   supersedesItemId: z.string().nullable().default(null),
   artifactType: z.string().default(''),
   accountRef: z.string().nullable().default(null),
@@ -475,6 +518,34 @@ export const boardViewRecord = z.object({
 export type BoardViewRecord = z.infer<typeof boardViewRecord>
 
 /**
+ * The durable "since your last visit" snapshot (F19): one row per owner and
+ * company. It lives in the board store but is independent of any item, so
+ * archiving or deleting an item never erases the comparison.
+ */
+export const boardVisitRecord = z.object({
+  /** Owner the visit belongs to. */
+  ownerId: z.string(),
+  /** Company scope at the visit; null is the single-tenant deployment. */
+  companyId: z.string().nullable(),
+  /** ISO-8601 instant the visit was recorded. */
+  at: z.string(),
+  /** Every visible item and its priority at that instant. */
+  items: z.array(z.object({
+    /** Item id. */
+    id: z.string(),
+    /** Effective priority at the visit, or null when the item had no score. */
+    priority: z.number().int().min(1).max(10).nullable(),
+    /** Persisted state at the visit. */
+    state: z.string(),
+    /** Space the item belonged to, so a later read re-checks authority. */
+    spaceId: z.string().nullable(),
+  })),
+})
+
+/** One stored visit snapshot. */
+export type BoardVisitRecord = z.infer<typeof boardVisitRecord>
+
+/**
  * One cached classification. The key carries every input that can change the
  * answer, including the rules and policy versions and the model version, so an
  * entry written under other rules is never reused (§5.1, W-51).
@@ -571,11 +642,67 @@ export const shadowEvaluationRecord = z.object({  /** Tenant that owns the item.
 export type ShadowEvaluationRecord = z.infer<typeof shadowEvaluationRecord>
 
 /**
+ * One skip recorded by the together review (F09). It lives in its own table
+ * because skipping must not change the item: writing the row version would
+ * invalidate another reviewer's token for a decision nobody made.
+ */
+export const reviewResultRecord = z.object({
+  /** Tenant the decision belongs to. */
+  companyId: z.string().nullable().default(null),
+  /** Item the person skipped. */
+  itemId: z.string(),
+  /** Identity that skipped. */
+  actor: z.string(),
+  /** What the person did; only a skip is stored, because an approval writes its own audit event. */
+  decision: z.literal('skipped'),
+  /** Optional reason the person wrote, or null. */
+  reason: z.string().nullable().default(null),
+  /** Row version the person saw when they skipped. */
+  rowVersion: z.number(),
+  /** ISO-8601 instant of the skip. */
+  at: z.string(),
+})
+
+/** One stored review skip. */
+export type ReviewResultRecord = z.infer<typeof reviewResultRecord>
+
+/**
+ * One create-from-entry gesture (F27). The row is written before the item or
+ * the Space exists, so a double submit reads the identity back instead of
+ * writing a second one. `itemId` and `spaceId` stay null while the write is in
+ * flight, which is how a retry learns the first attempt did not finish.
+ */
+export const entryGestureRecord = z.object({
+  /** Tenant the gesture belongs to. */
+  companyId: z.string().nullable().default(null),
+  /** Identity that made the gesture. */
+  actor: z.string(),
+  /** Gesture identity, derived from what the source carries. */
+  gestureId: z.string(),
+  /** What the gesture creates. */
+  target: z.enum(['order', 'space']),
+  /** Source kind the gesture came from. */
+  sourceKind: z.enum(['mail', 'notice', 'manual']),
+  /** Reference the source carried, or null. */
+  sourceRef: z.string().nullable().default(null),
+  /** Item the gesture created, or null while the write is in flight. */
+  itemId: z.string().nullable().default(null),
+  /** Space the gesture created or joined, or null. */
+  spaceId: z.string().nullable().default(null),
+  /** ISO-8601 instant the identity was stored. */
+  at: z.string(),
+})
+
+/** One stored create-from-entry gesture. */
+export type EntryGestureRecord = z.infer<typeof entryGestureRecord>
+
+/**
  * The board domain spec: item aggregates, the key-claim table, the edit-draft
  * table, the iteration-draft and iteration-chat tables, the tenant claims on
  * opaque references, the external-effect reservation, outbox, alert, and audit
- * tables, the per-tenant classification cache, and the shadow evaluations that
- * measure a classifier without deciding anything.
+ * tables, the per-tenant classification cache, the shadow evaluations that
+ * measure a classifier without deciding anything, the skips the together review
+ * records, and the gesture identities create-from-entry claims before writing.
  */
 export const boardDomainSpec = defineDomain({
   name: 'faberloom_board',
@@ -592,8 +719,18 @@ export const boardDomainSpec = defineDomain({
     effect_events: domainTable<string, EffectEventRecord>(effectEventRecord),
     classification_cache: domainTable<string, ClassificationCacheRecord>(classificationCacheRecord),
     views: domainTable<string, BoardViewRecord>(boardViewRecord),
+    /**
+     * The per-owner visit snapshot. It is a board table so it shares the
+     * board's durability and company scope, but it holds no item reference:
+     * a deleted or archived item cannot take the comparison with it.
+     */
+    visits: domainTable<string, BoardVisitRecord>(boardVisitRecord),
     iteration_chats: domainTable<string, IterationChatRecord>(iterationChatRecord),
     severity_shadow: domainTable<string, ShadowEvaluationRecord>(shadowEvaluationRecord),
     severity_learning: domainTable<string, SeverityLearningRecord>(severityLearningRecord),
+    /** Skips the together review recorded; a skip never writes the item (F09). */
+    review_results: domainTable<string, ReviewResultRecord>(reviewResultRecord),
+    /** Gesture identities of create-from-entry, claimed before the write (F27). */
+    entry_gestures: domainTable<string, EntryGestureRecord>(entryGestureRecord),
   },
 })

@@ -10,12 +10,15 @@ import type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.t
 import type { OperationAggregate, OperationRecord } from './operations.ts'
 export type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.ts'
 import { fetchEmailImage } from './email-image.ts'
+import { projectCaseP13 } from './case-p13.ts'
 import { MailAgentSessions, restrictDraftAgentTools } from './mail-agent.ts'
 import { mailTransferContext } from './conversation-transfer.ts'
 import { mesaCards, spacePendingOf } from './mesa.ts'
 import { E1_WHERE_IT_WENT } from './donde-quedo.ts'
 import { suspendForIncident } from './incident.ts'
-import type { DondeQuedoRow, FaberLoomIncidentNotice } from './types.ts'
+import { boardCatalog, configCatalog, CtrlKSearch, mailCatalog, sessionCatalog, spaceFilesCatalog, type CtrlKSpaceName } from './ctrl-k.ts'
+import type { DondeQuedoRow, FaberLoomIncidentNotice, FaberLoomNoticeBanner, FaberLoomReassignMenu } from './types.ts'
+import { noticeBannerFor } from '@deepseek-ai/dsh-faberloom-notices'
 import type {} from '@deepseek-ai/dsh-faberloom-notices'
 import {
   applyDraftSignature, buildDraftSeed, draftAttachmentInstruction, draftEnvelopeDifferences, draftSignature,
@@ -75,6 +78,7 @@ import { shapeExperience, type ExperienceSource } from '@deepseek-ai/dsh-faberlo
 import type { CorrectionInput, LearningActor, LearningScope } from '@deepseek-ai/dsh-faberloom-learning'
 import type {} from '@deepseek-ai/dsh-faberloom-learning'
 import type { FaberLoomAccess, SignatureStatus } from '@deepseek-ai/dsh-faberloom-access'
+import type { SearchCatalog, SearchRequester } from '@deepseek-ai/dsh-faberloom-access'
 import type {} from '@deepseek-ai/dsh-faberloom-mcp-server'
 // Type-only: the owner's MCP server registry, its probe, and the input it saves.
 import type { FaberLoomMcpRegistry, FaberLoomMcpServer, McpServerInput } from '@deepseek-ai/dsh-faberloom-mcp-registry'
@@ -115,6 +119,7 @@ import {
 import type { FaberLoomSpaceTreeEntry } from './types.ts'
 import type {} from '@deepseek-ai/dsh-faberloom-agents'
 import type {} from '@deepseek-ai/dsh-faberloom-board'
+import { orderBoardByPriority, priorityOf, spaceSignalsOf } from '@deepseek-ai/dsh-faberloom-board'
 import type {} from '@deepseek-ai/dsh-faberloom-routines'
 import { classifyRoutine } from '@deepseek-ai/dsh-faberloom-routines'
 import { classifyWorkflow } from '@deepseek-ai/dsh-faberloom-workflows'
@@ -144,7 +149,11 @@ import type {
   FaberLoomSkillRow, FaberLoomAgentDetail, AgentSaveInput,
   FaberLoomRoutineDetail, RoutineSaveInput, FaberLoomRoutineStepRow,
   FaberLoomSpaceDetail, SpaceSaveInput, FaberLoomBoardDetail, FaberLoomBoardView, FaberLoomBoardViewFilters,
-  FaberLoomBoardRow,
+  CaseP13Projection,
+  FaberLoomBoardRow, FaberLoomBoardPriorityRow, FaberLoomSinceLastVisit, FaberLoomVisitKind,
+  FaberLoomBoardReminder, FaberLoomSpaceLessProjection, FaberLoomSpaceLessRow, FaberLoomSpaceLessDestination,
+  FaberLoomSpaceBatchRequest, FaberLoomSpaceBatchResult, FaberLoomReviewProjection, FaberLoomReviewRow,
+  FaberLoomReviewDecision,
   FaberLoomSpaceFileContent,
   FaberLoomBoardOrigin,
   FaberLoomAssignmentRuleRow, FaberLoomAssignmentView,
@@ -186,6 +195,7 @@ import type {
   FaberLoomHarnessPartOutcome, FaberLoomHarnessRefusal, FaberLoomHarnessReport,
   FaberLoomHarnessProjection,
   FaberLoomMcpServerRow, FaberLoomMcpServerInput, FaberLoomMcpSecretRow, FaberLoomMcpProbeResult, FaberLoomSicopStatus,
+  FaberLoomSearchOpenResult, FaberLoomSearchPage, FaberLoomSearchRecentRow, FaberLoomSearchTargetRef,
 } from './types.ts'
 import { markdownFromAttachments, resolveAnyDocBin, resolveOcrMode, type EmailAttachmentBytes, type OcrMode } from '@deepseek-ai/dsh-faberloom-inbound'
 import type {
@@ -1513,6 +1523,25 @@ function contentMayTravel(item: FaberLoomBoardItem, ceiling: FaberLoomBoardDataC
 }
 
 /**
+ * The deepest Space directory that contains one Session's work directory.
+ * @param paths - Space id per absolute directory.
+ * @param cwd - the Session's work directory, when it has one.
+ * @returns the Space id, or null when no Space contains the directory.
+ */
+function spaceIdForPath(paths: ReadonlyMap<string, string>, cwd: string | undefined): string | null {
+  if (cwd === undefined) return null
+  let found: string | null = null
+  let deepest = -1
+  for (const [path, spaceId] of paths) {
+    if (cwd !== path && !cwd.startsWith(path + sep)) continue
+    if (path.length <= deepest) continue
+    deepest = path.length
+    found = spaceId
+  }
+  return found
+}
+
+/**
  * Workspace view (`ctx.faberloomView`) over the mounted product services and the
  * agent-memory core. Reads and writes both return the fresh overview so the
  * panels refresh from one value instead of recomputing.
@@ -2022,7 +2051,10 @@ export class FaberLoomViewService extends TypertRemoteService {
     // A conversation prompt filed before the Mesa required a run is not a work
     // item: the Mesa shows prepared results and concrete missing-data tasks.
     const work = items.filter(item => !isConversationOnlyItem(item))
-    return mesaCards(work, visibleSpaceIds).map(card => this.boardRowOf(card.item))
+    // The 1..10 priority is the Mesa order, not a badge: a human adjustment
+    // moves the card, and an item without a score waits after the scored ones.
+    const ordered = orderBoardByPriority(mesaCards(work, visibleSpaceIds).map(card => card.item))
+    return ordered.ordered.map(item => this.boardRowOf(item))
   }
 
   /**
@@ -2055,6 +2087,45 @@ export class FaberLoomViewService extends TypertRemoteService {
       hasDraft: false,
       origin: boardOrigin(item.evidence ?? []),
       spacePending: spacePendingOf(item),
+      priority: this.priorityRowOf(item),
+    }
+  }
+
+  /**
+   * Project the board's priority reading onto the row the scale renders. The
+   * system value stays the board's; the view only copies it.
+   * @param item - board item to project.
+   * @returns the priority row.
+   */
+  private priorityRowOf(item: FaberLoomBoardItem): FaberLoomBoardPriorityRow {
+    const score = priorityOf(item)
+    return {
+      system: score.system,
+      reason: score.reason,
+      base: {
+        used: [...score.base.used],
+        severity: score.base.severity,
+        dueAt: score.base.dueAt,
+        dueInDays: score.base.dueInDays,
+        valueUsd: score.base.valueUsd,
+        points: { ...score.base.points },
+      },
+      coverage: {
+        gaps: [...score.coverage.gaps],
+        complete: score.coverage.complete,
+        detail: score.coverage.detail,
+      },
+      adjustment: score.adjustment === null
+        ? null
+        : {
+          value: score.adjustment.value,
+          reason: score.adjustment.reason,
+          version: score.adjustment.version,
+          at: score.adjustment.at,
+          by: score.adjustment.by,
+        },
+      effective: score.effective,
+      blocked: score.blocked,
     }
   }
 
@@ -9370,7 +9441,12 @@ export class FaberLoomViewService extends TypertRemoteService {
       severity: item.severity,
       severitySource: item.severitySource,
       severityConfidence: item.severityConfidence,
+      priority: this.priorityRowOf(item),
       dueAt: item.dueAt,
+      // The reminder is its own instant: the panel paints it amber until the
+      // stored value names the version the server wrote (F05).
+      reminderAt: item.reminderAt ?? null,
+      reminderConfirmed: item.reminderConfirmed === true,
       valueUsd: restricted ? null : item.valueUsd,
       dataClass: item.dataClass,
       dataClassProvisional: item.dataClassProvisional,
@@ -9427,6 +9503,28 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
+   * Read the six-zone case frame of one item (P13). The board resolves the item
+   * for the signed-in reader before anything is read, so a foreign item is
+   * absent instead of an empty frame; every call re-reads it, so a revocation
+   * reaches a screen that is already open.
+   * @param itemId - board item id.
+   * @returns the projection, or undefined when the reader holds no such item.
+   */
+  @Remote('caseP13')
+  async caseP13(itemId: string): Promise<CaseP13Projection | undefined> {
+    const actor = this.actor()
+    const item = await this.ctx.faberloomBoard.get(actor, itemId as FaberLoomBoardItemId).catch(() => undefined)
+    if (item === undefined) return undefined
+    // The ledger is optional: without it the stages settle from the audit log,
+    // and the screen still answers instead of failing whole.
+    const ledger = await this.ctx.faberloomBoard.operationLedger().catch(() => undefined)
+    const aggregates: readonly OperationAggregate[] = ledger === undefined
+      ? []
+      : await ledger.aggregates(itemId).catch(() => [] as readonly OperationAggregate[])
+    return projectCaseP13({ requester: { id: actor.id, readOnly: actor.readOnly }, item, aggregates })
+  }
+
+  /**
    * Assign or correct the human severity.
    * @param id - board item id.
    * @param severity - LOW, MEDIUM, HIGH, or CRITICAL.
@@ -9446,6 +9544,111 @@ export class FaberLoomViewService extends TypertRemoteService {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot set severity')
     await this.ctx.faberloomBoard.setSeverity(this.actor(), id as FaberLoomBoardItemId, severity, source, confidence, rowVersion)
     return await this.boardDetail(id)
+  }
+
+  /**
+   * Save or remove the owner's priority adjustment (F06). The board stores it
+   * apart from the system value, and this command touches no approval, Space,
+   * or permission.
+   * @param id - board item id.
+   * @param value - 1..10, or null to remove the adjustment.
+   * @param reason - optional reason, sent as null when empty.
+   * @param rowVersion - optimistic token the panel read.
+   * @returns the refreshed detail, with the adjustment version the server stored.
+   */
+  @Remote('boardSetPriorityAdjustment')
+  async boardSetPriorityAdjustment(
+    id: string,
+    value: number | null,
+    reason: string | null,
+    rowVersion: number,
+  ): Promise<FaberLoomBoardDetail | undefined> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot adjust priority')
+    await this.ctx.faberloomBoard.setPriorityAdjustment(this.actor(), id as FaberLoomBoardItemId, {
+      value,
+      reason,
+      expectedRowVersion: rowVersion,
+    })
+    return await this.boardDetail(id)
+  }
+
+  /**
+   * Read what changed since the owner's previous visit without recording a new
+   * one (F19). The board scopes the read to the caller, so the counts only name
+   * items the person can open.
+   * @returns the three id lists and their counts.
+   */
+  @Remote('boardLastVisit')
+  async boardLastVisit(): Promise<FaberLoomSinceLastVisit> {
+    const actor = this.actor()
+    const visibleSpaceIds = await this.visibleSpaceIdsOf(actor)
+    return await this.ctx.faberloomBoard.lastVisit(actor, { visibleSpaceIds })
+  }
+
+  /**
+   * The Spaces this reader can open, as the visit comparison filters with them.
+   * A failed Space read returns undefined so the comparison keeps its counts
+   * instead of turning every item into a false resolution.
+   * @param actor - the signed-in reader.
+   * @returns the visible Space ids, or undefined when the list could not be read.
+   */
+  private async visibleSpaceIdsOf(actor: SpaceActor): Promise<ReadonlySet<string> | undefined> {
+    try {
+      const spaces = await this.ctx.faberloomSpaces.list(actor)
+      return new Set(spaces.map(space => String(space.id)))
+    } catch {
+      return undefined
+    }
+  }
+
+  /**
+   * Record the current Mesa as the owner's visit and answer what changed since
+   * the previous one. The snapshot is durable per owner in the board's `visits`
+   * table, independent of every item.
+   * @returns what changed since the previous visit.
+   */
+  @Remote('boardMarkVisit')
+  async boardMarkVisit(): Promise<FaberLoomSinceLastVisit> {
+    const actor = this.actor()
+    const visibleSpaceIds = await this.visibleSpaceIdsOf(actor)
+    return await this.ctx.faberloomBoard.markVisit(actor, { visibleSpaceIds })
+  }
+
+  /**
+   * Open one of the three visit lists (F19), scoped to the Spaces this reader
+   * can open. An item of a foreign Space is dropped even when its id appears in
+   * a stale snapshot.
+   * @param kind - new, resolved, or priority.
+   * @returns the rows of that list.
+   */
+  @Remote('boardVisitList')
+  async boardVisitList(kind: FaberLoomVisitKind): Promise<readonly FaberLoomBoardRow[]> {
+    const actor = this.actor()
+    const comparison = await this.ctx.faberloomBoard.lastVisit(actor)
+    const ids = kind === 'new'
+      ? comparison.newIds
+      : kind === 'resolved'
+        ? comparison.resolvedIds
+        : comparison.priorityChangedIds
+    const wanted = new Set(ids)
+    if (wanted.size === 0) return []
+    const [live, archived, spaces] = await Promise.all([
+      this.ctx.faberloomBoard.list(actor),
+      kind === 'resolved'
+        ? this.ctx.faberloomBoard.list(actor, { archived: true })
+        : Promise.resolve([] as readonly FaberLoomBoardItem[]),
+      this.ctx.faberloomSpaces.list(actor),
+    ])
+    const visible = new Set(spaces.map(space => String(space.id)))
+    const seen = new Set<string>()
+    const rows: FaberLoomBoardRow[] = []
+    for (const item of kind === 'resolved' ? [...live, ...archived] : live) {
+      if (!wanted.has(item.id) || seen.has(item.id)) continue
+      if (item.spaceId !== null && !visible.has(item.spaceId)) continue
+      seen.add(item.id)
+      rows.push(this.boardRowOf(item))
+    }
+    return rows
   }
 
   /**
@@ -9557,6 +9760,38 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
+   * Read the one-line banners of the owner's open notices. Each banner carries
+   * its icon role, text, where it appears, and only the actions valid in its
+   * state; a notice whose state resolved is already absent from the list.
+   * @returns the open banners, newest first.
+   */
+  @Remote('noticeBanners')
+  async noticeBanners(): Promise<readonly FaberLoomNoticeBanner[]> {
+    const notices = this.ctx.get('faberloomNotices')
+    if (notices === undefined) return []
+    const open = await notices.list(this.actor().id, { openOnly: true })
+    const banners: FaberLoomNoticeBanner[] = []
+    for (const notice of open) {
+      const banner = noticeBannerFor(notice)
+      if (banner === null) continue
+      banners.push({
+        state: banner.state,
+        icon: banner.icon,
+        text: banner.text,
+        where: banner.where,
+        actions: banner.actions.map(action => ({
+          id: action.id,
+          label: action.label,
+          filled: action.filled,
+          blocked: action.blocked,
+          destination: action.destination,
+        })),
+      })
+    }
+    return banners
+  }
+
+  /**
    * Release one suspended item after a person contained its incident. The item
    * returns to the state it had before the suspension and keeps its history.
    * @param itemId - board item id.
@@ -9577,6 +9812,10 @@ export class FaberLoomViewService extends TypertRemoteService {
       const unread = await notices.list(item.ownerId, { unreadOnly: true })
       for (const notice of unread) {
         if (notice.kind === 'incident' && notice.itemId === itemId) {
+          // The containment ended, so the state resolved: the banner is
+          // dismissed even before the person opens it. Marking it read keeps
+          // the existing unread behaviour for callers that still read it.
+          await notices.resolve(item.ownerId, notice.id)
           await notices.markRead(item.ownerId, notice.id)
         }
       }
@@ -9926,6 +10165,166 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
+   * Save or remove the person's reminder for one item (F05). The write is its
+   * own instant, separate from the deadline, and the answer names the version
+   * the server committed, which is the only value the panel paints green.
+   * @param itemId - board item id.
+   * @param at - ISO-8601 instant to remember, or null to remove it.
+   * @param expectedVersion - row version the panel read.
+   * @returns the stored reminder and its confirmation.
+   */
+  @Remote('boardSetReminder')
+  async boardSetReminder(
+    itemId: string,
+    at: string | null,
+    expectedVersion: number,
+  ): Promise<FaberLoomBoardReminder> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot set reminders')
+    const item = await this.ctx.faberloomBoard.setReminder(
+      this.actor(), itemId as FaberLoomBoardItemId, at, expectedVersion,
+    )
+    return {
+      at: item.reminderAt ?? null,
+      version: item.rowVersion,
+      confirmed: item.reminderConfirmed === true,
+    }
+  }
+
+  /**
+   * Assign a Space to several items, one result per row (F18). Every row checks
+   * its own version, authority, and signal; a denied row is listed and counted
+   * in no total, so a number never implies a row the reader cannot write.
+   * @param rows - the items, destinations, and row versions the person confirmed.
+   * @returns one result per requested row plus the counts of the visible ones.
+   */
+  @Remote('boardAssignWorkspaceBatch')
+  async boardAssignWorkspaceBatch(
+    rows: readonly FaberLoomSpaceBatchRequest[],
+  ): Promise<FaberLoomSpaceBatchResult> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot assign spaces')
+    const result = await this.ctx.faberloomBoard.assignWorkspaceBatch(this.actor(), rows)
+    return {
+      rows: result.rows.map(row => ({
+        id: row.id,
+        spaceId: row.spaceId,
+        status: row.status,
+        block: row.block === null
+          ? null
+          : { code: row.block.code, lock: row.block.lock, reason: row.block.reason },
+        rowVersion: row.rowVersion,
+      })),
+      applied: result.applied,
+      conflicted: result.conflicted,
+      blocked: result.blocked,
+      stale: result.stale,
+    }
+  }
+
+  /**
+   * Read the orders without a Space and the Spaces the reader may assign (F18).
+   * Rows come from the board's own scoped read, so an item the reader may not
+   * write never reaches the list, and each destination carries the signals it
+   * really serves.
+   * @returns the space-less rows and the destinations with their signals.
+   */
+  @Remote('boardSpaceLessRows')
+  async boardSpaceLessRows(): Promise<FaberLoomSpaceLessProjection> {
+    const actor = this.actor()
+    const items = await this.ctx.faberloomBoard.list(actor)
+    const spaces = await this.ctx.faberloomSpaces.list(actor)
+    const rows: FaberLoomSpaceLessRow[] = items
+      .filter(item => item.spaceId === null && item.archivedAt === null && !isConversationOnlyItem(item))
+      .map(item => ({
+        id: item.id,
+        title: item.title,
+        signal: item.accountRef,
+        rowVersion: item.rowVersion,
+      }))
+    const destinations: FaberLoomSpaceLessDestination[] = spaces.map(space => ({
+      id: String(space.id),
+      title: space.title,
+      signals: [...spaceSignalsOf({ sources: space.sources })],
+    }))
+    return { rows, destinations }
+  }
+
+  /**
+   * Build the together-review model for the items a person selected (F09). The
+   * model carries one row per item and no aggregate decision: a blocked row
+   * accepts no approval, and a warning names the doubt that row must confirm.
+   * @param ids - the items the person selected.
+   * @returns the rows, their states, and the fixed summary.
+   */
+  @Remote('boardReviewTogether')
+  async boardReviewTogether(ids: readonly string[]): Promise<FaberLoomReviewProjection> {
+    const actor = this.actor()
+    const model = await this.ctx.faberloomBoard.reviewTogether(actor, ids)
+    // The row shows where the order lives; the board model names the title only,
+    // so the account comes from the same scoped read the panel already uses.
+    const items = await this.ctx.faberloomBoard.list(actor)
+    const accounts = new Map<string, string | null>(items.map(item => [String(item.id), item.accountRef]))
+    const rows: FaberLoomReviewRow[] = model.rows.map(row => ({
+      id: row.id,
+      title: row.title,
+      where: accounts.get(row.id) ?? '',
+      state: row.state,
+      block: row.block === null
+        ? null
+        : { code: row.block.code, lock: row.block.lock, reason: row.block.reason },
+      warning: row.warning,
+      decision: row.decision,
+      expected: row.expected,
+      version: row.expected === null ? '' : `v${String(row.expected.artifactVersion)}`,
+      gestures: row.gestures,
+    }))
+    return {
+      title: model.title,
+      note: model.note,
+      summary: {
+        approved: model.summary.approved,
+        pending: model.summary.pending,
+        toReview: model.summary.toReview,
+        blocked: model.summary.blocked,
+      },
+      rows,
+      gestures: model.gestures,
+    }
+  }
+
+  /**
+   * Decide one reviewed row (F09). An approval reuses the board's single
+   * approval, and a warning is refused until that row is confirmed; a skip
+   * records its result and leaves the item untouched. No input decides several
+   * rows.
+   * @param id - item the person decided.
+   * @param input - approve or skip, the row's confirmation, and an optional reason.
+   * @returns what the decision did, with the version an approval committed.
+   */
+  @Remote('boardDecideReviewRow')
+  async boardDecideReviewRow(
+    id: string,
+    input: {
+      readonly decision: 'approve' | 'skip'
+      readonly confirmWarning?: boolean
+      readonly reason?: string
+    },
+  ): Promise<FaberLoomReviewDecision> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot decide reviews')
+    const result = await this.ctx.faberloomBoard.decideReviewRow(this.actor(), id, {
+      decision: input.decision,
+      ...input.confirmWarning === undefined ? {} : { confirmWarning: input.confirmWarning },
+      ...input.reason === undefined ? {} : { reason: input.reason },
+    })
+    return {
+      id: result.id,
+      decision: result.decision,
+      version: result.decision === 'approved' ? `v${String(result.item.version)}` : null,
+      recordedAt: result.recordedAt,
+      warningConfirmed: result.warningConfirmed,
+    }
+  }
+
+  /**
    * Assign the catalog agent responsible for one item.
    * @param id - board item id.
    * @param agentId - catalog agent id, or null to leave it unassigned.
@@ -9955,6 +10354,56 @@ export class FaberLoomViewService extends TypertRemoteService {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot assign agents')
     await this.ctx.faberloomBoard.assignAgent(this.actor(), id as FaberLoomBoardItemId, agentId, rowVersion)
     if (remember && agentId !== null) await this.rememberAssignment(id, agentId)
+    return await this.boardDetail(id)
+  }
+
+  /**
+   * The flat two-gesture menu that reassigns one task's agent. The current
+   * agent carries a neutral check and the note that the definition does not
+   * change; a revoked or restricted agent keeps its row with the reason.
+   * @param id - board item id.
+   * @returns the menu.
+   */
+  @Remote('boardReassignMenu')
+  async boardReassignMenu(id: string): Promise<FaberLoomReassignMenu> {
+    const menu = await this.ctx.faberloomBoard.reassignMenu(this.actor(), id as FaberLoomBoardItemId)
+    return {
+      title: menu.title,
+      note: menu.note,
+      flat: menu.flat,
+      gestures: menu.gestures,
+      rows: menu.rows.map(row => ({
+        agentId: row.agentId,
+        label: row.label,
+        current: row.current,
+        check: row.check,
+        gestures: row.gestures,
+        blocked: row.blocked === null
+          ? null
+          : { code: row.blocked.code, lock: row.blocked.lock, reason: row.blocked.reason },
+      })),
+    }
+  }
+
+  /**
+   * Reassign one task's agent, for that task alone, once per row version.
+   * Repeating the gesture on the version the person saw returns the change
+   * already recorded instead of appending a second event.
+   * @param id - board item id.
+   * @param agentId - catalog agent to assign.
+   * @param rowVersion - row version the person saw.
+   * @returns the refreshed detail.
+   */
+  @Remote('boardReassignTaskAgent')
+  async boardReassignTaskAgent(
+    id: string,
+    agentId: string,
+    rowVersion: number,
+  ): Promise<FaberLoomBoardDetail | undefined> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot assign agents')
+    await this.ctx.faberloomBoard.reassignTaskAgent(
+      this.actor(), id as FaberLoomBoardItemId, agentId, rowVersion,
+    )
     return await this.boardDetail(id)
   }
 
@@ -11399,6 +11848,162 @@ export class FaberLoomViewService extends TypertRemoteService {
       throw new Error('faberloom: solo un Admin/CEO o el dueño puede modificar este agente')
     }
     return agent
+  }
+
+  /**
+   * Search the board, mail, files, Sessions, and Configurar entries for one
+   * phrase as the deployment actor.
+   *
+   * The answer carries only resources that actor may open: an inaccessible
+   * resource contributes neither a row nor a count. The requester is built from
+   * the deployment configuration, never from a client argument.
+   * @param phrase - the phrase typed in the dialog.
+   * @returns the five groups in presentation order.
+   */
+  @Remote('search')
+  async search(phrase: string): Promise<FaberLoomSearchPage> {
+    const requester = await this.searchRequester()
+    return await this.ctrlKSearch().search(requester, phrase)
+  }
+
+  /**
+   * Revalidate one `Ctrl+K` row against the actor's current authority and answer
+   * where it goes. The row is resolved from the last authorized answer, so the
+   * browser cannot widen the scope of what it asks to open.
+   * @param target - the row id and group the dialog shows.
+   * @returns the destination, the lock reason, or the typed revocation.
+   */
+  @Remote('searchOpen')
+  async searchOpen(target: FaberLoomSearchTargetRef): Promise<FaberLoomSearchOpenResult> {
+    const requester = await this.searchRequester()
+    return await this.ctrlKSearch().open(requester, target)
+  }
+
+  /**
+   * List the actor's recent `Ctrl+K` phrases, filtered against current authority.
+   * @returns usable phrases, newest first.
+   */
+  @Remote('searchRecent')
+  async searchRecent(): Promise<readonly FaberLoomSearchRecentRow[]> {
+    const requester = await this.searchRequester()
+    return await this.ctrlKSearch().recent(requester)
+  }
+
+  /** The `Ctrl+K` projection, built on first use so a deployment that never searches pays nothing. */
+  private ctrlK: CtrlKSearch | undefined
+
+  /**
+   * The `Ctrl+K` projection over the mounted access service.
+   * @returns the projection.
+   */
+  private ctrlKSearch(): CtrlKSearch {
+    this.ctrlK ??= new CtrlKSearch({
+      grants: this.ctx.faberloomAccess,
+      catalogs: requester => this.ctrlKCatalogs(requester),
+    })
+    return this.ctrlK
+  }
+
+  /**
+   * The authority a search runs for: the deployment owner, its company, the
+   * administration role, and the Spaces this actor may open. A caller never
+   * supplies any of it.
+   * @returns the search requester.
+   */
+  private async searchRequester(): Promise<SearchRequester> {
+    const actor = this.actor()
+    const spaces = await this.ctx.faberloomSpaces.list(actor)
+    return {
+      ownerId: actor.id,
+      companyId: actor.companyId,
+      spaces: spaces.map(space => space.id),
+      // The view acts for the person; an agent-scoped search belongs to the
+      // agent runtime, which does not call this service.
+      agentId: null,
+      admin: this.isPrivileged(),
+    }
+  }
+
+  /**
+   * Resolve the catalogs one search runs over, from the requester's own reads.
+   * @param requester - the identity the search runs for.
+   * @returns the mounted catalogs.
+   */
+  private async ctrlKCatalogs(requester: SearchRequester): Promise<readonly SearchCatalog[]> {
+    const actor = this.actor()
+    const spaces = (await this.ctx.faberloomSpaces.list(actor))
+      .filter(space => requester.spaces.includes(space.id))
+    const titled: CtrlKSpaceName[] = spaces.map(space => ({ id: space.id, title: space.title }))
+    const spaceTitles = new Map(titled.map(space => [space.id, space.title]))
+    const board = await this.ctx.faberloomBoard.list(actor).catch((error: unknown) => {
+      this.ctx.logger.warn(`faberloom: no se pudo leer la Mesa para Ctrl+K: ${String(error)}`)
+      return []
+    })
+    const catalogs: SearchCatalog[] = [
+      boardCatalog(board, spaceTitles),
+      mailCatalog(await this.searchMailRows(actor.id)),
+      spaceFilesCatalog(titled, spaceId => this.ctx.faberloomSpaces.listFiles(actor, spaceId as FaberLoomSpaceId)),
+      configCatalog(titled),
+    ]
+    const sessions = this.ctx.get('sessionQuery')
+    if (sessions !== undefined) {
+      const paths = await this.searchSpacePaths(actor, spaces)
+      catalogs.push(sessionCatalog(sessions, session => spaceIdForPath(paths, session.header.cwd)))
+    }
+    return catalogs
+  }
+
+  /**
+   * Read one page of the owner's inbox for the mail half of the search. A
+   * mailbox that cannot be read contributes no rows instead of failing the
+   * whole search.
+   * @param ownerId - the identity whose mailbox is read.
+   * @returns the envelopes the read returned.
+   */
+  private async searchMailRows(ownerId: string): Promise<readonly FaberLoomInboxRow[]> {
+    const inbound = this.ctx.get('faberloomInbound')
+    if (inbound === undefined) return []
+    try {
+      const page = await inbound.listPage(ownerId, { limit: 50, page: 1, filter: 'all' })
+      return page.messages.map(message => ({
+        id: String(message.uid),
+        connectionId: null,
+        account: null,
+        messageId: message.messageId,
+        from: message.from,
+        to: message.to,
+        cc: message.cc,
+        subject: message.subject,
+        date: message.date,
+        references: message.references,
+        seen: message.seen,
+      }))
+    } catch (error: unknown) {
+      this.ctx.logger.warn(`faberloom: no se pudo leer el correo para Ctrl+K: ${String(error)}`)
+      return []
+    }
+  }
+
+  /**
+   * Map each Space's conversation directory to its id, so a Session row can be
+   * scoped to the Space that owns its work directory.
+   * @param actor - the acting identity.
+   * @param spaces - Spaces the actor may open.
+   * @returns Space id per absolute directory.
+   */
+  private async searchSpacePaths(
+    actor: SpaceActor,
+    spaces: readonly FaberLoomSpace[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const registry = this.workspaceRegistryOrUndefined()
+    const paths = new Map<string, string>()
+    for (const space of spaces) {
+      const workspace = space.workspaceId === undefined ? undefined : registry?.get(space.workspaceId as WorkspaceId)
+      if (workspace !== undefined) paths.set(resolve(workspace.path), space.id)
+      const workdir = await this.ctx.faberloomSpaces.resolveWorkdir(actor, space.id).catch(() => undefined)
+      if (workdir !== undefined) paths.set(resolve(join(this.dshHome(), 'spaces', workdir.ref)), space.id)
+    }
+    return paths
   }
 
   /** The deployment-supplied identity, or a read-only anonymous actor. */

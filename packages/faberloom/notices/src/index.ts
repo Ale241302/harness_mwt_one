@@ -26,6 +26,9 @@ export const noticeRecord = z.object({
   dedupeKey: z.string().nullable(),
   createdAt: z.string(),
   readAt: z.string().nullable(),
+  // A notice disappears when its state resolves; reading it is not resolving
+  // it. Records written before the field existed parse as unresolved.
+  resolvedAt: z.string().nullable().default(null),
 })
 
 /** One stored notice, inferred from {@link noticeRecord}. */
@@ -102,6 +105,8 @@ export interface FaberLoomNotice {
   readonly actions: readonly NoticeAction[]
   readonly createdAt: string
   readonly readAt: string | null
+  /** ISO-8601 instant the underlying state resolved, or null while it applies. */
+  readonly resolvedAt: string | null
 }
 
 /** The one action an incident notice declares. */
@@ -157,6 +162,7 @@ export class FaberLoomNotices extends Service {
       dedupeKey: dedupe,
       createdAt: new Date().toISOString(),
       readAt: null,
+      resolvedAt: null,
     }
     await table.put(id, record)
     return toNotice(id, record)
@@ -190,14 +196,15 @@ export class FaberLoomNotices extends Service {
   /**
    * List one owner's notices, newest first.
    * @param ownerId - owning identity.
-   * @param options - `unreadOnly` hides read notices.
+   * @param options - `unreadOnly` hides read notices; `openOnly` hides notices whose state resolved.
    * @returns the notices.
    */
-  async list(ownerId: string, options: { unreadOnly?: boolean } = {}): Promise<FaberLoomNotice[]> {
+  async list(ownerId: string, options: { unreadOnly?: boolean; openOnly?: boolean } = {}): Promise<FaberLoomNotice[]> {
     const out: FaberLoomNotice[] = []
     for (const [id, record] of (await this.notices()).entries()) {
       if (record.ownerId !== ownerId) continue
       if (options.unreadOnly === true && record.readAt !== null) continue
+      if (options.openOnly === true && record.resolvedAt !== null) continue
       out.push(toNotice(id, record))
     }
     return out.sort((left, right) => right.createdAt.localeCompare(left.createdAt))
@@ -243,6 +250,23 @@ export class FaberLoomNotices extends Service {
     }
     return changed
   }
+
+  /**
+   * Mark one notice resolved because the state behind it ended. A resolved
+   * notice is not deleted: it stays readable in the history and leaves the
+   * open list, which is what dismisses its banner.
+   * @param ownerId - owning identity.
+   * @param id - notice id.
+   * @returns the notice, or undefined when it does not belong to that owner.
+   */
+  async resolve(ownerId: string, id: string): Promise<FaberLoomNotice | undefined> {
+    const table = await this.notices()
+    const record = table.get(id)
+    if (record === undefined || record.ownerId !== ownerId) return undefined
+    const next: NoticeRecord = { ...record, resolvedAt: record.resolvedAt ?? new Date().toISOString() }
+    await table.update(id, () => next)
+    return toNotice(id, next)
+  }
 }
 
 /** Public view of a stored record. */
@@ -264,8 +288,11 @@ function toNotice(id: string, record: NoticeRecord): FaberLoomNotice {
     actions: incident ? [VIEW_DETAILS] : [],
     createdAt: record.createdAt,
     readAt: record.readAt,
+    resolvedAt: record.resolvedAt,
   }
 }
+
+export * from './banner.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {

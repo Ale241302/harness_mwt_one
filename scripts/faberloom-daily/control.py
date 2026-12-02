@@ -57,7 +57,7 @@ def ids_del_inventario(texto: str) -> set[str]:
         if not linea.startswith("|"):
             continue
         for celda in linea.split("|")[1:-1]:
-            for candidato in re.findall(r"\b(?:CA-\d{2}|[AMTQ]\d{2}|F\d{2}(?:/[a-z-]+)?)\b", celda):
+            for candidato in re.findall(r"\b(?:CA-\d{2}(?: C-\d)?|B\d|[AMTQ]\d{2}|N-?\d{1,2}|F\d{2}(?:/[a-z-]+)?)\b", celda):
                 encontrados.add(candidato)
     return encontrados
 

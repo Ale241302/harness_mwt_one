@@ -1,0 +1,21 @@
+.line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ref {
+  font: var(--dsw-font-data);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  unicode-bidi: isolate;
+}
+
+.sep {
+  color: var(--dsw-alias-label-tertiary);
+  white-space: pre;
+}

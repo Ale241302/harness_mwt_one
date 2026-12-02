@@ -1,0 +1,11 @@
+/* The open notices: one line each, above the Mesa list, never over a card. */
+
+.strip {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.item {
+  min-width: 0;
+}

@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/faberloom/board/README.md
-README.md: 24ea6fae4b4cec1754b30d44f2c0a407195286be
-README.zh.md: 908ea0b814cee3e9c9b77827c7755ae847a54d2b
+README.md: 021e4cd638602b26a091a9bfd37d402f52cbd8b2
+README.zh.md: 99439b494dd38f11641875d6ef2d0511a5f19fd6

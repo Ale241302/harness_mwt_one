@@ -1,0 +1,141 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+.mask {
+  position: fixed;
+  inset: 0;
+  background: var(--dsw-alias-bg-mask-3);
+}
+
+/* The desktop sheet: 560 px, one column, its own scroll. */
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  max-width: 100%;
+  max-height: min(78vh, 720px);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: var(--dsw-shadow-lv3);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-ui-body);
+}
+
+.panel:focus-visible {
+  outline: none;
+}
+
+.handle {
+  display: none;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+
+.title {
+  margin: 0;
+  font: var(--dsw-font-panel-label);
+  font-weight: var(--dsw-font-panel-label-font-weight);
+  color: var(--dsw-alias-label-primary);
+}
+
+.close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -10px -10px -10px 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px 16px;
+  overscroll-behavior: contain;
+  /* Row height the panels inherit: 44 px on a pointer, 52 px on the phone sheet. */
+  --w36-row: 44px;
+  --w36-gap: 8px;
+}
+
+.backdrop[data-layout='phone'] .body {
+  --w36-row: 52px;
+  --w36-gap: 10px;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+/* The phone sheet docks to the bottom edge and its rows grow to 52 px. */
+.backdrop[data-layout='phone'] {
+  align-items: flex-end;
+  padding: 0;
+}
+
+.backdrop[data-layout='phone'] .panel {
+  width: 100%;
+  max-height: 92vh;
+  border-radius: 16px 16px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+.backdrop[data-layout='phone'] .handle {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 999px;
+  background: var(--dsw-alias-border-l3);
+}
+
+.backdrop[data-layout='phone'] .footer {
+  position: sticky;
+  bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .close {
+    transition: none;
+  }
+}
