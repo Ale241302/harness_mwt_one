@@ -63,7 +63,7 @@ interface CapturedTool {
 }
 
 /** Boot the product tools over a stub tool registry and capture the definitions. */
-function harness(config: Config, services: Record<string, unknown> = {}): Map<string, CapturedTool> {
+function harness(config: Config, services: Record<string, unknown> = {}, mailTools: readonly string[] = []): Map<string, CapturedTool> {
   const registered = new Map<string, CapturedTool>()
   const ctx = {
     tools: {
@@ -71,6 +71,7 @@ function harness(config: Config, services: Record<string, unknown> = {}): Map<st
         registered.set(definition.name, definition)
         return () => {}
       },
+      schemas: () => mailTools.map(name => ({ name })),
     },
     get: (name: string) => services[name],
   }
@@ -210,5 +211,29 @@ describe('faberloom multi-company router', () => {
     const text = search!.output.render({} as never, result)[0]?.text ?? ''
     expect(text).toContain('200 de 1500')
     expect(text).toContain('más antiguas')
+  })
+
+  it('names the connected mail MCP when the account has no IMAP', async () => {
+    const inbound = {
+      searchMailbox: async () => { throw new Error('faberloom: no hay un buzón IMAP configurado; añádelo en Conexiones') },
+    }
+    const tools = harness(
+      { ...CONFIG, mcpUrl: 'http://127.0.0.1:1/mcp' },
+      { faberloomInbound: inbound },
+      ['mcp__Hostinger-email__messages_search', 'mcp__Hostinger-email__folders_list'],
+    )
+    const search = tools.get('faberloom_mail_search')
+    await expect(search!.execute({ query: 'allan' } as never)).rejects.toThrow(
+      /vive en el MCP "Hostinger-email": usá mcp__Hostinger-email__folders_list, mcp__Hostinger-email__messages_search/,
+    )
+  })
+
+  it('asks for a mail connection when no IMAP and no mail MCP exist', async () => {
+    const inbound = {
+      searchMailbox: async () => { throw new Error('faberloom: no hay un buzón IMAP configurado; añádelo en Conexiones') },
+    }
+    const tools = harness({ ...CONFIG, mcpUrl: 'http://127.0.0.1:1/mcp' }, { faberloomInbound: inbound })
+    const search = tools.get('faberloom_mail_search')
+    await expect(search!.execute({ query: 'allan' } as never)).rejects.toThrow(/no tiene un MCP de correo conectado/)
   })
 })

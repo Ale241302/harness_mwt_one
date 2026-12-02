@@ -11,6 +11,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { downloadMailLink, safeDownloadName, writeUniqueFile } from './download.ts'
+import { mailMcpFallback } from './mail-mcp.ts'
 import { registerWorkflowTools } from './workflows.ts'
 import { registerContextTools } from './context.ts'
 import { registerWorkspaceTools } from './workspace.ts'
@@ -3531,24 +3532,31 @@ export function apply(ctx: Context, config: Config): void {
       },
     },
     execute: async (args) => {
-      const found = await inbound(ctx).searchMailbox(
-        actor(config).id,
-        args.query,
-        typeof args.limit === 'number' ? args.limit : 10,
-        args.connectionId,
-      )
-      return {
-        messages: found.messages.map(message => ({
-          connectionId: found.connectionId,
-          uid: message.uid,
-          from: message.from ?? '',
-          subject: message.subject ?? '',
-          date: message.date ?? '',
-        })),
-        complete: found.complete,
-        matched: found.matched,
-        scanned: found.scanned,
-        ...found.total === null ? {} : { total: found.total },
+      try {
+        const found = await inbound(ctx).searchMailbox(
+          actor(config).id,
+          args.query,
+          typeof args.limit === 'number' ? args.limit : 10,
+          args.connectionId,
+        )
+        return {
+          messages: found.messages.map(message => ({
+            connectionId: found.connectionId,
+            uid: message.uid,
+            from: message.from ?? '',
+            subject: message.subject ?? '',
+            date: message.date ?? '',
+          })),
+          complete: found.complete,
+          matched: found.matched,
+          scanned: found.scanned,
+          ...found.total === null ? {} : { total: found.total },
+        }
+      } catch (error) {
+        // Sin IMAP el buzón puede vivir en un MCP de correo conectado: el error
+        // nombra sus tools para que el modelo cambie de fuente en la próxima llamada.
+        const message = error instanceof Error ? error.message : String(error)
+        throw new Error(mailMcpFallback(message, ctx.tools.schemas().map(schema => schema.name)) ?? message)
       }
     },
     presentCall: args => ({ card: 'generic', title: 'Search mailbox', kind: 'other', rawInput: args }),
