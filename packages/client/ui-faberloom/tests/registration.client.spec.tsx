@@ -2352,7 +2352,7 @@ describe('faberloom surface', () => {
     expect(view.queryByRole('button', { name: faberloomEn['email.sendUnknownNo'] })).toBeNull()
   })
 
-  it('opens the selected mail in the reading pane beside the list and closes it', async () => {
+  it('opens the selected mail in the reading pane with only Responder and the row menu', async () => {
     const message = { id: '42', messageId: '<x@y>', from: 'proveedor@mwt.one', subject: 'OC 505433', date: '2026-09-27' }
     const { runtime, view } = await bench({ ok: true, value: OVERVIEW }, undefined, { drafts: [], inbox: [message] })
     act(() => { runtime.panelInfo.set({ activePanelId: EMAIL }) })
@@ -2363,9 +2363,10 @@ describe('faberloom surface', () => {
     const pane = await view.findByRole('complementary', { name: faberloomEn['email.read'] })
     expect(within(pane).getByRole('heading', { name: 'OC 505433' })).toBeTruthy()
     expect(within(pane).getByText('proveedor@mwt.one')).toBeTruthy()
-
-    fireEvent.click(within(pane).getByRole('button', { name: faberloomEn['action.close'] }))
-    await waitFor(() => { expect(view.queryByRole('complementary', { name: faberloomEn['email.read'] })?.textContent).not.toContain('OC 505433') })
+    // V3_03: the thread header keeps only Responder and the "⋯" menu.
+    expect(within(pane).queryByRole('button', { name: faberloomEn['action.close'] })).toBeNull()
+    expect(within(pane).getByRole('button', { name: faberloomEn['email.reply'] })).toBeTruthy()
+    expect(within(pane).getByRole('button', { name: faberloomEn['mail.thread.more'] })).toBeTruthy()
   })
 
   it('shows the loading and error states inside the reading pane', async () => {

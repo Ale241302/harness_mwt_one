@@ -124,6 +124,10 @@ describe('priority scale', () => {
     fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'e' })
     const input = await screen.findByRole('textbox', { name: 'Reason (optional)' })
     expect(document.activeElement).toBe(input)
+    // The panel's shortcut handler must not swallow the field's own keystrokes.
+    expect(fireEvent.keyDown(input, { key: 'e' })).toBe(true)
+    expect(fireEvent.keyDown(input, { key: '2' })).toBe(true)
+    expect(fireEvent.keyDown(input, { key: 'ArrowLeft' })).toBe(true)
     fireEvent.change(input, { target: { value: 'lo pidió Distribuidora Pacífico' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 

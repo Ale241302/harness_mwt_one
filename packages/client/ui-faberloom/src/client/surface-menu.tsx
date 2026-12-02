@@ -154,7 +154,11 @@ export function SurfaceMenu({
       return
     }
     if (event.key === 'Tab') {
+      // Closing unmounts the focused row; hand focus back to the trigger so it
+      // never falls to the document body.
+      event.preventDefault()
       close()
+      triggerRef.current?.focus()
       return
     }
     const active = document.activeElement
@@ -208,6 +212,9 @@ export function SurfaceMenu({
           row.onSelect()
           onSelect?.(row.id)
           close()
+          // The row disappears with the popover; the opener keeps the focus the
+          // contract requires, and a navigation moves it when the panel renders.
+          triggerRef.current?.focus()
         }}
       >
         <span className={css.label}>

@@ -3099,6 +3099,13 @@ export interface AgentSaveInput {
   /** The owner's board items. */
   readonly board: readonly FaberLoomBoardRow[]
   /**
+   * False when an item could not be scored, so it waits after the scored ones.
+   * Absent when the read predates the declaration.
+   */
+  readonly orderComplete?: boolean
+  /** Ids of the unscored items, in queue order; absent when the read predates it. */
+  readonly unscored?: readonly string[]
+  /**
    * Why the Mesa could not be read, or null. A failed remote board leaves the
    * rest of the overview intact: `board` is empty and this names the failure so
    * the panel asks for a new session instead of showing a dead screen.

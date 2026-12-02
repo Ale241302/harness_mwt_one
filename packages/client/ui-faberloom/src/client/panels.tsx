@@ -41,6 +41,7 @@ import { SinceLastVisit } from './SinceLastVisit.tsx'
 import { SurfaceMenu, type SurfaceMenuEntry, type SurfaceMenuGroup } from './surface-menu.tsx'
 import { MesaFilterTags, MesaViewControl, type MesaViewOption } from './mesa-view.tsx'
 import { MesaQueue } from './mesa-queue.tsx'
+import { MesaOrderNotice } from './MesaOrderNotice.tsx'
 import { V3NoticeBanners, type NoticeBannerLabels, type NoticeRoute } from './v3/notice-banners.tsx'
 import { CreateEntry } from './v3/create-entry.tsx'
 import type { CreateEntryInput, CreateEntryResult } from './v3/create-entry.tsx'
@@ -1461,7 +1462,7 @@ export function reassignGroupOf(reassign: CardReassignMenu): SurfaceMenuGroup {
 }
 
 /**
- * The thirteen rows V3_01 names for a card's "⋯", in the brief's order, with
+ * The twelve rows V3_01 names for a card's "⋯", in the brief's order, with
  * the click count the catalogue prints. A row whose capability is not in this
  * build keeps its place with a lock and one line of reason; no row adds an
  * action the brief does not name. When the reassign read for the item is known,
@@ -7472,7 +7473,6 @@ function emailScreen() {
                               label={t('mail.thread.more')}
                               entries={threadMenuEntries}
                             />
-                            <button className={styles.ghost} type="button" onClick={() => { setSelected(null) }}>{t('action.close')}</button>
                           </span>
                         </header>
                         {threadRows.length === 0
@@ -10282,7 +10282,7 @@ function ProposalCard(props: {
     }
 
     /**
-     * The thirteen rows of the card menu (V3_01), in the brief's order, with the
+     * The twelve rows of the card menu (V3_01), in the brief's order, with the
      * flat reassign group once this item's read is known (B11). A row whose
      * capability is not in this build keeps its place with a lock and one line of
      * reason; no row adds an action the brief does not name.
@@ -10314,54 +10314,61 @@ function ProposalCard(props: {
      * space-grouped view share the card, the block size and the menu.
      */
     const queueFor = (rowsInView: readonly FaberLoomBoardRow[], heading: string) => (
-      <MesaQueue
-        rows={rowsInView}
-        limit={railLimit}
-        selectedId={selected}
-        label={heading}
-        headLabel={heading}
-        countLabel={String(rowsInView.length)}
-        moreLabel={t('mesa.showMore')}
-        onMore={() => { setRailLimit(limit => limit + RAIL_LIMIT) }}
-        onSelect={(row) => { setSelected(row.id) }}
-        keyOf={row => row.id}
-        body={row => (
-          <>
-            <span className={styles.mesaSeverity} data-severity={row.severity ?? 'none'}>{t(severityKey(row.severity))}</span>
-            {row.priority?.effective === null || row.priority?.effective === undefined
-              ? null
-              : (
-                <span
-                  className={styles.mesaPriorityScore}
-                  aria-label={t('mesa.priority.system', { value: row.priority.effective })}
-                >
-                  {String(row.priority.effective)}
-                </span>
-              )}
-            {row.state === 'SUSPENDIDO'
-              ? <span className={styles.mesaSeverity} data-severity="CRITICAL">{t('mesa.suspended')}</span>
-              : null}
-            <span className={styles.mesaQueueTitle}>{row.title}</span>
-            <span className={styles.mesaQueueMeta}>{kickerOf(row.origin, row.accountRef, row.spaceId, row.ownerId)}</span>
-          </>
-        )}
-        menu={row => (
-          <SurfaceMenu
-            label={t('mesa.card.more')}
-            entries={cardMenuEntries(row)}
-            onOpenChange={(open) => { if (open) loadReassignMenu(row) }}
-          />
-        )}
-        action={row => (
-          <button
-            className={styles.primary}
-            type="button"
-            onClick={() => { openItem(row.id) }}
-          >
-            {t('mesa.card.review')}
-          </button>
-        )}
-      />
+      <>
+        <MesaOrderNotice
+          complete={overview?.orderComplete}
+          unscored={overview?.unscored?.length ?? 0}
+          label={t('mesa.order.incomplete')}
+        />
+        <MesaQueue
+          rows={rowsInView}
+          limit={railLimit}
+          selectedId={selected}
+          label={heading}
+          headLabel={heading}
+          countLabel={String(rowsInView.length)}
+          moreLabel={t('mesa.showMore')}
+          onMore={() => { setRailLimit(limit => limit + RAIL_LIMIT) }}
+          onSelect={(row) => { setSelected(row.id) }}
+          keyOf={row => row.id}
+          body={row => (
+            <>
+              <span className={styles.mesaSeverity} data-severity={row.severity ?? 'none'}>{t(severityKey(row.severity))}</span>
+              {row.priority?.effective === null || row.priority?.effective === undefined
+                ? null
+                : (
+                  <span
+                    className={styles.mesaPriorityScore}
+                    aria-label={t('mesa.priority.system', { value: row.priority.effective })}
+                  >
+                    {String(row.priority.effective)}
+                  </span>
+                )}
+              {row.state === 'SUSPENDIDO'
+                ? <span className={styles.mesaSeverity} data-severity="CRITICAL">{t('mesa.suspended')}</span>
+                : null}
+              <span className={styles.mesaQueueTitle}>{row.title}</span>
+              <span className={styles.mesaQueueMeta}>{kickerOf(row.origin, row.accountRef, row.spaceId, row.ownerId)}</span>
+            </>
+          )}
+          menu={row => (
+            <SurfaceMenu
+              label={t('mesa.card.more')}
+              entries={cardMenuEntries(row)}
+              onOpenChange={(open) => { if (open) loadReassignMenu(row) }}
+            />
+          )}
+          action={row => (
+            <button
+              className={styles.primary}
+              type="button"
+              onClick={() => { openItem(row.id) }}
+            >
+              {t('mesa.card.review')}
+            </button>
+          )}
+        />
+      </>
     )
 
     const queue = queueFor(visible, t('mesa.queue'))

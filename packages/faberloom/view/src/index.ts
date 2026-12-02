@@ -1957,7 +1957,8 @@ export class FaberLoomViewService extends TypertRemoteService {
     // by business key, and a row from a Space this reader cannot open does not
     // travel (W1.6). The projection lives in `mesaRows` so archive and restore
     // answer with the same read.
-    const board = this.mesaRows(boardRead.items, new Set(spaces.map(space => String(space.id))))
+    const order = this.mesaOrder(boardRead.items, new Set(spaces.map(space => String(space.id))))
+    const board = order.ordered.map(item => this.boardRowOf(item))
     // Keep archived Spaces available to the sidebar and the move dialog: an
     // archived Space still mirrors a visible Workspace, and hiding it made the
     // move dialog claim the Workspace had no Space.
@@ -2011,6 +2012,8 @@ export class FaberLoomViewService extends TypertRemoteService {
         }
       }),
       board,
+      orderComplete: order.complete,
+      unscored: order.unscored,
       routines: routines.map(routine => ({
         id: routine.id, name: routine.name, status: routine.status, visibility: routine.visibility, spaceId: routine.spaceId,
         cloud: classifyRoutine(routine.definition),
@@ -2047,14 +2050,20 @@ export class FaberLoomViewService extends TypertRemoteService {
    * @param visibleSpaceIds - Spaces this reader can open.
    * @returns the rows the panel renders.
    */
-  private mesaRows(items: readonly FaberLoomBoardItem[], visibleSpaceIds: ReadonlySet<string>): FaberLoomBoardRow[] {
+  private mesaOrder(
+    items: readonly FaberLoomBoardItem[],
+    visibleSpaceIds: ReadonlySet<string>,
+  ): { readonly ordered: FaberLoomBoardItem[]; readonly complete: boolean; readonly unscored: readonly string[] } {
     // A conversation prompt filed before the Mesa required a run is not a work
     // item: the Mesa shows prepared results and concrete missing-data tasks.
     const work = items.filter(item => !isConversationOnlyItem(item))
     // The 1..10 priority is the Mesa order, not a badge: a human adjustment
     // moves the card, and an item without a score waits after the scored ones.
-    const ordered = orderBoardByPriority(mesaCards(work, visibleSpaceIds).map(card => card.item))
-    return ordered.ordered.map(item => this.boardRowOf(item))
+    return orderBoardByPriority(mesaCards(work, visibleSpaceIds).map(card => card.item))
+  }
+
+  private mesaRows(items: readonly FaberLoomBoardItem[], visibleSpaceIds: ReadonlySet<string>): FaberLoomBoardRow[] {
+    return this.mesaOrder(items, visibleSpaceIds).ordered.map(item => this.boardRowOf(item))
   }
 
   /**

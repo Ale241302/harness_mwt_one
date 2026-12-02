@@ -226,6 +226,9 @@ export function PriorityScale({
       close()
       return
     }
+    // The optional reason is a text field: its own keystrokes must reach it.
+    const target = event.target
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
     if (event.key === 'e' || event.key === 'E') {
       event.preventDefault()
       setShowReason(true)

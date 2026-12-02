@@ -259,3 +259,13 @@ describe('priority projection and authority', () => {
       .rejects.toThrow(/read-only/u)
   })
 })
+
+describe('incomplete order declaration', () => {
+  it('keeps the unscored item last and declares the order incomplete', async () => {
+    const { view } = harness({ rows: [row('scored'), row('sin-puntaje', { severity: null })] })
+    const overview = await view.overview()
+    expect(overview.board.map(card => card.id)).toEqual(['scored', 'sin-puntaje'])
+    expect(overview.orderComplete).toBe(false)
+    expect(overview.unscored).toEqual(['sin-puntaje'])
+  })
+})

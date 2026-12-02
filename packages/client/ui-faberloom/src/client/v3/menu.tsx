@@ -200,6 +200,7 @@ export function V3Menu({ label, triggerContent, entries, align = 'right', classN
                   entry.onSelect()
                   onSelect?.(entry.id)
                   close()
+                  triggerRef.current?.focus()
                 }}
               >
                 <span className={css.label}>

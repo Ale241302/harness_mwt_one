@@ -89,7 +89,7 @@ function MailRow(
 }
 
 describe('card menu · V3_01', () => {
-  it('keeps the thirteen named rows, in order, with their click counts and two dividers', () => {
+  it('keeps the twelve named rows, in order, with their click counts and two dividers', () => {
     const entries = cardMenuEntriesOf(t, null, cardActions())
     expect(rowsOf(entries).map(row => row.label)).toEqual([
       'Recordarme mañana 8:00',
@@ -297,5 +297,16 @@ describe('focus and keyboard', () => {
     expect(document.activeElement).toBe(rows[0])
     fireEvent.keyDown(menu, { key: ' ' })
     expect(actions.chat).toHaveBeenCalledTimes(1)
+    // The row unmounts with the popover: the opener keeps the focus.
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('returns focus to the opener when Tab leaves the menu', () => {
+    render(<SurfaceMenu label={t('spaces.menu.more')} entries={spaceMenuEntriesOf(t, spaceActions())} />)
+    const trigger = screen.getByRole('button', { name: t('spaces.menu.more') })
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
   })
 })

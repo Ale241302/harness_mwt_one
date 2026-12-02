@@ -15,7 +15,7 @@ describe('createLayoutStore', () => {
       floatConversation: false,
       floatConversationExpanded: false,
       layoutInfo: {
-        sidebar: 280,
+        sidebar: 224,
         viewportWidth: 1920,
         narrowExpanded: false,
         rightbar: null,
@@ -48,15 +48,15 @@ describe('createLayoutStore', () => {
     const b = createLayoutStore().create()
     a.actions.setSidebar(400)
     a.actions.openRightbar(true, false)
-    expect(b.store.getSnapshot().layoutInfo.sidebar).toBe(280)
+    expect(b.store.getSnapshot().layoutInfo.sidebar).toBe(224)
     expect(b.store.getSnapshot().layoutInfo.rightbar).toBeNull()
     expect(write).not.toHaveBeenCalled()
   })
 
-  it('clamps the sidebar to 264–420px', () => {
+  it('clamps the sidebar to 224–420px', () => {
     const { store, actions } = createLayoutStore().create()
     actions.setSidebar(1)
-    expect(store.getSnapshot().layoutInfo.sidebar).toBe(264)
+    expect(store.getSnapshot().layoutInfo.sidebar).toBe(224)
     actions.setSidebar(9999)
     expect(store.getSnapshot().layoutInfo.sidebar).toBe(420)
   })
@@ -67,7 +67,7 @@ describe('createLayoutStore', () => {
     actions.toggleSidebar()
     expect(store.getSnapshot().layoutInfo.sidebar).toBe(0)
     actions.toggleSidebar()
-    expect(store.getSnapshot().layoutInfo.sidebar).toBe(280)
+    expect(store.getSnapshot().layoutInfo.sidebar).toBe(224)
   })
 
   it('keeps the sidebar preference while toggling its narrow override', () => {
@@ -108,7 +108,7 @@ describe('createLayoutStore', () => {
     actions.setViewportWidth(900)
     expect(store.getSnapshot().layoutInfo.narrowExpanded).toBe(true)
     // The width preference is never rewritten by a narrow toggle.
-    expect(store.getSnapshot().layoutInfo.sidebar).toBe(280)
+    expect(store.getSnapshot().layoutInfo.sidebar).toBe(224)
   })
 })
 
