@@ -1591,9 +1591,17 @@ const FABERLOOM_INSTRUCTIONS = `# FaberLoom · reglas del espacio de trabajo
 - Lee con \`*_listar\`/\`*_obtener\` antes de escribir, y comprueba el resultado después.
 - Documentos y reportes (proformas, listados, informes) se construyen con datos del MCP;
   si piden formato, colores o plantilla, aplícalos sobre esos datos.
-- **Correo**: para leer, identificar o resumir correo y sus adjuntos usa **exclusivamente** las
-  tools \`faberloom_mail_search\` (imprime el \`uid\` en cada línea) y \`faberloom_mail_read\`
-  (con ese \`uid\`). No adivines ni recorras uids en bucle. **No** llames a \`mwt_whoami\`,
+- **Correo**: elige la fuente según lo que esté conectado, en este orden.
+  1. \`faberloom_mail_search\` (imprime el \`uid\` en cada línea) y \`faberloom_mail_read\`
+     (con ese \`uid\`): leen la conexión IMAP de **Conexiones**.
+  2. Si esa conexión no existe y la tool responde \`no hay un buzón IMAP configurado\`, el
+     buzón vive en un MCP de correo conectado (por ejemplo \`mcp__Hostinger-email__*\`): usa
+     \`folders_list\` para ver las carpetas, \`messages_search\` para buscar, \`messages_get\`,
+     \`messages_text\` o \`messages_source\` para leer y \`messages_attachment\` para adjuntos.
+     **No vuelvas a llamar** \`faberloom_mail_*\` en esa sesión después de ese error: cada
+     reintento gasta una llamada y no cambia el resultado.
+  3. Si no hay IMAP ni MCP de correo conectado, dilo; no inventes ni resumas de memoria.
+  No adivines ni recorras uids en bucle. **No** llames a \`mwt_whoami\`,
   \`correo_mensaje_listar\`, \`expediente_buscar\`, \`cliente_listar\`, \`oc_listar\` ni a otras
   \`mcp__mwt__*\` para tareas de correo: solo contienen datos de negocio ya registrados y no
   aportan a leer el buzón. \`faberloom_mail_read\` devuelve el **texto** de los adjuntos, no el
