@@ -59,7 +59,7 @@ export const PRODUCT_TOOL_PREFIXES: readonly string[] = [
  * shell, so they stay available: an agent that cannot search a spill file has
  * to re-read it chunk by chunk.
  */
-export const PRODUCT_TOOL_NAMES: readonly string[] = ['skill', 'ask_user', 'read', 'read_image', 'grep', 'glob']
+export const PRODUCT_TOOL_NAMES: readonly string[] = ['skill', 'ask_user_question', 'read', 'read_image', 'grep', 'glob']
 
 /**
  * Credential references the deployment supplies as the account's default. The

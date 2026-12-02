@@ -1625,6 +1625,9 @@ const FABERLOOM_INSTRUCTIONS = `# FaberLoom · reglas del espacio de trabajo
   \`faberloom_mail_attachment(uid, name?)\`: queda en \`correo-adjuntos/\` y el usuario lo abre en
   la pestaña **Ficheros** de la barra lateral. **Nunca** reconstruyas el adjunto con reportes
   ni lo sustituyas por texto.
+- **Enlaces de descarga**: todo enlace sale en markdown con el nombre del archivo como texto,
+  nunca la URL cruda. Ejemplo: \`[Factura_EXP-505244-21_CLIENTE.html](URL firmada)\`. La URL
+  firmada es larga y fea; dentro del enlace no se ve y sigue funcionando igual.
 - Responde en español, con el resultado y las tools usadas.
 `
 

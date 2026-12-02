@@ -14,6 +14,7 @@ import {
   buildScopeQuestion,
   credentialFingerprint,
   deploymentCredentialFingerprints,
+  isProductTool,
   isWorkReference,
   readUnrestrictedOwners,
 } from '../src/policy.ts'
@@ -58,6 +59,20 @@ describe('C-B02.12 — a record reference is work without the classifier', () =>
     'dame el número 1234 de la factura para la tarea de matemática de mi hijo',
   ])('rejects %s', (text: string) => {
     expect(isWorkReference(text)).toBe(false)
+  })
+})
+
+describe('the product surface the shared key may run', () => {
+  it('keeps the question tool the model actually calls', () => {
+    // The registry names it `ask_user_question`; the allow list said `ask_user`,
+    // so every question the assistant asked on the shared key was refused.
+    expect(isProductTool('ask_user_question')).toBe(true)
+    expect(isProductTool('mcp__mwt__expediente_listar')).toBe(true)
+    expect(isProductTool('mcp__sicop__sicop_resumen')).toBe(true)
+  })
+
+  it('still refuses a tool outside the product surface', () => {
+    expect(isProductTool('bash')).toBe(false)
   })
 })
 
