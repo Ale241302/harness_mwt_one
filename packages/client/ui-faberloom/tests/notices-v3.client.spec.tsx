@@ -476,7 +476,7 @@ describe('reasignar agente · B11', () => {
     const group = screen.getByRole('group', { name: MENU.title })
     expect(within(group).getAllByRole('menuitem')).toHaveLength(3)
     expect(screen.getAllByRole('menu')).toHaveLength(1)
-    // The thirteen card rows keep their place: twelve plain rows plus the three
+    // The twelve card rows keep their place: twelve rows plus the three
     // reassign rows replaced one of them.
     expect(screen.getAllByRole('menuitem')).toHaveLength(14)
   })

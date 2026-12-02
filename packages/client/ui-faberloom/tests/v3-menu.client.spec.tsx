@@ -40,11 +40,14 @@ describe('V3Menu', () => {
     const run = vi.fn()
     const selected = vi.fn()
     render(<V3Menu label="Más acciones" entries={entries(run)} onSelect={selected} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Más acciones' }))
+    const trigger = screen.getByRole('button', { name: 'Más acciones' })
+    fireEvent.click(trigger)
     fireEvent.click(screen.getByRole('menuitem', { name: /Archivar/ }))
     expect(run).toHaveBeenCalledTimes(1)
     expect(selected).toHaveBeenCalledWith('archive')
     expect(screen.queryByRole('menu')).toBeNull()
+    // The row unmounts with the popover: the opener keeps the focus.
+    expect(document.activeElement).toBe(trigger)
   })
 
   it('keeps a blocked row in place and never runs it', () => {
@@ -114,10 +117,12 @@ describe('V3Menu', () => {
 
   it('closes on Tab and on a pointer outside the menu', () => {
     render(<V3Menu label="Más acciones" entries={entries()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Más acciones' }))
+    const trigger = screen.getByRole('button', { name: 'Más acciones' })
+    fireEvent.click(trigger)
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' })
     expect(screen.queryByRole('menu')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Más acciones' }))
+    expect(document.activeElement).toBe(trigger)
+    fireEvent.click(trigger)
     fireEvent.pointerDown(document.body)
     expect(screen.queryByRole('menu')).toBeNull()
   })

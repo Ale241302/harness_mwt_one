@@ -10313,11 +10313,12 @@ function ProposalCard(props: {
      * One queue rail over a set of rows, so the priority views and the
      * space-grouped view share the card, the block size and the menu.
      */
+    const unscoredIds = new Set(overview?.unscored ?? [])
     const queueFor = (rowsInView: readonly FaberLoomBoardRow[], heading: string) => (
       <>
         <MesaOrderNotice
           complete={overview?.orderComplete}
-          unscored={overview?.unscored?.length ?? 0}
+          unscored={rowsInView.filter(row => unscoredIds.has(row.id)).length}
           label={t('mesa.order.incomplete')}
         />
         <MesaQueue

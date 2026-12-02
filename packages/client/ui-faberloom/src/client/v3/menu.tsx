@@ -125,7 +125,11 @@ export function V3Menu({ label, triggerContent, entries, align = 'right', classN
       return
     }
     if (event.key === 'Tab') {
+      // Closing unmounts the focused row; hand focus back to the trigger so it
+      // never falls to the document body.
+      event.preventDefault()
       close()
+      triggerRef.current?.focus()
       return
     }
     const active = document.activeElement
