@@ -1345,6 +1345,14 @@ function renderPatch(home, user, memory) {
     ...entries,
     '',
     ...(toolsEntry ? [toolsEntry, ''] : []),
+    // Los resultados grandes se guardan bajo el home del usuario y no en /tmp:
+    // el MCP context-mode solo abre archivos dentro de su raiz de proyecto (el
+    // home), asi que un spill en /tmp quedaba ilegible justo cuando el modelo
+    // iba a procesarlo.
+    '- id: spill-local',
+    '  config:',
+    `    root: ${yamlScalar(path.join(home, 'spill'))}`,
+    '',
     '- id: tool-faberloom',
     '  config:',
     `    ownerId: ${yamlScalar(user.email)}`,
