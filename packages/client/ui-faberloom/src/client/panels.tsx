@@ -9712,6 +9712,18 @@ function ProposalCard(props: {
       resetApproval()
     }
 
+    /**
+     * Approve from the P13 frame in one gesture. A plain decision runs the same
+     * approve path the dialog uses; pending confirmations or a delegated effect
+     * still open the panel, because those need a choice before the write.
+     */
+    const approveFrame = (): void => {
+      if (value === undefined || restricted) return
+      if (value.artifactHash === null) { setMessage(t('mesa.error')); return }
+      if (pendingConfirmations.length > 0 || executing) { openApprove(); return }
+      approve()
+    }
+
     const discard = (): void => {
       if (value === undefined) return
       const itemId = value.id
@@ -10557,7 +10569,7 @@ function ProposalCard(props: {
       onRemovePiece: () => { setCaseFrameOpen(false) },
       onOpenCertainty: () => { setCaseFrameOpen(false) },
       onOpenDecisionDetail: () => { setCaseFrameOpen(false) },
-      onApprove: openApprove,
+      onApprove: approveFrame,
     }
 
     const approveDialog = showApprove ? createPortal((

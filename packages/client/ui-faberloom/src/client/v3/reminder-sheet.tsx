@@ -225,6 +225,9 @@ export function ReminderSheet({ t, data, actions }: ReminderSheetProps) {
   )
   const saving = useRef(false)
   const [removed, setRemoved] = useState(false)
+  // The version the last write committed. The sheet outlives the write, so the
+  // next write must use it instead of the version captured when it opened.
+  const [committedVersion, setCommittedVersion] = useState<number | null>(null)
 
   /**
    * Write the chosen instant, or remove the reminder with null. The row turns
@@ -235,16 +238,18 @@ export function ReminderSheet({ t, data, actions }: ReminderSheetProps) {
     if (blocked !== null || saving.current) return
     saving.current = true
     setPhase({ kind: 'pending', at })
-    void actions.save(at, data.rowVersion).then((saved) => {
+    void actions.save(at, committedVersion ?? data.rowVersion).then((saved) => {
       saving.current = false
       if (saved.at === null) {
         setChoice(null)
         setRemoved(true)
+        setCommittedVersion(saved.version)
         setPhase({ kind: 'idle' })
         return
       }
       setChoice(saved.at)
       setRemoved(false)
+      setCommittedVersion(saved.version)
       setPhase({ kind: 'confirmed', version: saved.version })
     }).catch((cause: unknown) => {
       saving.current = false

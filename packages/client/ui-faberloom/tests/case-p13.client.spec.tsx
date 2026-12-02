@@ -511,11 +511,10 @@ describe('P13 · pantalla real', () => {
     const frame = frameOf(container) as HTMLElement
     fireEvent.click(within(frame).getByRole('button', { name: 'Aprobar la etapa 3' }))
 
-    // The frame reuses the product's approval panel, so the version and hash it
-    // approves are the ones the detail captured.
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar' }))
+    // One gesture: the filled control approves with the version and hash the
+    // detail captured, without an intermediate confirmation panel.
     await waitFor(() => { expect(boardApprove).toHaveBeenCalledTimes(1) })
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(boardApprove).toHaveBeenCalledWith('item-1', expect.objectContaining({
       artifactVersion: 1,
       artifactHash: 'h1',

@@ -101,6 +101,21 @@ describe('F05 · recordatorio', () => {
     expect(screen.getByRole('status').getAttribute('data-state')).toBe('confirmed')
   })
 
+  it('uses the committed version for a second write in the same sheet', async () => {
+    const first = reminderPresetInstant('three-days', new Date(NOW))
+    const save = vi.fn<ReminderActions['save']>()
+      .mockResolvedValueOnce({ at: first, version: 9 })
+      .mockResolvedValueOnce({ at: null, version: 10 })
+    openSheet(reminderData({ preset: 'three-days' }), actionsWith(save))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() => { expect(save).toHaveBeenCalledWith(first, 4) })
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar recordatorio' }))
+    await waitFor(() => { expect(save).toHaveBeenCalledTimes(2) })
+    // The row moved with the first write: the removal must send the new version.
+    expect(save).toHaveBeenLastCalledWith(null, 9)
+  })
+
   it('paints the chosen instant amber until the version returns, then green', async () => {
     const expected = reminderPresetInstant('three-days', new Date(NOW))
     let settle: (value: ReminderSave) => void = () => {}
