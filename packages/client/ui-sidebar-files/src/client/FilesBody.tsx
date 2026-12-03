@@ -1,6 +1,7 @@
 /**
- * The file tree's body: the session's workspace root, listed one level at a time.
+ * The `files` page: a file browser with no file chosen yet.
  *
+<<<<<<< HEAD
  * Everything the tree keeps lives in its store, keyed by tab; everything it asks
  * for goes through its injected face. The component itself only decides what to
  * draw for each absolute path and what a click means: a directory toggles, a
@@ -25,18 +26,39 @@ import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import { fileAddressFor, pathPartsOf } from '@deepseek-ai/dsh-util-workspace-path'
 import type { WorkspaceDirectoryEntry } from '@deepseek-ai/dsh-api-workspace-files/types'
 import { childPath } from './face.ts'
+=======
+ * Its header spans the page: the workspace root's path, the tree's reload,
+ * the search-bar toggle, and the directory actions. The pane's navigator fills the page below it and
+ * stays shown, so the page draws no navigator toggle; picking a file leaves this page as
+ * it is and opens the file where the right Sidebar places it by default
+ * (`FileNavigator`).
+ */
+import { useCallback, useEffect } from 'react'
+import type { ReactNode } from 'react'
+import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import type {
+  InjectFace, PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime, PropsStore,
+} from '@deepseek-ai/dsh-client-ui-slots'
+import {
+  IconPauseOutlineRegular, IconPlayOutlineRegular, IconRefreshOutlineRegular, IconSearchOutlineRegular, PathLabel, Tooltip,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+>>>>>>> 39163dd30f703a79079e2d2446545cff3c453738
 import type { FilesInjected } from './face.ts'
+import type {} from './FileNavigator.tsx'
 import type {} from './locales.ts'
-import type { FilesTabState, createFilesStore } from './store.ts'
+import type { createFilesStore } from './store.ts'
 import css from './FilesBody.module.css'
 
-/** The body's composed props: the tab it draws, its store, its face, and its copy. */
+/** The page's composed props: the tab it draws, its directory-actions seat, the pane records and the tree's face, and copy. */
 export type FilesBodyProps =
   & PropsRuntime<'sidebar.right.pane.tab'>
+  & PropsRenderSlots<'sidebar.right.tab.files.actions'>
+  & PropsRenderFactories
   & PropsStore<ReturnType<typeof createFilesStore>>
-  & FilesInjected
+  & InjectFace<FilesInjected>
   & PropsLocale<'sidebarFiles'>
 
+<<<<<<< HEAD
 /** Natural, case-insensitive name order, so `file2` precedes `file10`. */
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
@@ -49,13 +71,14 @@ type MutationDialog =
   | { readonly kind: 'rename'; readonly parent: string; readonly path: string }
   | { readonly kind: 'delete'; readonly parent: string; readonly path: string; readonly recursive: boolean }
 
+=======
+>>>>>>> 39163dd30f703a79079e2d2446545cff3c453738
 /**
- * Order one level's entries for display: directories first, then everything
- * else, each group by name. The endpoint's order is a listing fact; this is the
- * reader's.
- * @param entries - the listing as the endpoint returned it.
- * @returns a new array, directories first, then by name within each group.
+ * The `files` page body.
+ * @param props - composed slot props.
+ * @returns the header above the pane's navigator, or the workspace line.
  */
+<<<<<<< HEAD
 export function orderEntries(entries: readonly WorkspaceDirectoryEntry[]): WorkspaceDirectoryEntry[] {
   return [...entries].sort((left, right) => {
     const group = Number(right.type === 'directory') - Number(left.type === 'directory')
@@ -304,6 +327,31 @@ export function FilesBody({
     if (state !== undefined || cwd === undefined || signal.aborted) return
     start(tab.id, cwd, signal)
   }, [state, cwd, tab.id, signal, start])
+=======
+export function FilesBody(props: FilesBodyProps): ReactNode {
+  const {
+    useTabInfo, sessionId, useSessions, useStore, actions, refresh, focus, placeBeside,
+    setAutoRefresh, renderSlot, renderFactorySlot, t, useContextMenu,
+  } = props
+  const { tab, panel } = useTabInfo()
+  const { getTriggerProps } = useContextMenu()
+  const onOpen = useCallback((address: string): void => {
+    if (panel.isFloating) tab.actions.openResource(address)
+    else tab.actions.openResource(address, { paneId: panel.id })
+  }, [tab.actions, panel.id, panel.isFloating])
+  useEffect(
+    () => tab.actions.bindCommands({ refresh: () => { refresh(panel.id) } }),
+    [tab.actions, panel.id, refresh],
+  )
+  const cwd = useSessions(sessions => sessions.byId[sessionId]?.cwd)
+  // The setting belongs to a listed tree, so there is nothing to set before one.
+  const autoRefresh = useStore((store) => {
+    const tree = store.byPane[panel.id]?.tree
+    return tree?.root === cwd ? tree?.autoRefresh : undefined
+  })
+  const searchBarOpen = useStore(store => store.byPane[panel.id]?.searchBarOpen) === true
+  useEffect(() => cwd === undefined ? undefined : placeBeside(tab.id), [cwd, placeBeside, tab.id])
+>>>>>>> 39163dd30f703a79079e2d2446545cff3c453738
 
   if (cwd === undefined) {
     return (
@@ -312,6 +360,7 @@ export function FilesBody({
       </div>
     )
   }
+<<<<<<< HEAD
   if (state === undefined) return null
 
   /** Open one dialog with a fresh name and no failure. */
@@ -370,10 +419,14 @@ export function FilesBody({
     ? t(open.entry === 'directory' ? 'dialog.newFolderTitle' : 'dialog.newFileTitle')
     : t(open.kind === 'rename' ? 'dialog.renameTitle' : 'dialog.deleteTitle')
   const { directory, name: rootName } = pathPartsOf(state.root)
+=======
+  const automatic = autoRefresh ?? true
+  const navigator = renderFactorySlot('sidebar.files.navigator', { useTabInfo, page: true, onOpen })
+>>>>>>> 39163dd30f703a79079e2d2446545cff3c453738
   return (
-    <div className={css.root} data-files-state="tree" data-files-root={state.root}>
-      {/* jscpd:ignore-start -- the text preview's header row; see `usePathClipped`. */}
+    <div className={css.page} data-files-page>
       <div className={css.header}>
+<<<<<<< HEAD
         <div ref={pathRef} className={css.path} title={state.root} data-files-path>
           <span ref={pathTextRef} className={css.pathText}>
             {directory !== '' && <span className={css.pathDirectory}>{directory}</span>}
@@ -473,6 +526,50 @@ export function FilesBody({
           </div>
         </Modal>
       )}
+=======
+        <PathLabel path={cwd} className={css.path} data-files-path
+          {...getTriggerProps({ kind: 'directory', value: { sessionId, path: cwd } })} />
+        <span hidden>
+          <button type="button" className={css.tool} aria-label={t('autoRefresh')}
+            aria-pressed={automatic} disabled={autoRefresh === undefined} data-files-auto-refresh
+            title={t(automatic ? 'autoRefresh.disable' : 'autoRefresh.enable')}
+            onClick={() => { setAutoRefresh(panel.id, !automatic) }}>
+            {automatic ? <IconPauseOutlineRegular /> : <IconPlayOutlineRegular />}
+          </button>
+        </span>
+        <Tooltip label={t('reload')} shortcutKeys={tab.refreshShortcut?.keys} side="bottom" delayMs={500}>
+          <button
+            type="button"
+            className={css.tool}
+            aria-label={t('reload')}
+            aria-keyshortcuts={tab.refreshShortcut?.aria}
+            data-files-reload
+            onClick={() => { refresh(panel.id) }}
+          >
+            <IconRefreshOutlineRegular />
+          </button>
+        </Tooltip>
+        <Tooltip label={t('search.placeholder')} side="bottom" delayMs={500}>
+          <button
+            type="button"
+            className={css.tool}
+            aria-label={t('search.placeholder')}
+            aria-expanded={searchBarOpen}
+            data-files-search-toggle
+            onClick={(event) => {
+              if (searchBarOpen) {
+                event.currentTarget.focus()
+                actions.searchBarShown(panel.id, false)
+              } else focus(panel.id)
+            }}
+          >
+            <IconSearchOutlineRegular />
+          </button>
+        </Tooltip>
+        {renderSlot('sidebar.right.tab.files.actions', { absolutePath: cwd })}
+      </div>
+      <div className={css.content} data-files-content data-files-navigator-row>{navigator}</div>
+>>>>>>> 39163dd30f703a79079e2d2446545cff3c453738
     </div>
   )
 }

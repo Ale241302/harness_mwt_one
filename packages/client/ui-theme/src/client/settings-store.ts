@@ -1,10 +1,10 @@
 /**
  * Settings-surface slot stores: mirrors of the theme and locale service
  * snapshots. The plugin's apply-world change listeners are the only writers;
- * the section and row components read via props.useStore.
+ * the section and font rows read via props.useStore.
  */
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
-import { DEFAULT_FONT_SIZE } from '../theme-settings.ts'
+import { DEFAULT_FONT_SIZES, type FontFamilies, type FontSizes } from '../theme-settings.ts'
 
 /** One registered palette as the Appearance list renders it (a structural view of a theme definition). */
 export interface AppearancePalette {
@@ -51,30 +51,33 @@ export function createAppearanceRowStore(): EngineStoreHandle<AppearanceRowState
   })
 }
 
-/** Store state mirrored from the theme snapshot's font size. */
-export interface FontSizeRowState {
-  /** Persisted content font size in px. */
-  fontSize: number
+/** Store state mirrored from the theme snapshot's fonts (shared by the font-size row and the font settings group). */
+export interface FontRowState {
+  /** Persisted font sizes in px by role. */
+  fontSizes: FontSizes
+  /** Persisted normalized font lists by role. */
+  fontFamilies: FontFamilies
   /** Service revision; -1 until first sync so revision 0 lands as a change. */
   revision: number
 }
 
 /** Declared action shape giving the exported factory a stable return type. */
-type FontSizeRowActions = {
-  sync: (draft: FontSizeRowState, fontSize: number, revision: number) => void
+type FontRowActions = {
+  sync: (draft: FontRowState, fontSizes: FontSizes, fontFamilies: FontFamilies, revision: number) => void
 }
 
 /**
- * Declares the font-size row state and write surface.
+ * Declares the font rows' state and write surface.
  * @returns the store handle.
  */
-export function createFontSizeRowStore(): EngineStoreHandle<FontSizeRowState, FontSizeRowActions> {
+export function createFontRowStore(): EngineStoreHandle<FontRowState, FontRowActions> {
   return defineStore({
-    init: (): FontSizeRowState => ({ fontSize: DEFAULT_FONT_SIZE, revision: -1 }),
+    init: (): FontRowState => ({ fontSizes: DEFAULT_FONT_SIZES, fontFamilies: { text: '', code: '', terminal: '' }, revision: -1 }),
     actions: {
-      sync: (d, fontSize, revision) => {
+      sync: (d, fontSizes: FontSizes, fontFamilies: FontFamilies, revision: number) => {
         if (revision <= d.revision) return
-        d.fontSize = fontSize
+        d.fontSizes = fontSizes
+        d.fontFamilies = fontFamilies
         d.revision = revision
       },
     },

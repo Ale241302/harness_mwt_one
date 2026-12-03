@@ -1,7 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+/** HTTP lifecycle, routing and optional Cordis services under real composition. */
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import type { DeepSeekAccount } from '@deepseek-ai/dsh-deepseek-account'
+import { installAccountTaskCancellation } from '@deepseek-ai/dsh-deepseek-account/src/account-tasks.ts'
+import type { AnonymousUserId } from '@deepseek-ai/dsh-anonymous-user-id'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+<<<<<<< HEAD
 import { Context } from '@deepseek-ai/cordis'
 import { AttachmentId, ImageVariantId } from '@deepseek-ai/dsh-attachment'
 import type { AttachmentStore, ImageAttachmentRef, RequestImageAttachment } from '@deepseek-ai/dsh-attachment'
@@ -57,30 +62,70 @@ beforeEach(() => {
   testHome = mkdtempSync(join(tmpdir(), 'dsh-llm-deepseek-'))
   vi.stubEnv('DSH_HOME', testHome)
 })
+=======
+import { pathToFileURL } from 'node:url'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Context, LoggerLevel, Service } from '@deepseek-ai/cordis'
+import LocalAttachments from '@deepseek-ai/dsh-attachment-local'
+import AgentRegistry from '@deepseek-ai/dsh-agent'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import AgentLoop from '@deepseek-ai/dsh-agent-loop'
+import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import ToolRuntime from '@deepseek-ai/dsh-tools'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import { brandString } from '@deepseek-ai/dsh-brand'
+import type { AttachmentId } from '@deepseek-ai/dsh-attachment/types'
+import Loader from '@deepseek-ai/cordis-plugin-loader'
+import Include from '@deepseek-ai/cordis-plugin-include'
+import LlmRuntime, { createAssistantMessage, createDeveloperMessage, createSystemMessage, createToolResultMessage, createUserMessage, type ToolCallId } from '@deepseek-ai/dsh-llm'
+import type { Message } from '@deepseek-ai/dsh-llm'
+import { credentialRef } from '@deepseek-ai/dsh-credentials'
+import LocalCredentials from '@deepseek-ai/dsh-credentials-local'
+import { profileComposition } from '../../../settings/settings/tests/profile-composition.ts'
+import SessionStore, { type SessionId } from '@deepseek-ai/dsh-session'
+import { DeepSeekAdapter } from '../src/adapter.ts'
+import { object } from '../src/replay.ts'
+import { DeepSeekFileStore } from '../src/file-store.ts'
+import * as Messages from '@deepseek-ai/dsh-llm-deepseek-api-key'
+import * as AccountProvider from '@deepseek-ai/dsh-llm-deepseek-account'
+import { adapter, assemble, chunks, MODEL, options, prepareExtensions, server, sse, textEvents, user, sourceModuleLoader } from './helpers.ts'
+>>>>>>> 39163dd30f703a79079e2d2446545cff3c453738
 
+const cleanup: (() => Promise<unknown>)[] = []
 afterEach(async () => {
-  await closeMockServers()
-  vi.unstubAllEnvs()
   vi.useRealTimers()
-  rmSync(testHome, { recursive: true, force: true })
+  while (cleanup.length) await cleanup.pop()!()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
-
-async function harness(baseURL: string, config: object = {}) {
-  // Configuration carries only the reference; the key comes from the
-  // environment, which is the whole credential plane without a mounted seam.
-  vi.stubEnv('DEEPSEEK_API_KEY', 'test-key')
+async function endpoint(...args: Parameters<typeof server>) {
+  const instance = await server(...args)
+  cleanup.push(() => instance.close())
+  return instance
+}
+async function context() {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-messages-test-'))
+  cleanup.push(() => rm(home, { recursive: true, force: true }))
+  vi.stubEnv('DSH_HOME', home)
   const ctx = new Context()
+<<<<<<< HEAD
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(DeepSeekLlmApiExtensionRegistry)
   await ctx.plugin(LlmDeepSeek, { protocol: 'chat-completions', baseURL, models: TEST_MODELS, ...config })
   return ctx
+=======
+  cleanup.push(() => ctx.fiber.dispose())
+  return { ctx, home }
+>>>>>>> 39163dd30f703a79079e2d2446545cff3c453738
 }
 
-/** Direct adapter over the plugin's real resolve step, with a static key. */
-function noExtensions(): Promise<PreparedDeepSeekLlmApiExtensions> {
-  return Promise.resolve({ fields: {}, accept: () => Promise.resolve() })
+async function send(agent: Agent, text: string) {
+  agent.followup(user(text))
+  await agent.whenIdle()
+  expect(agent.session.snapshotEvents().at(-1)).toMatchObject({ type: 'turn/end', data: { reason: { kind: 'completed' } } })
 }
 
+<<<<<<< HEAD
 /** Direct adapter over the plugin's real resolve step, with a static key. */
 function adapterOf(
   config: Partial<LlmDeepSeek.Config> & { apiKey?: string } = {},
@@ -122,633 +167,199 @@ function requestImage(ref = imageRef): RequestImageAttachment {
     depth: 'uchar',
     space: 'srgb',
     hasAlpha: true,
+=======
+declare module '@deepseek-ai/dsh-llm' {
+  interface MessageSourceMap {
+    'saved-notice': { kind: 'saved-notice' }
+>>>>>>> 39163dd30f703a79079e2d2446545cff3c453738
   }
 }
 
-function attachmentStoreOf(
-  project: (ref: ImageAttachmentRef, policy: unknown, signal?: AbortSignal) => Promise<RequestImageAttachment>,
-): {
-  store: AttachmentStore
-  readImageRequest: ReturnType<typeof vi.fn<typeof project>>
-} {
-  const readImageRequest = vi.fn(project)
-  return {
-    store: { readImageRequest, imageHostPath: () => undefined } as unknown as AttachmentStore,
-    readImageRequest,
-  }
-}
+describe('direct Messages HTTP', () => {
+  it('continues through Messages with assistant blocks in saved user history', async () => {
+    const http = await endpoint()
+    const notice = createUserMessage({ source: { kind: 'saved-notice' }, content: [
+      { type: 'text', text: 'Background subagent finished.' },
+      { type: 'reasoning', text: 'child reasoning' },
+      { type: 'tool-call', id: brandString<ToolCallId>('child-call'), name: 'read', arguments: '{}' },
+      { type: 'text', text: 'Its closing message: answer.' },
+    ] })
+    const empty = createUserMessage({ source: { kind: 'user' }, content: [{ type: 'reasoning', text: 'no closing text' }] })
+    const history = [notice, empty]
+    const saved = JSON.stringify(history)
+    const llm = adapter({ baseURL: http.url })
+    const first = await assemble(llm.stream(options({ messages: history })))
+    const second = await assemble(llm.stream(options({ messages: [...history, first.message, user('continue')] })))
 
-function fileStoreOf(
-  implementation: (...args: Parameters<LlmDeepSeek.DeepSeekFileStore['ensureUploaded']>) => ReturnType<LlmDeepSeek.DeepSeekFileStore['ensureUploaded']>,
-) {
-  const ensureUploaded = vi.fn(implementation)
-  const invalidate = vi.fn(() => Promise.resolve())
-  return {
-    store: { ensureUploaded, invalidate } as unknown as LlmDeepSeek.DeepSeekFileStore,
-    ensureUploaded,
-    invalidate,
-  }
-}
-
-function fileReference(fileId: string): Awaited<ReturnType<LlmDeepSeek.DeepSeekFileStore['ensureUploaded']>> {
-  return {
-    record: { fileId: LlmDeepSeek.DeepSeekFileId(fileId) },
-    uploaded: true,
-  } as Awaited<ReturnType<LlmDeepSeek.DeepSeekFileStore['ensureUploaded']>>
-}
-
-function successfulSseResponse(): Response {
-  return new Response(textEvents.map(event => `data: ${event}\n\n`).join(''), {
-    status: 200,
-    headers: { 'content-type': 'text/event-stream' },
+    expect(first.assembler.finish.kind).toBe('stop')
+    expect(second.assembler.finish.kind).toBe('stop')
+    expect(http.requests).toHaveLength(2)
+    const wireNotice = { role: 'user', content: [
+      { type: 'text', text: 'Background subagent finished.' },
+      { type: 'text', text: 'Its closing message: answer.' },
+    ] }
+    expect(http.requests[0]?.body.messages).toEqual([wireNotice])
+    expect(http.requests[1]?.body.messages).toEqual([
+      wireNotice,
+      { role: 'assistant', content: [{ type: 'text', text: 'Hello 世界' }] },
+      { role: 'user', content: [{ type: 'text', text: 'continue' }] },
+    ])
+    expect(JSON.stringify(history)).toBe(saved)
   })
-}
 
-describe('request image target', () => {
+  it('continues without a diagnostic callback when replay metadata is unusable', async () => {
+    const http = await endpoint()
+    const message = createAssistantMessage({ content: [{ type: 'text', text: 'Remember 731.' }], source: {
+      provider: 'deepseek-official', model: MODEL, replayState: { response: {}, blocks: [] },
+    } })
+    const response = await assemble(adapter({ baseURL: http.url }).stream(options({ messages: [user(), message, user()] })))
+    expect(response.assembler.finish.kind).toBe('stop')
+    expect(http.requests[0]?.body.messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: 'hello' }] },
+      { role: 'assistant', content: [{ type: 'text', text: 'Remember 731.' }] },
+      { role: 'user', content: [{ type: 'text', text: 'hello' }] },
+    ])
+  })
+
+  it('sends the tool-changes beta header only when update blocks are present', async () => {
+    const http = await endpoint()
+    const llm = adapter({ baseURL: http.url })
+    const tools = [{ name: 'search', description: 'Search', parameters: {}, deferLoading: true as const }]
+    const changes = createDeveloperMessage({ source: { kind: 'tool-registry' }, content: [{ type: 'tool-addition', toolName: 'search' }] })
+    await assemble(llm.stream(options({ messages: [user(), changes], tools })))
+    expect(http.requests[0]).toMatchObject({
+      headers: { 'anthropic-beta': 'mid-conversation-tool-changes-2026-07-01' },
+      body: { tools: [{ name: 'search', defer_loading: true }], messages: [
+        { role: 'user' }, { role: 'system', content: [{ type: 'tool_addition', tool: { type: 'tool_reference', name: 'search' } }] },
+      ] },
+    })
+    await assemble(llm.stream(options({ tools })))
+    expect(http.requests[1]?.headers).not.toHaveProperty('anthropic-beta')
+  })
+
+  it('surfaces provider rejection of an all-deferred request without adding tools', async () => {
+    const message = 'At least one tool must not be deferred'
+    const http = await endpoint((response) => {
+      response.statusCode = 400
+      response.end(JSON.stringify({ error: { type: 'invalid_request_error', message } }))
+    })
+    const tools = [{ name: 'search', description: 'Search', parameters: {}, deferLoading: true as const }]
+    await expect(chunks(adapter({ baseURL: http.url }).stream(options({ tools }))))
+      .rejects.toMatchObject({ code: 'INVALID_REQUEST', message, failure: { status: 400 } })
+    expect(http.requests).toHaveLength(1)
+    expect(http.requests[0]?.body.tools).toEqual([
+      { name: 'search', description: 'Search', input_schema: {}, defer_loading: true },
+    ])
+  })
+
+  it('uses the Messages endpoint, authentication, attribution and final usage', async () => {
+    const http = await endpoint()
+    const llm = adapter({ baseURL: http.url })
+    const response = await assemble(llm.stream(options({ model: 'deepseek-flash', sessionId: brandString<SessionId>('session-test'), purpose: 'compaction' })), 'deepseek-flash')
+    expect(response.message.content).toEqual([{ type: 'text', text: 'Hello 世界' }])
+    expect(response.message.source).toMatchObject({
+      model: 'deepseek-flash', replayState: { response: { model: 'deepseek-flash' } },
+    })
+    expect(http.requests[0]).toMatchObject({ path: '/anthropic/v1/messages', headers: {
+      'x-api-key': 'test-key', 'anthropic-version': '2023-06-01',
+      'user-agent': expect.stringContaining('deepseek-harness/') as string, 'x-deepseek-harness-user-id': 'test-user',
+      'x-deepseek-harness-session-id': 'session-test', 'x-deepseek-harness-compact': '1',
+    }, body: { thinking: { type: 'enabled' }, output_config: { effort: 'high' } } })
+    expect(llm.providerInfo('deepseek-official')).toEqual({ id: 'deepseek-official', name: 'DeepSeek' })
+    expect(await llm.listModels('deepseek-official')).toEqual([])
+    expect(await llm.resolveModel('deepseek-official', 'deepseek-flash')).toMatchObject({
+      name: 'DeepSeek-V4.1-Flash', inputModalities: ['text', 'image'], systemPromptUpdate: 'in-history',
+    })
+    expect(await llm.resolveModel('deepseek-official', MODEL)).toMatchObject({ id: MODEL })
+    expect(llm.imageRequestPricing('deepseek-official', MODEL)).toBeDefined()
+  })
+
   it.each([
-    [
-      { id: 'default' },
-      { width: 1302, height: 1302, maxBytes: 2 * 1024 * 1024 },
-    ],
-    [
-      { id: 'low', imagePixelBudget: 'low' as const },
-      { width: 512, height: 512, maxBytes: 2 * 1024 * 1024 },
-    ],
-    [
-      { id: 'custom', imagePixelBudget: 320_000, imageMaxBytes: 512_000 },
-      { width: 565, height: 565, maxBytes: 512_000 },
-    ],
-  ])('resolves route-owned defaults and overrides for %s on a 4096x4096 source', (model, expected) => {
-    expect(resolveRequestImageTarget(model, { width: 4096, height: 4096 })).toEqual(expected)
-  })
-
-  it('caps every request image at the provider per-side limit', () => {
-    expect(resolveRequestImageTarget({ id: 'default' }, { width: 8192, height: 78 }))
-      .toEqual({ width: 4096, height: 39, maxBytes: 2 * 1024 * 1024 })
-    expect(resolveRequestImageTarget({ id: 'custom', imagePixelBudget: 640_000 }, { width: 10_000, height: 100 }))
-      .toEqual({ width: 4096, height: 41, maxBytes: 2 * 1024 * 1024 })
-  })
-
-  it('answers image request pricing from the current connection snapshot', () => {
-    const adapter = adapterOf({
-      models: [{ id: 'vision', inputModalities: ['text', 'image'] }],
-    })
-    const priced = adapter.imageRequestPricing('deepseek-official', 'vision')?.priceImages([{ type: 'image', attachment: imageRef }])
-    expect(priced).toHaveLength(1)
-    expect(priced?.[0]!.visualTokens).toBeGreaterThan(0)
-    const textOnly = adapter.imageRequestPricing('deepseek-official', 'unlisted')?.priceImages([{ type: 'image', attachment: imageRef }])
-    expect(textOnly?.[0]!.visualTokens).toBe(0)
-  })
-
-  it('prices descriptor text through the serializer\'s access resolution', () => {
-    const attachments = {} as AttachmentStore
-    const adapter = new DeepSeekAdapter({
-      options: () => resolveAdapterOptions({ protocol: 'chat-completions', models: [{ id: 'vision', inputModalities: ['text', 'image'] }] }),
-      resolveApiKey: () => Promise.resolve('k'),
-      resolveUserId: () => TEST_USER_ID,
-      resolveAttachments: () => attachments,
-      resolveImageAccess: (store, ref) => (store === attachments && ref === imageRef
-        ? { readonlyPath: '/world/img.png' }
-        : undefined),
-      prepareExtensions: noExtensions,
-    })
-    const priced = adapter.imageRequestPricing('deepseek-official', 'vision')?.priceImages([{ type: 'image', attachment: imageRef }])
-    expect(priced?.[0]?.text).toContain('/world/img.png')
-  })
-})
-
-describe('DeepSeekAdapter against a mock server', () => {
-  it('merges prepared extension fields and accepts them once after HTTP 2xx', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const accept = vi.fn()
-    const prepareExtensions = vi.fn(async () => ({
-      fields: { dsh_test: { version: 1 } },
-      accept: async () => { accept() },
+    ['https://provider.example', 'https://provider.example/v1/messages'],
+    ['https://provider.example/v1/', 'https://provider.example/v1/messages'],
+    ['https://provider.example/v1beta', 'https://provider.example/v1beta/v1/messages'],
+    ['https://provider.example/v2', 'https://provider.example/v2/v1/messages'],
+    ['https://provider.example/anthropic', 'https://provider.example/anthropic/v1/messages'],
+    ['https://v1.provider.example', 'https://v1.provider.example/v1/messages'],
+  ])('resolves the Messages endpoint from %s', async (baseURL, expected) => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(sse(textEvents), {
+      headers: { 'content-type': 'text/event-stream' },
     }))
-    const adapter = new DeepSeekAdapter({
-      options: () => resolveAdapterOptions({ protocol: 'chat-completions', baseURL: server.url }),
-      resolveApiKey: () => Promise.resolve('k'),
-      resolveUserId: () => TEST_USER_ID,
-      prepareExtensions: prepareExtensions as never,
-    })
+    vi.stubGlobal('fetch', fetchImpl)
 
-    await drain(adapter.stream({ provider: 'deepseek-official', model: 'm', messages: [], sessionId: SessionId('s') }))
-    expect(server.requests[0]).toMatchObject({ dsh_test: { version: 1 } })
-    expect(prepareExtensions).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 's' }))
-    expect(accept).toHaveBeenCalledOnce()
+    await chunks(adapter({ baseURL }).stream(options()))
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(expected)
   })
 
-  it('fails before fetch on extension preparation or base-field collision', async () => {
-    const server = await mockServer([])
-    const base = {
-      options: () => resolveAdapterOptions({ protocol: 'chat-completions', baseURL: server.url }),
-      resolveApiKey: () => Promise.resolve('k'),
-      resolveUserId: () => TEST_USER_ID,
-    }
-    const failed = new DeepSeekAdapter({
-      ...base,
-      prepareExtensions: () => Promise.reject(new Error('metadata unavailable')),
-    })
-    await expect(drain(failed.stream({ provider: 'deepseek-official', model: 'm', messages: [] })))
-      .rejects.toMatchObject({ code: 'REQUEST_EXTENSION' })
-
-    const collision = new DeepSeekAdapter({
-      ...base,
-      prepareExtensions: (() => Promise.resolve({ fields: { model: 'replacement' }, accept: () => Promise.resolve() })) as never,
-    })
-    await expect(drain(collision.stream({ provider: 'deepseek-official', model: 'm', messages: [] })))
-      .rejects.toMatchObject({ code: 'REQUEST_EXTENSION' })
-    expect(server.requests).toHaveLength(0)
+  it.each([true, false])('maps non-2xx responses (JSON=%s)', async (json) => {
+    const http = await endpoint((response) => { response.statusCode = 429; response.setHeader('retry-after', '3'); response.end(json ? JSON.stringify({ error: { type: 'rate_limit_error', message: 'slow down' } }) : '<html>busy</html>') })
+    await expect(chunks(adapter({ baseURL: http.url }).stream(options()))).rejects.toMatchObject({ code: 'RATE_LIMIT', failure: { status: 429, providerRetryAfterMs: 3000 } })
   })
 
-  it('passes cancellation into extension preparation and aborts before fetch', async () => {
-    const server = await mockServer([])
-    const controller = new AbortController()
-    const started = Promise.withResolvers<undefined>()
-    let signalSeen: AbortSignal | undefined
-    const adapter = new DeepSeekAdapter({
-      options: () => resolveAdapterOptions({ protocol: 'chat-completions', baseURL: server.url }),
-      resolveApiKey: () => Promise.resolve('k'),
-      resolveUserId: () => TEST_USER_ID,
-      prepareExtensions: ((request: { signal: AbortSignal }) => {
-        signalSeen = request.signal
-        started.resolve(undefined)
-        if (request.signal === undefined) return new Promise(() => {})
-        return new Promise((_resolve, reject) => {
-          request.signal.addEventListener('abort', () => {
-            const reason: unknown = request.signal.reason
-            reject(reason instanceof Error ? reason : new Error('extension preparation aborted', { cause: reason }))
-          }, { once: true })
-        })
-      }) as never,
+  it('refuses redirects before credentials reach another origin or request extensions are accepted', async () => {
+    const destination = await endpoint()
+    const source = await endpoint((response) => {
+      response.writeHead(307, { location: `${destination.url}/v1/messages` })
+      response.end()
     })
-
-    const pending = drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'm',
-      messages: [],
-      signal: controller.signal,
-    }))
-    await started.promise
-    expect(signalSeen).toBeInstanceOf(AbortSignal)
-    controller.abort()
-    await expect(pending).rejects.toMatchObject({ code: 'ABORTED' })
-    expect(server.requests).toHaveLength(0)
-  })
-
-  it('passes cancellation through an outstanding fetch', async () => {
-    const controller = new AbortController()
-    const started = Promise.withResolvers<undefined>()
-    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
-      const signal = init?.signal
-      return new Promise<Response>((_resolve, reject) => {
-        started.resolve(undefined)
-        signal?.addEventListener('abort', () => {
-          const reason: unknown = signal.reason
-          reject(reason instanceof Error ? reason : new Error('fetch aborted', { cause: reason }))
-        }, { once: true })
-      })
+    const accept = vi.fn(async () => {})
+    const prepare = vi.fn(async () => ({ fields: {}, accept }))
+    const files = new DeepSeekFileStore()
+    const llm = new DeepSeekAdapter({
+      options: () => Messages.resolveAdapterOptions({ baseURL: source.url }),
+      resolveAuth: () => Promise.resolve({ headers: { 'x-api-key': 'test-key' } }), resolveUserId: () => 'test-user' as AnonymousUserId,
+      resolveAttachments: () => undefined, resolveImageAccess: () => undefined, resolveFiles: () => files,
+      prepareExtensions: prepare,
     })
-    try {
-      const adapter = adapterOf({ baseURL: 'https://provider.invalid' })
-      const pending = drain(adapter.stream({
-        provider: 'deepseek-official',
-        model: 'm',
-        messages: [],
-        signal: controller.signal,
-      }))
-      await started.promise
-      controller.abort()
-      await expect(pending).rejects.toMatchObject({ code: 'ABORTED' })
-    } finally {
-      fetch.mockRestore()
-    }
-  })
-
-  it('does not accept extensions on non-2xx and does accept before a later stream failure', async () => {
-    const server = await mockServer([
-      { kind: 'http-error', status: 500, body: '{}' },
-      { kind: 'close-early', events: ['{"choices":[{"delta":{"content":"partial"}}]}'] },
-    ])
-    const accept = vi.fn()
-    const adapter = new DeepSeekAdapter({
-      options: () => resolveAdapterOptions({ protocol: 'chat-completions', baseURL: server.url }),
-      resolveApiKey: () => Promise.resolve('k'),
-      resolveUserId: () => TEST_USER_ID,
-      prepareExtensions: () => Promise.resolve({ fields: { dsh_test: 1 }, accept: async () => { accept() } }) as never,
-    })
-    const request = { provider: 'deepseek-official', model: 'm', messages: [] }
-
-    await expect(drain(adapter.stream(request))).rejects.toMatchObject({ code: 'SERVER' })
+    const error = await chunks(llm.stream(options())).catch((cause: unknown) => cause)
+    expect(source.requests).toHaveLength(1)
+    expect(source.requests[0]?.headers['x-api-key']).toBe('test-key')
+    expect(destination.requests).toEqual([])
+    expect(error).toMatchObject({ code: 'TRANSPORT' })
+    expect(prepare).toHaveBeenCalledOnce()
     expect(accept).not.toHaveBeenCalled()
-    await expect(drain(adapter.stream(request))).rejects.toBeDefined()
-    expect(accept).toHaveBeenCalledOnce()
   })
 
-  it('reports a post-2xx extension acceptance failure without relabelling it as transport', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const failure = new Error('watermark append failed')
-    const adapter = new DeepSeekAdapter({
-      options: () => resolveAdapterOptions({ protocol: 'chat-completions', baseURL: server.url }),
-      resolveApiKey: () => Promise.resolve('k'),
-      resolveUserId: () => TEST_USER_ID,
-      prepareExtensions: () => Promise.resolve({
-        fields: { dsh_test: 1 },
-        accept: () => Promise.reject(failure),
-      }) as never,
+  it('freezes endpoint and defaults for a prepared call while the next call sees new settings', async () => {
+    const first = await endpoint(), second = await endpoint()
+    let config = Messages.resolveAdapterOptions({ baseURL: first.url, maxTokens: 10, models: [{ id: MODEL, systemPromptUpdate: 'in-history' }] })
+    const files = new DeepSeekFileStore()
+    const llm = new DeepSeekAdapter({ options: () => config, resolveAuth: snapshot => Promise.resolve({ headers: { 'x-api-key': snapshot.maxTokens === 10 ? 'first' : 'second' } }), resolveUserId: () => 'user' as AnonymousUserId, resolveAttachments: () => undefined, resolveImageAccess: () => undefined, resolveFiles: () => files, prepareExtensions })
+    const prepared = await llm.prepareCall('deepseek-official', MODEL)
+    config = Messages.resolveAdapterOptions({ baseURL: second.url, maxTokens: 20 })
+    expect(prepared.model.systemPromptUpdate).toBe('in-history')
+    expect((await llm.resolveModel('deepseek-official', MODEL)).systemPromptUpdate).toBeUndefined()
+    await chunks(prepared.stream(options()))
+    await chunks(llm.stream(options()))
+    expect(first.requests[0]).toMatchObject({ headers: { 'x-api-key': 'first' }, body: { max_tokens: 10 } })
+    expect(second.requests[0]).toMatchObject({ headers: { 'x-api-key': 'second' }, body: { max_tokens: 20 } })
+  })
+
+  it('aborts an open provider response when its consumer stops', async () => {
+    let closed!: () => void
+    const stopped = new Promise<void>((resolve) => { closed = resolve })
+    const http = await endpoint((response) => {
+      response.once('close', closed)
+      response.write(sse(textEvents.slice(0, 3)))
     })
-
-    await expect(drain(adapter.stream({ provider: 'deepseek-official', model: 'm', messages: [] })))
-      .rejects.toMatchObject({ code: 'REQUEST_EXTENSION', cause: failure })
-    expect(server.requests).toHaveLength(1)
+    const stream = adapter({ baseURL: http.url }).stream(options())[Symbol.asyncIterator]()
+    expect((await stream.next()).value).toMatchObject({ type: 'block-start' })
+    await stream.return!()
+    await stopped
   })
 
-  it('streams a text generation end to end through the assembler', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const ctx = await harness(server.url)
-
-    const result = await assemble(ctx, {
-      model: 'deepseek-v4-pro',
-      messages: [createUserMessage({
-        content: [{ type: 'text', text: 'hi' }],
-        source: { kind: 'plugin', plugin: 'test' },
-      })],
+  it('times out an idle HTTP response and closes the connection', async () => {
+    const stopped = Promise.withResolvers<undefined>()
+    const http = await endpoint((response) => {
+      response.once('close', () => { stopped.resolve(undefined) })
+      response.write(sse(textEvents.slice(0, 2)))
     })
-    expect(result.message.content).toEqual([{ type: 'text', text: 'hello' }])
-    expect(result.finish).toEqual({ kind: 'stop' })
-    expect(result.usage).toEqual({ inputTokens: 3, outputTokens: 1, totalTokens: 4 })
-
-    // The wire request carried the auth header contents we configured.
-    expect(server.requests[0]).toMatchObject({
-      model: 'deepseek-v4-pro',
-      max_tokens: 256_000,
-      reasoning_effort: 'high',
-      stream: true,
-      stream_options: { include_usage: true },
-    })
-    // App attribution and DeepSeek request identity are independent wire facts.
-    expect(server.headers[0]?.['user-agent']).toBe(userAgent())
-    expect(server.headers[0]?.['x-deepseek-harness-user-id']).toBe(getOrCreateAnonymousUserId())
-    expect(server.headers[0]).not.toHaveProperty('x-deepseek-harness-session-id')
-    expect(server.headers[0]).not.toHaveProperty('http-referer')
-    expect(server.headers[0]).not.toHaveProperty('x-openrouter-title')
-    expect(server.headers[0]).not.toHaveProperty('x-openrouter-categories')
-    expect(server.headers[0]).not.toHaveProperty('x-deepseek-harness-compact')
-  })
-
-  it('uploads a durable image once and sends only its Files API id to the vision model', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const signalSeen: (AbortSignal | undefined)[] = []
-    const policies: unknown[] = []
-    const attachmentMocks = attachmentStoreOf((ref, policy, signal) => {
-      signalSeen.push(signal)
-      policies.push(policy)
-      return Promise.resolve(requestImage(ref))
-    })
-    const adapter = adapterOf({ baseURL: server.url }, attachmentMocks.store)
-
-    await drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'deepseek-flash',
-      messages: [createUserMessage({
-        content: [
-          { type: 'text', text: 'describe ' },
-          { type: 'image', attachment: imageRef },
-        ],
-        source: { kind: 'plugin', plugin: 'test' },
-      })],
-    }))
-
-    expect(server.requests[0]).toMatchObject({
-      model: 'deepseek-flash',
-      messages: [{
-        role: 'user',
-        content: [
-          { type: 'text', text: 'describe ' },
-          { type: 'text', text: expect.stringContaining(`Image ${imageRef.attachmentId}; request preview 1x1px.`) as string },
-          { type: 'file', file_id: 'file-api-1' },
-        ],
-      }],
-    })
-    expect(server.fileRequests).toEqual([{
-      method: 'POST',
-      path: '/files',
-      filename: `dsh-${'a'.repeat(16)}-${'b'.repeat(8)}.png`,
-      bytes: 3,
-    }])
-    expect(signalSeen[0]).toBeInstanceOf(AbortSignal)
-    expect(policies).toEqual([{ width: 1, height: 1, maxBytes: 2 * 1024 * 1024 }])
-  })
-
-  it('falls back to one all-base64 request when Files API resolution fails', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const secondRef = { ...imageRef, attachmentId: AttachmentId(`sha256:${'c'.repeat(64)}`) }
-    const attachments = attachmentStoreOf(ref => Promise.resolve({
-      ...requestImage(ref),
-      variantId: ImageVariantId(`sha256:${(ref.attachmentId === imageRef.attachmentId ? 'b' : 'd').repeat(64)}`),
-    })).store
-    const files = fileStoreOf(() => Promise.reject(new LlmError('Files unavailable', 'SERVER')))
-    const adapter = adapterOf({
-      baseURL: server.url,
-      models: [{ id: 'deepseek-v4-flash-vision-exp', inputModalities: ['text', 'image'] }],
-    }, attachments, files.store)
-
-    await drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'deepseek-v4-flash-vision-exp',
-      messages: [createUserMessage({
-        content: [
-          { type: 'image', attachment: imageRef },
-          { type: 'image', attachment: secondRef },
-        ],
-        source: { kind: 'plugin', plugin: 'test' },
-      })],
-    }))
-
-    const body = server.requests[0] as { messages: Array<{ content: unknown }> }
-    expect(JSON.stringify(body.messages[0]?.content).match(/"type":"image_url"/g)).toHaveLength(2)
-    expect(JSON.stringify(body)).not.toContain('file_id')
-    expect(files.ensureUploaded).toHaveBeenCalledTimes(1)
-  })
-
-  it('fails a base64 fallback whose retained images exceed the inline bound with the count to offload', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const attachments = attachmentStoreOf(ref => Promise.resolve(requestImage(ref))).store
-    const files = fileStoreOf(() => Promise.reject(new LlmError('Files unavailable', 'SERVER')))
-    const adapter = adapterOf({
-      baseURL: server.url,
-      maxInlineRequestImageBytes: 80,
-      inlineImageOffloadByteQuantum: 40,
-      models: [{ id: 'deepseek-v4-flash-vision-exp', inputModalities: ['text', 'image'] }],
-    }, attachments, files.store)
-
-    await expect(drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'deepseek-v4-flash-vision-exp',
-      messages: [createUserMessage({
-        content: Array.from({ length: 21 }, () => ({ type: 'image' as const, attachment: imageRef })),
-        source: { kind: 'plugin', plugin: 'test' },
-      })],
-    }))).rejects.toMatchObject({ code: 'IMAGE_OFFLOAD_REQUIRED', message: expect.stringContaining('11 more') as string })
-    expect(server.requests).toHaveLength(0)
-  })
-  it('discards partially resolved file ids and falls back with every retained image inline', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const secondRef = { ...imageRef, attachmentId: AttachmentId(`sha256:${'c'.repeat(64)}`) }
-    const attachments = attachmentStoreOf(ref => Promise.resolve({
-      ...requestImage(ref),
-      variantId: ImageVariantId(`sha256:${(ref.attachmentId === imageRef.attachmentId ? 'b' : 'd').repeat(64)}`),
-    })).store
-    const files = fileStoreOf(() => Promise.reject(new Error('unused')))
-    files.ensureUploaded
-      .mockResolvedValueOnce(fileReference('file-api-partial'))
-      .mockRejectedValueOnce(new LlmError('Files unavailable', 'TRANSPORT'))
-    const adapter = adapterOf({
-      baseURL: server.url,
-      models: [{ id: 'deepseek-v4-flash-vision-exp', inputModalities: ['text', 'image'] }],
-    }, attachments, files.store)
-
-    await drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'deepseek-v4-flash-vision-exp',
-      messages: [createUserMessage({
-        content: [
-          { type: 'image', attachment: imageRef },
-          { type: 'image', attachment: secondRef },
-        ],
-        source: { kind: 'plugin', plugin: 'test' },
-      })],
-    }))
-
-    const body = server.requests[0] as { messages: Array<{ content: unknown }> }
-    expect(JSON.stringify(body.messages[0]?.content).match(/"type":"image_url"/g)).toHaveLength(2)
-    expect(JSON.stringify(body)).not.toContain('file-api-partial')
-  })
-
-  it('falls back after the configured Files API deadline without aborting chat', async () => {
-    vi.useFakeTimers()
-    const started = Promise.withResolvers<undefined>()
-    const files = fileStoreOf((_version, _connection, _policy, signal) => new Promise((_resolve, reject) => {
-      started.resolve(undefined)
-      signal?.addEventListener('abort', () => {
-        const reason: unknown = signal.reason
-        reject(reason instanceof Error ? reason : new Error('files operation aborted'))
-      }, { once: true })
-    }))
-    const attachments = attachmentStoreOf(ref => Promise.resolve(requestImage(ref))).store
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(successfulSseResponse())
-    const adapter = adapterOf({
-      baseURL: 'https://deepseek.invalid',
-      filesApiTimeoutMs: 50,
-      models: [{ id: 'deepseek-v4-flash-vision-exp', inputModalities: ['text', 'image'] }],
-    }, attachments, files.store)
-
-    const pending = drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'deepseek-v4-flash-vision-exp',
-      messages: [createUserMessage({
-        content: [{ type: 'image', attachment: imageRef }],
-        source: { kind: 'plugin', plugin: 'test' },
-      })],
-    }))
-    await started.promise
-    await vi.advanceTimersByTimeAsync(50)
-    await pending
-
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(fetchSpy.mock.calls[0]?.[1]?.body).toEqual(expect.stringContaining('image_url'))
-    fetchSpy.mockRestore()
-  })
-
-  it('does not turn caller cancellation during file resolution into base64 fallback', async () => {
-    const started = Promise.withResolvers<undefined>()
-    const files = fileStoreOf((_version, _connection, _policy, signal) => new Promise((_resolve, reject) => {
-      started.resolve(undefined)
-      signal?.addEventListener('abort', () => { reject(new Error('cancelled')) }, { once: true })
-    }))
-    const attachments = attachmentStoreOf(ref => Promise.resolve(requestImage(ref))).store
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    const controller = new AbortController()
-    const adapter = adapterOf({
-      baseURL: 'https://deepseek.invalid',
-      models: [{ id: 'deepseek-v4-flash-vision-exp', inputModalities: ['text', 'image'] }],
-    }, attachments, files.store)
-
-    const pending = drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'deepseek-v4-flash-vision-exp',
-      signal: controller.signal,
-      messages: [createUserMessage({
-        content: [{ type: 'image', attachment: imageRef }],
-        source: { kind: 'plugin', plugin: 'test' },
-      })],
-    }))
-    await started.promise
-    controller.abort()
-
-    await expect(pending).rejects.toMatchObject({ code: 'ABORTED' })
-    expect(fetchSpy).not.toHaveBeenCalled()
-    fetchSpy.mockRestore()
-  })
-
-  it('does not retry a generic chat failure through base64 fallback', async () => {
-    const server = await mockServer([{
-      kind: 'http-error',
-      status: 503,
-      body: JSON.stringify({ error: { message: 'chat unavailable' } }),
-    }])
-    const attachments = attachmentStoreOf(ref => Promise.resolve(requestImage(ref))).store
-    const files = fileStoreOf(() => Promise.resolve(fileReference('file-api-ready')))
-    const adapter = adapterOf({
-      baseURL: server.url,
-      models: [{ id: 'deepseek-v4-flash-vision-exp', inputModalities: ['text', 'image'] }],
-    }, attachments, files.store)
-
-    await expect(drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'deepseek-v4-flash-vision-exp',
-      messages: [createUserMessage({
-        content: [{ type: 'image', attachment: imageRef }],
-        source: { kind: 'plugin', plugin: 'test' },
-      })],
-    }))).rejects.toMatchObject({ code: 'SERVER', message: 'chat unavailable' })
-
-    expect(server.requests).toHaveLength(1)
-    expect(JSON.stringify(server.requests[0])).toContain('file-api-ready')
-    expect(JSON.stringify(server.requests[0])).not.toContain('image_url')
-  })
-
-  it('does not prepare a surface-offloaded image and sends its placeholder instead', async () => {
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const old = { ...imageRef, attachmentId: AttachmentId(`sha256:${'c'.repeat(64)}`), bytes: 3 }
-    const recent = { ...imageRef, attachmentId: AttachmentId(`sha256:${'d'.repeat(64)}`), bytes: 3 }
-    const attachmentMocks = attachmentStoreOf((ref) => {
-      if (ref.attachmentId === old.attachmentId) throw new Error('old image must not be read')
-      return Promise.resolve(requestImage(ref))
-    })
-    const adapter = adapterOf({
-      baseURL: server.url,
-      models: [{ id: 'deepseek-v4-flash-vision-exp', inputModalities: ['text', 'image'] }],
-    }, attachmentMocks.store)
-
-    await drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'deepseek-v4-flash-vision-exp',
-      messages: [createUserMessage({
-        content: [
-          { type: 'image', attachment: old, offloaded: true },
-          { type: 'image', attachment: recent },
-        ],
-        source: { kind: 'plugin', plugin: 'test' },
-      })],
-    }))
-
-    expect(attachmentMocks.readImageRequest).toHaveBeenCalledWith(
-      recent,
-      { width: 1, height: 1, maxBytes: 2 * 1024 * 1024 },
-      expect.any(AbortSignal),
-    )
-    const body = server.requests[0] as { messages: unknown[] }
-    expect(body.messages[0]).toMatchObject({
-      role: 'user',
-      content: [
-        { type: 'text', text: expect.stringContaining(`image omitted to fit request image limits; ${old.attachmentId}`) as string },
-        { type: 'text', text: expect.stringContaining(String(recent.attachmentId)) as string },
-        { type: 'file', file_id: 'file-api-1' },
-      ],
-    })
-  })
-
-  it('projects nested tool-result images with route-owned request budgets', async () => {
-    const server = await mockServer([
-      { kind: 'sse', events: textEvents },
-      { kind: 'sse', events: textEvents },
-    ])
-    const attachmentMocks = attachmentStoreOf(ref => Promise.resolve(requestImage(ref)))
-    const adapter = adapterOf({
-      baseURL: server.url,
-      models: [
-        {
-          id: 'vision-low',
-          inputModalities: ['text', 'image'],
-          imagePixelBudget: 'low',
-          imageMaxBytes: 512_000,
-        },
-        {
-          id: 'vision-custom',
-          inputModalities: ['text', 'image'],
-          imagePixelBudget: 320_000,
-        },
-      ],
-    }, attachmentMocks.store)
-    const nested = createUserMessage({
-      content: [{
-        type: 'tool-result',
-        toolCallId: ToolCallId('image-result'),
-        content: [{ type: 'image', attachment: imageRef }],
-      }],
-      source: { kind: 'plugin', plugin: 'test' },
-    })
-
-    await drain(adapter.stream({ provider: 'deepseek-official', model: 'vision-low', messages: [nested] }))
-    await drain(adapter.stream({ provider: 'deepseek-official', model: 'vision-custom', messages: [nested] }))
-
-    expect(attachmentMocks.readImageRequest).toHaveBeenNthCalledWith(
-      1,
-      imageRef,
-      { width: 1, height: 1, maxBytes: 512_000 },
-      expect.any(AbortSignal),
-    )
-    expect(attachmentMocks.readImageRequest).toHaveBeenNthCalledWith(
-      2,
-      imageRef,
-      { width: 1, height: 1, maxBytes: 2 * 1024 * 1024 },
-      expect.any(AbortSignal),
-    )
-  })
-
-  it('reuses the exact request version between agent and compaction calls', async () => {
-    const server = await mockServer([
-      { kind: 'sse', events: textEvents },
-      { kind: 'sse', events: textEvents },
-    ])
-    const attachments = attachmentStoreOf(ref => Promise.resolve(requestImage(ref))).store
-    const adapter = adapterOf({
-      baseURL: server.url,
-      models: [{ id: 'deepseek-v4-flash-vision-exp', inputModalities: ['text', 'image'] }],
-    }, attachments)
-    const messages = [createUserMessage({
-      content: [{ type: 'image' as const, attachment: imageRef }],
-      source: { kind: 'plugin' as const, plugin: 'test' },
-    })]
-
-    await drain(adapter.stream({ provider: 'deepseek-official', model: 'deepseek-v4-flash-vision-exp', messages }))
-    await drain(adapter.stream({
-      provider: 'deepseek-official',
-      model: 'deepseek-v4-flash-vision-exp',
-      messages,
-      purpose: 'compaction',
-    }))
-
-    expect(server.fileRequests.filter(request => request.method === 'POST')).toHaveLength(1)
-    expect(server.requests).toMatchObject([
-      { messages: [{ content: [expect.objectContaining({ type: 'text' }), { file_id: 'file-api-1' }] }] },
-      { messages: [{ content: [expect.objectContaining({ type: 'text' }), { file_id: 'file-api-1' }] }] },
-    ])
-    expect(server.headers[1]?.['x-deepseek-harness-compact']).toBe('1')
-  })
-
-  it('explains a provider rejection of a normalized image and retains the raw response as cause', async () => {
-    const raw = JSON.stringify({ error: { message: 'unsupported image payload for file-api-1' } })
-    const server = await mockServer([{ kind: 'http-error', status: 400, body: raw }])
-    const attachments = attachmentStoreOf(ref => Promise.resolve(requestImage(ref))).store
-    const adapter = adapterOf({
-      baseURL: server.url,
-      models: [{ id: 'deepseek-v4-flash-vision-exp', inputModalities: ['text', 'image'] }],
-    }, attachments)
-
-    let failure: unknown
+    // Advance the idle clock after the response is readable, independently of connection setup time.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const stream = adapter({ baseURL: http.url, streamIdleTimeoutMs: 30 }).stream(options())[Symbol.asyncIterator]()
     try {
+<<<<<<< HEAD
       await drain(adapter.stream({
         provider: 'deepseek-official',
         model: 'deepseek-v4-flash-vision-exp',
@@ -1688,92 +1299,393 @@ describe('DeepSeekAdapter against a mock server', () => {
       const rejected = expect(drain).rejects.toMatchObject({ code: 'TIMEOUT' })
       await vi.advanceTimersByTimeAsync(0)
       await vi.advanceTimersByTimeAsync(100)
+=======
+      expect((await stream.next()).value).toMatchObject({ type: 'block-start' })
+      const rejected = expect(stream.next()).rejects.toMatchObject({ code: 'TIMEOUT' })
+      await vi.advanceTimersByTimeAsync(30)
+>>>>>>> 39163dd30f703a79079e2d2446545cff3c453738
       await rejected
-      expect(stopped).toBe(true)
+      await stopped.promise
     } finally {
-      fetchSpy.mockRestore()
+      vi.useRealTimers()
+      await stream.return?.()
     }
   })
 
-  it('keeps an idle provider read alive through SSE comments', async () => {
-    vi.useFakeTimers()
-    const encoder = new TextEncoder()
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          setTimeout(() => { controller.enqueue(encoder.encode(': keep-alive\n\n')) }, 75)
-          setTimeout(() => { controller.enqueue(encoder.encode(': keep-alive\n\n')) }, 150)
-          setTimeout(() => {
-            controller.enqueue(encoder.encode(textEvents.map(event => `data: ${event}\n\n`).join('')))
-            controller.close()
-          }, 225)
-        },
-      })
-      return Promise.resolve(new Response(body, { status: 200 }))
+  it('classifies an already cancelled request without contacting the provider', async () => {
+    const http = await endpoint()
+    const controller = new AbortController(); controller.abort()
+    await expect(chunks(adapter({ baseURL: http.url }).stream(options({ signal: controller.signal })))).rejects.toMatchObject({ code: 'ABORTED' })
+    expect(http.requests).toEqual([])
+  })
+
+  it('classifies a transport failure', async () => {
+    vi.stubGlobal('fetch', async () => { throw new TypeError('network down') })
+    await expect(chunks(adapter().stream(options()))).rejects.toMatchObject({ code: 'TRANSPORT' })
+  })
+
+  it('preserves the transport failure when a provider error callback rejects', async () => {
+    vi.stubGlobal('fetch', async () => new Response('Unauthorized', { status: 401 }))
+    const llm = new DeepSeekAdapter({
+      options: () => Messages.resolveAdapterOptions({}),
+      resolveAuth: () => Promise.resolve({ headers: { 'x-api-key': 'fixture-key' },
+        onRequestError: async () => { throw new Error('credential storage unavailable') },
+      }),
+      resolveUserId: () => 'fixture-user' as import('@deepseek-ai/dsh-anonymous-user-id').AnonymousUserId,
+      prepareExtensions,
     })
-    const adapter = adapterOf({
-      baseURL: 'https://example.invalid',
-      streamIdleTimeoutMs: 100,
-    })
-    try {
-      const chunks: string[] = []
-      const drain = (async () => {
-        for await (const chunk of adapter.stream({ provider: 'deepseek-official', model: 'm', messages: [] })) {
-          chunks.push(chunk.type)
-        }
-      })()
-      await vi.advanceTimersByTimeAsync(75)
-      await vi.advanceTimersByTimeAsync(75)
-      await vi.advanceTimersByTimeAsync(75)
-      await expect(drain).resolves.toBeUndefined()
-      expect(chunks).toEqual(['block-start', 'text-delta', 'block-end', 'usage', 'finish'])
-    } finally {
-      fetchSpy.mockRestore()
-    }
+    await expect(chunks(llm.stream(options()))).rejects.toMatchObject({ code: 'AUTH', failure: { status: 401 } })
+  })
+
+  it('rejects a successful response with no readable body', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 200 }))
+    await expect(chunks(adapter().stream(options()))).rejects.toMatchObject({ code: 'EMPTY_RESPONSE' })
   })
 })
 
-describe('plugin registration and config', () => {
-  it('defaults to Messages and resolves the selected protocol endpoint without rewriting overrides', () => {
-    expect(resolveAdapterOptions({})).toMatchObject({ protocol: 'messages', baseURL: 'https://api.deepseek.com/anthropic' })
-    expect(resolveAdapterOptions({ protocol: 'chat-completions' })).toMatchObject({ protocol: 'chat-completions', baseURL: 'https://api.deepseek.com' })
-    expect(resolveAdapterOptions({ protocol: 'messages' })).toMatchObject({ protocol: 'messages', baseURL: 'https://api.deepseek.com/anthropic' })
-    for (const baseURL of ['https://gateway.example/custom/v1', 'https://gateway.example/v1/messages']) {
-      expect(resolveAdapterOptions({ protocol: 'messages', baseURL }).baseURL).toBe(baseURL)
-    }
-    expect(() => resolveAdapterOptions({ protocol: 'responses' } as unknown as LlmDeepSeek.Config)).toThrow(/protocol/)
-  })
-
-  it('keeps wire helpers off the package root', () => {
-    for (const helper of [
-      'httpErrorCode',
-      'serializeMessages',
-      'serializeRequest',
-      'DONE',
-      'parseSse',
-      'mapFinishReason',
-      'mapUsage',
-      'translate',
-    ]) expect(LlmDeepSeek).not.toHaveProperty(helper)
-  })
-
-  it('registers the deepseek provider and unregisters on dispose (HMR safety)', async () => {
-    const server = await mockServer([])
-    const ctx = new Context()
-    await ctx.plugin(LlmRuntime)
-    const fiber = await ctx.plugin(LlmDeepSeek, {
-      protocol: 'chat-completions',
-      baseURL: server.url,
+describe('Cordis provider composition', () => {
+  it('declares the replacement immediately after the last baseline tool is removed', async () => {
+    const { ctx, http } = await boot()
+    const baseline = { name: 'old_tool', description: 'Old tool', parameters: {} }
+    const added = { name: 'new_tool', description: 'New tool', parameters: {} }
+    const update = createDeveloperMessage({ source: { kind: 'tool-registry' }, content: [
+      { type: 'tool-removal', toolName: baseline.name }, { type: 'tool-addition', toolName: added.name },
+    ] })
+    const request = options({ model: 'deepseek-flash', messages: [user(), update], tools: [added],
+      toolHistory: { tools: [baseline], updates: [{ messageId: update.id, additions: [added] }] },
     })
-    expect(ctx.llm.listProviders()).toEqual([{ id: 'deepseek-official', name: 'DeepSeek' }])
-    expect(ctx.llm.listConfigurableProviders()).toEqual([{
-      provider: 'deepseek-official',
-      displayName: 'DeepSeek',
-      settingsNs: 'llm-deepseek',
-      settingsPath: [],
-    }])
+    const saved = JSON.stringify(request)
+    const response = await assemble(ctx.llm.stream(request), 'deepseek-flash')
+    expect(response.assembler.finish.kind).toBe('stop')
+    expect(http.requests[0]?.body.tools).toEqual([
+      { name: added.name, description: added.description, input_schema: {} },
+    ])
+    expect(http.requests[0]?.body.messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: 'hello' }] },
+    ])
+    expect(JSON.stringify(request)).toBe(saved)
+  })
+
+  it('resolves an attachment service loaded after the adapter and maps its read-only path', async () => {
+    const http = await endpoint()
+    const { ctx, home } = await context()
+    vi.stubEnv('DEEPSEEK_API_KEY', 'test-key')
+    await ctx.plugin(LlmRuntime)
+    await ctx.plugin(Messages, { baseURL: http.url })
+    const model = 'deepseek-flash'
+    const price = () => ctx.llm.imageRequestPricing('deepseek-official', model)!
+    const dummy = { attachmentId: brandString<AttachmentId>(`sha256:${'a'.repeat(64)}`), width: 1, height: 1, bytes: 3, mediaType: 'image/png' as const }
+    expect(price().priceImages([{ type: 'image', attachment: dummy }])[0]?.text).toBeDefined()
+    await ctx.plugin(LocalAttachments, { dshHome: home })
+    const attachment = await ctx.attachments.saveImage({ data: await readFile(new URL('fixtures/red.png', import.meta.url)), mediaType: 'image/png' })
+    expect(price().priceImages([{ type: 'image', attachment }])[0]?.text).not.toContain('/mounted/image.png')
+    class MappedFiles extends Service {
+      constructor(context: Context) { super(context, 'fs') }
+      processPathFromHostPath(_path: string) { return '/mounted/image.png' }
+    }
+    await ctx.plugin(MappedFiles)
+    const message = user()
+    await chunks(ctx.llm.stream(options({ model, messages: [{ ...message, content: [...message.content, { type: 'image', attachment }] }] })))
+    expect(JSON.stringify(http.requests[0]?.body)).toContain('/mounted/image.png')
+    expect(price().priceImages([{ type: 'image', attachment }])[0]?.text).toContain('/mounted/image.png')
+  })
+
+  async function boot(...args: Parameters<typeof server>) {
+    const http = await endpoint(...args)
+    const { ctx, home } = await context()
+    vi.stubEnv('DEEPSEEK_API_KEY', '')
+    await writeFile(join(home, '.credentials.yaml'), 'version: 1\nrefs:\n  DEEPSEEK_API_KEY: stored-key\n', { mode: 0o600 })
+    const template = await readFile(new URL('fixtures/cordis.yml', import.meta.url), 'utf8')
+    await writeFile(join(home, 'cordis.yml'), template.replaceAll('{{endpoint}}', JSON.stringify(http.url)).replaceAll('{{credentials}}', JSON.stringify(join(home, '.credentials.yaml'))))
+    ctx.baseUrl = pathToFileURL(home).href + '/'
+    await ctx.plugin(Loader)
+    ctx.loader.builtins.include = Include
+    const modules = new Map<string, unknown>([
+      ['@deepseek-ai/dsh-llm', LlmRuntime], ['@deepseek-ai/dsh-llm-deepseek-api-key', Messages], ['@deepseek-ai/dsh-llm-deepseek-account', AccountProvider],
+      ['@deepseek-ai/dsh-credentials-local', LocalCredentials],
+      ['@deepseek-ai/dsh-agent', AgentRegistry], ['@deepseek-ai/dsh-agent-loop', AgentLoop],
+      ['@deepseek-ai/dsh-session', SessionStore], ['@deepseek-ai/dsh-session-projection', SessionProjectionRegistry],
+      ['@deepseek-ai/dsh-system-prompt', SystemPrompt], ['@deepseek-ai/dsh-tools', ToolRuntime],
+      ['@deepseek-ai/dsh-tool-executor-native', NativeToolExecutor],
+    ])
+    // The importer supplies source modules while Loader still owns configuration and effects.
+    for (const name of modules.keys()) {
+      const directory = join(home, 'node_modules', name)
+      await mkdir(directory, { recursive: true })
+      await writeFile(join(directory, 'package.json'), JSON.stringify({ name, version: '0.1.3-alpha.1', type: 'module' }))
+    }
+    ctx.loader.internal = sourceModuleLoader(async (name) => {
+      if (!modules.has(name)) throw new Error(`unexpected module ${name}`)
+      return modules.get(name)
+    })
+    await profileComposition(ctx, home, join(home, 'cordis.yml'))
+    return { ctx, http }
+  }
+
+  it.each(['deepseek-account', 'deepseek-official'].flatMap(provider => [
+    { provider, body: JSON.stringify({ error: { type: 'authentication_error', message: 'API key is invalid' } }) },
+    { provider, body: JSON.stringify({ error: { message: 'Authentication Fails (invalid dsh token)' } }) },
+    { provider, body: 'Unauthorized' },
+    { provider, body: '' },
+  ]))('handles $provider HTTP 401 independently of the response body ($body)', async ({ provider, body }) => {
+    const { ctx } = await boot((response) => {
+      response.writeHead(401, { 'content-type': 'application/json' })
+      response.end(body)
+    })
+    const rejectToken = vi.fn(async (_token: string) => {})
+    ctx.provide('deepseekAccount', { resolveToken: async (_url: string): Promise<string | undefined> => 'fixture-token',
+      rejectToken: (token: string): Promise<void> => rejectToken(token) } as DeepSeekAccount)
+    expect((await chunks(ctx.llm.stream(options({ provider })))).at(-1)).toMatchObject({
+      type: 'finish', reason: { kind: 'error', failure: { code: provider === 'deepseek-account' ? 'ACCOUNT_TOKEN_INVALID' : 'AUTH' } },
+    })
+    expect(rejectToken.mock.calls).toEqual(provider === 'deepseek-account' ? [['fixture-token']] : [])
+  })
+
+  it('reports the request token when credentials change before a 401 response', async () => {
+    let token = 'first-login'
+    const { ctx } = await boot((response) => {
+      token = 'replacement-login'
+      response.writeHead(401)
+      response.end('Unauthorized')
+    })
+    const rejectToken = vi.fn(async (_token: string) => {})
+    ctx.provide('deepseekAccount', { resolveToken: async (_url: string): Promise<string | undefined> => token,
+      rejectToken: (value: string): Promise<void> => rejectToken(value) } as DeepSeekAccount)
+    await chunks(ctx.llm.stream(options({ provider: 'deepseek-account' })))
+    expect(token).toBe('replacement-login')
+    expect(rejectToken).toHaveBeenCalledExactlyOnceWith('first-login')
+  })
+
+  it('finishes the active account turn when rejected credentials publish sign-out', async () => {
+    const { ctx } = await boot((response) => {
+      response.writeHead(401)
+      response.end(JSON.stringify({ error: { message: 'Authentication Fails (invalid dsh token)' } }))
+    })
+    ctx.provide('deepseekAccount', { resolveToken: async (_url: string): Promise<string | undefined> => 'fixture-token',
+      rejectToken: async (_token: string): Promise<void> => { ctx.emit('deepseek-account/signed-out') } } as DeepSeekAccount)
+    installAccountTaskCancellation(ctx)
+    const agent = await ctx.agentLoop.create(brandString<SessionId>('inference-account-expiry'), { provider: 'deepseek-account', model: MODEL })
+    agent.followup(user('hello'))
+    await agent.whenIdle()
+    expect(agent.session.snapshotEvents().at(-1)?.data).toMatchObject({
+      reason: { kind: 'aborted', reason: { kind: 'hook', reason: 'deepseek-account/signed-out' } },
+    })
+  })
+
+  it('preserves the inference error when rejected credential removal fails', async () => {
+    const { ctx } = await boot((response) => {
+      response.writeHead(401)
+      response.end(JSON.stringify({ error: { message: 'Authentication Fails (invalid dsh token)' } }))
+    })
+    ctx.provide('deepseekAccount', { resolveToken: async (_url: string): Promise<string | undefined> => 'fixture-token',
+      rejectToken: async (_token: string): Promise<void> => { throw new Error('credential storage unavailable') } } as DeepSeekAccount)
+    expect((await chunks(ctx.llm.stream(options({ provider: 'deepseek-account' })))).at(-1)).toMatchObject({
+      type: 'finish', reason: { kind: 'error', failure: { code: 'ACCOUNT_TOKEN_INVALID' } },
+    })
+  })
+
+  it('serves the account listing through the Loader composition and refuses models this build cannot serve', async () => {
+    const { ctx, http } = await boot(undefined, { data: [
+      {
+        id: 'deepseek-flash', name: 'DeepSeek-V4.1-Flash', context_window: 1_048_576, max_output_tokens: 100_000,
+        input_modalities: ['text', 'image'], output_modalities: ['text'],
+        api_capabilities: { anthropic_messages: { system_prompt_update: 'in-history' } },
+      },
+      {
+        id: 'deepseek-v5', name: 'DeepSeek-V5', api_capabilities: { anthropic_messages: {} },
+        client_requirements: { 'deepseek-harness': { min_version: '99.0.0' } },
+      },
+    ] })
+    ctx.provide('deepseekAccount', { resolveToken: async (_url: string): Promise<string | undefined> => 'fixture-token',
+      rejectToken: async (_token: string): Promise<void> => {} } as DeepSeekAccount)
+    expect((await ctx.llm.listModels('deepseek-account')).map(model => [model.id, model.name])).toEqual([['deepseek-flash', 'DeepSeek-V4.1-Flash']])
+    await expect(ctx.llm.prepareCall({ provider: 'deepseek-account', model: 'deepseek-v5' }))
+      .rejects.toMatchObject({ code: 'CLIENT_UPGRADE_REQUIRED' })
+    await assemble(ctx.llm.stream(options({ provider: 'deepseek-account', model: 'deepseek-flash' })), 'deepseek-flash')
+    expect(http.requests.map(request => [request.path, request.body.max_tokens])).toEqual([['/anthropic/v1/messages', 100_000]])
+  })
+
+  it('does not remove account credentials for HTTP 403', async () => {
+    const { ctx } = await boot((response) => {
+      response.writeHead(403)
+      response.end(JSON.stringify({ error: { type: 'authentication_error', message: 'API key is invalid' } }))
+    })
+    const rejectToken = vi.fn(async (_token: string) => {})
+    ctx.provide('deepseekAccount', { resolveToken: async (_url: string): Promise<string | undefined> => 'fixture-token',
+      rejectToken: (token: string): Promise<void> => rejectToken(token) } as DeepSeekAccount)
+    expect((await chunks(ctx.llm.stream(options({ provider: 'deepseek-account' })))).at(-1)).toMatchObject({
+      type: 'finish', reason: { kind: 'error', failure: { code: 'AUTH' } },
+    })
+    expect(rejectToken).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { model: MODEL, inHistory: false },
+    { model: MODEL, inHistory: true },
+    { model: 'deepseek-flash', inHistory: true },
+  ])('updates, clears and restores prompts across continued and resumed sessions, model=$model in-history=$inHistory', async ({ model, inHistory }) => {
+    const { ctx, http } = await boot()
+    if (inHistory && model === MODEL) await ctx.settings.update(Messages.name, { models: [{ id: model, systemPromptUpdate: 'in-history' }] })
+    let prompt = 'first prompt'
+    ctx.on('system-prompt/assemble', async (_assembly, _context, next) => ({
+      ...await next(), sections: [{ name: 'test', text: prompt, order: 0 }],
+    }))
+    const agentOptions = { provider: 'deepseek-official', model }
+    const agent = await ctx.agentLoop.create(brandString<SessionId>('prompt-update'), agentOptions)
+    await send(agent, 'first')
+    prompt = 'second prompt'
+    await send(agent, 'second')
+    const count = agent.session.snapshotEvents().filter(event => event.type === 'system/message').length
+    await send(agent, 'unchanged')
+    expect(agent.session.snapshotEvents().filter(event => event.type === 'system/message')).toHaveLength(count)
+    prompt = ''
+    await send(agent, 'clear')
+    const { agent: resumed } = await ctx.agents.create({ sessionId: brandString<SessionId>('prompt-resume'), agentOptions,
+      seed: [...agent.session.snapshotEvents()] })
+    await send(resumed, 'resume cleared')
+    prompt = 'restored prompt'
+    await send(resumed, 'restore')
+    expect(http.requests.map(request => request.body.system)).toEqual(inHistory
+      ? ['first prompt', 'first prompt', 'first prompt', undefined, undefined, undefined]
+      : ['first prompt', 'second prompt', 'second prompt', undefined, undefined, 'restored prompt'])
+    for (const [index, request] of http.requests.entries()) {
+      const messages = request.body.messages as { role: string; content: unknown[] }[]
+      expect(messages.filter(message => message.role === 'assistant')).toHaveLength(index)
+      expect(messages.filter(message => message.role === 'system').map(message => message.content)).toEqual(
+        !inHistory ? [] : index === 1 || index === 2 ? [[{ type: 'text', text: 'second prompt' }]]
+          : index === 5 ? [[{ type: 'text', text: 'restored prompt' }]] : [],
+      )
+      expect(JSON.stringify(messages.filter(message => message.role !== 'system'))).not.toMatch(/first prompt|second prompt|restored prompt/)
+    }
+    expect(resumed.session.requestContext()?.systemPromptUpdate).toBe(inHistory ? 'in-history' : undefined)
+  })
+
+  it.each([false, true])('continues and resumes sessions after a model capability change, in-history=%s', async (inHistory) => {
+    const { ctx, http } = await boot()
+    await ctx.settings.update(Messages.name, { baseURL: http.url, models: [{ id: MODEL, systemPromptUpdate: 'in-history' }] })
+    let prompt = 'old prompt'
+    ctx.on('system-prompt/assemble', async (_assembly, _context, next) => ({
+      ...await next(), sections: [{ name: 'test', text: prompt, order: 0 }],
+    }))
+    const agentOptions = { provider: 'deepseek-official', model: MODEL }
+    const agent = await ctx.agentLoop.create(brandString<SessionId>('capability-switch'), agentOptions)
+    await send(agent, 'first')
+    prompt = 'current prompt'
+    await send(agent, 'second')
+    expect((http.requests[1]?.body.messages as { role: string }[]).filter(message => message.role === 'system')).toHaveLength(1)
+    const seed = [...agent.session.snapshotEvents()]
+    const saved = JSON.stringify(seed)
+    await ctx.settings.update(Messages.name, { models: [{ id: MODEL, ...inHistory ? { systemPromptUpdate: 'in-history' } : {} }] })
+    await send(agent, 'switch')
+    const { agent: resumed } = await ctx.agents.create({ sessionId: brandString<SessionId>('switch-resume'), agentOptions: agentOptions, seed })
+    await send(resumed, 'resume')
+    for (const request of http.requests.slice(2)) {
+      expect(request.path).toBe('/anthropic/v1/messages')
+      expect(request.body.system).toBe(inHistory ? 'old prompt' : 'current prompt')
+      const messages = request.body.messages as { role: string }[]
+      expect(messages.filter(message => message.role === 'assistant')).toHaveLength(2)
+      expect(messages.filter(message => message.role === 'system')).toHaveLength(inHistory ? 1 : 0)
+      expect(JSON.stringify(messages.filter(message => message.role !== 'system'))).not.toMatch(/old prompt|current prompt/)
+    }
+    expect(JSON.stringify(seed)).toBe(saved)
+    expect(agent.session.deriveMessages().filter(message => message.role === 'system')).toHaveLength(inHistory ? 2 : 1)
+    expect(resumed.session.deriveMessages().filter(message => message.role === 'system')).toHaveLength(inHistory ? 2 : 1)
+  })
+
+  it('maps multiple system snapshots on direct compaction calls to the latest prompt', async () => {
+    const { ctx, http } = await boot()
+    const history = [createSystemMessage('old'), user(),
+      createAssistantMessage({ content: [{ type: 'text', text: 'OK' }], source: { provider: 'deepseek-official', model: MODEL } }),
+      createSystemMessage('current'), user('summarize')]
+    const saved = JSON.stringify(history)
+    const response = await assemble(ctx.llm.stream(options({ messages: history, purpose: 'compaction' })))
+    expect(response.assembler.finish.kind).toBe('stop')
+    expect(http.requests[0]?.body.system).toBe('current')
+    expect((http.requests[0]?.body.messages as { role: string }[]).map(message => message.role)).toEqual(['user', 'assistant', 'user'])
+    expect(JSON.stringify(history)).toBe(saved)
+  })
+
+  it('continues a recorded tool turn with a warning when its native replay version is unknown', async () => {
+    const { ctx, http } = await boot()
+    const warnings: unknown[][] = []
+    ctx.logger.exporter({ levels: { default: LoggerLevel.WARN }, export: (message) => { if (message.type === 'warn') warnings.push(message.args) } })
+    const fixture = await readFile(new URL('../../../../snapshots/session/deepseek-messages-degraded-replay/session.v2.jsonl', import.meta.url), 'utf8')
+    const records = fixture.trim().split('\n').map(line => JSON.parse(line) as { type: string; data: { message?: Message } })
+    const assistant = records.find(record => record.type === 'assistant/message')!.data.message!
+    if (assistant.source.kind === 'model') assistant.source.provider = 'deepseek-official'
+    // The released v2 row still wraps its tool result inside a user message.
+    const released = object(records.find(record => record.type === 'tool/result')!.data.message)
+    if (!Array.isArray(released.content)) throw new Error('fixture lacks released tool content')
+    const releasedBlock = object(released.content[0])
+    if (typeof releasedBlock.toolCallId !== 'string' || !Array.isArray(releasedBlock.content)) {
+      throw new Error('fixture lacks released tool result')
+    }
+    const content = releasedBlock.content.map((value) => {
+      const block = object(value)
+      if (block.type !== 'text' || typeof block.text !== 'string') throw new Error('fixture tool result must contain text')
+      return { type: 'text' as const, text: block.text }
+    })
+    const result = createToolResultMessage({
+      callId: brandString<ToolCallId>(releasedBlock.toolCallId), content, isError: releasedBlock.isError === true,
+    })
+    const saved = JSON.stringify([assistant, result])
+    const response = await assemble(ctx.llm.stream(options({ messages: [user(), assistant, result] })))
+    expect(response.assembler.finish.kind).toBe('stop')
+    expect((await assemble(ctx.llm.stream(options({ messages: [user(), assistant, result] })))).assembler.finish.kind).toBe('stop')
+    expect(warnings).toEqual([[`llm-deepseek: unusable Messages replay state on assistant history for route "deepseek-official/${MODEL}"; sending provider-neutral content (DeepSeek Messages replay: unsupported kind or version)`]])
+    expect(http.requests).toHaveLength(2)
+    expect(http.requests[0]?.body.messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: 'hello' }] },
+      { role: 'assistant', content: [
+        { type: 'thinking', thinking: 'The user wants me to run a simple bash command and then reply with "DONE".' },
+        { type: 'tool_use', id: 'call_00_fkbBRJsUrGKd1pWVc4Gn8233', name: 'bash', input: { command: 'echo TERMINAL_OK', description: 'Echo TERMINAL_OK to verify terminal access' } },
+      ] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call_00_fkbBRJsUrGKd1pWVc4Gn8233', content: [{ type: 'text', text: 'TERMINAL_OK\n' }], is_error: false }] },
+    ])
+    expect(JSON.stringify([assistant, result])).toBe(saved)
+  })
+
+  it('loads one provider from YAML, rotates settings and credentials, then removes disposed registrations', async () => {
+    const { ctx, http } = await boot()
+    expect(ctx.llm.listProviders().map(provider => provider.id)).toEqual(['deepseek-official', 'deepseek-account'])
+    expect((await assemble(ctx.llm.stream(options()))).assembler.finish.kind).toBe('stop')
+    expect(http.requests[0]?.headers['x-api-key']).toBe('stored-key')
+    const second = await endpoint()
+    await ctx.settings.update(Messages.name, { baseURL: second.url, maxTokens: 51, retryPolicy: { mode: 'always' } })
+    await ctx.credentials.set(credentialRef('DEEPSEEK_API_KEY'), 'rotated')
+    await chunks(ctx.llm.stream(options()))
+    expect(second.requests[0]).toMatchObject({ headers: { 'x-api-key': 'rotated' }, body: { max_tokens: 51 } })
+    await ctx.settings.update(Messages.name, { models: [{ id: 'duplicate' }, { id: 'duplicate' }], baseURL: http.url })
+    const refused: unknown = (await chunks(ctx.llm.stream(options()))).find(chunk => chunk.type === 'finish')
+    expect(JSON.stringify(refused)).toContain('duplicate catalog model')
+    expect(second.requests).toHaveLength(1)
+    expect(http.requests).toHaveLength(1)
+    await ctx.settings.update(Messages.name, { models: [{ id: MODEL }], baseURL: http.url })
+    await chunks(ctx.llm.stream(options()))
+    expect(http.requests).toHaveLength(2)
+    const llm = ctx.llm
+    await ctx.fiber.dispose()
+    expect(llm.listProviders()).toEqual([])
+    expect(llm.listConfigurableProviders()).toEqual([])
+  })
+
+  it('uses environment credentials and reports missing or malformed keys without network access', async () => {
+    const http = await endpoint()
+    const { ctx } = await context()
+    vi.stubEnv('DEEPSEEK_BASE_URL', http.url)
+    vi.stubEnv('DEEPSEEK_API_KEY', 'env-key')
+    await ctx.plugin(LlmRuntime)
+    const fiber = ctx.plugin(Messages)
+    await fiber
+    await chunks(ctx.llm.stream(options()))
+    expect(http.requests[0]?.headers['x-api-key']).toBe('env-key')
+    vi.stubEnv('DEEPSEEK_API_KEY', '')
+    expect((await assemble(ctx.llm.stream(options()))).assembler.finish).toMatchObject({ kind: 'error', failure: { code: 'MISSING_CREDENTIAL' } })
+    vi.stubEnv('DEEPSEEK_API_KEY', 'bad\nkey')
+    expect((await assemble(ctx.llm.stream(options()))).assembler.finish).toMatchObject({ kind: 'error', failure: { code: 'INVALID_CREDENTIAL' } })
     await fiber.dispose()
     expect(ctx.llm.listProviders()).toEqual([])
+<<<<<<< HEAD
     expect(ctx.llm.listConfigurableProviders()).toEqual([])
   })
 
@@ -2462,5 +2374,37 @@ describe('plugin registration and config', () => {
       retryPolicy: { mode: 'normal', maxRetries: -1 },
     })).rejects.toThrow(/retryPolicy/)
     expect(ctx.llm.listProviders()).toEqual([])
+=======
+>>>>>>> 39163dd30f703a79079e2d2446545cff3c453738
   })
+})
+
+it('rejects invalid catalog context windows at the options resolver', () => {
+  expect(() => Messages.resolveAdapterOptions({ models: [{ id: 'invalid-window', contextWindow: 0 }] })).toThrow('contextWindow must be a positive integer')
+})
+
+
+it.each([
+  ['https://api.deepseek.com', 'account-token'],
+  ['https://custom.example.test', 'ambient-key'],
+] as const)('selects account or API-key credentials from the actual endpoint %s', async (baseURL, expected) => {
+  vi.stubEnv('DEEPSEEK_API_KEY', 'ambient-key')
+  const { ctx } = await context()
+  // This consumer uses only resolveToken; the real provider owns origin validation in its own suite.
+  ctx.provide('deepseekAccount', {
+    resolveToken: (url: string) => Promise.resolve(url === 'https://api.deepseek.com' ? 'account-token' : undefined),
+  } as DeepSeekAccount)
+  await ctx.plugin(LlmRuntime)
+  await ctx.plugin(expected === 'account-token' ? AccountProvider : Messages, { baseURL })
+  const request = vi.fn<typeof fetch>((_input, init) => {
+    const headers = new Headers(init?.headers)
+    expect(headers.has('authorization')).toBe(false)
+    expect(headers.get('x-api-key')).toBe(expected === 'account-token' ? null : expected)
+    expect(headers.get('x-dsh-auth-token')).toBe(expected === 'account-token' ? expected : null)
+    expect(init?.redirect).toBe('error')
+    return Promise.resolve(new Response(sse(textEvents), { status: 200 }))
+  })
+  vi.stubGlobal('fetch', request)
+  await assemble(ctx.llm.stream(options({ provider: expected === 'account-token' ? 'deepseek-account' : 'deepseek-official' })))
+  expect(request).toHaveBeenCalledOnce()
 })
