@@ -1,0 +1,15 @@
+{
+  "estado": "CLOSED",
+  "sha": "0d844808d8a298724940975b584128affe6491d1",
+  "autor": "Sesión principal (FaberLoom E3)",
+  "revisor": "Sesión Code Reviewer independiente",
+  "veredicto": "PASS",
+  "aprobador": "CEO (Álvaro) — reencuadre y excepciones de E3, 2-dic-2026",
+  "aprobadorCierre": "CEO (Álvaro), instrucción de cierre de E3",
+  "retroceso": "git revert 0d844808d8a298724940975b584128affe6491d1; no hay migración de datos ni despliegue.",
+  "ola": "W3.5",
+  "observacion": "P13 con seis zonas y seis variantes de pieza, proyección desde datos reales del tablero y Decidir fijo. Revisión independiente: NEEDS_WORK porque la pantalla cableada pedía una confirmación y aprobar costaba dos clics; corregido a un gesto y PASS.",
+  "controlPositivo": "case-p13 y case-p13.client en 0; las seis zonas, el desglose 320/200/120 con su fuente, la certeza y el pie; aprobar ejecuta boardApprove una vez con versión, hash y rowVersion; Historial y Dibujo no tapan Decidir.",
+  "controlNegativo": "Un dato ausente imprime «no disponible» con su hueco y nunca 0; una fecha no se inventa; un ítem ajeno se deniega; un panel abierto no empuja ni tapa el pie; no hay un segundo botón relleno.",
+  "limitaciones": "La certeza real no tiene productor y queda null con hueco. Las otras cinco variantes se prueban por discriminante y estado vacío, no con contenido real. CA-30 cierra en E7. Quedan capturas de las seis variantes a zoom 200 % y la aprobación visual de Astra."
+}

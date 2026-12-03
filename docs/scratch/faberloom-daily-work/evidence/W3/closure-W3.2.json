@@ -1,0 +1,15 @@
+{
+  "estado": "CLOSED",
+  "sha": "0d844808d8a298724940975b584128affe6491d1",
+  "autor": "Sesión principal (FaberLoom E3)",
+  "revisor": "Sesión Code Reviewer independiente",
+  "veredicto": "PASS",
+  "aprobador": "CEO (Álvaro) — reencuadre y excepciones de E3, 2-dic-2026",
+  "aprobadorCierre": "CEO (Álvaro), instrucción de cierre de E3",
+  "retroceso": "git revert 0d844808d8a298724940975b584128affe6491d1; no hay migración de datos ni despliegue.",
+  "ola": "W3.2",
+  "observacion": "Menús ⋯, Vista y filtro, navegación plegable y volumen. Revisión independiente: NEEDS_WORK en encabezado del hilo, ancho de barra, foco al ejecutar y salir de un menú, y conteo de filas; las cuatro corregidas y PASS. La barra expandida quedó en 224 px con sus pruebas de geometría verdes.",
+  "controlPositivo": "menus-v3, view-filter-v3, queue-volume, registration, ui-layout y mesa-dedup en 0; 12 filas de tarjeta con sus conteos y dos divisores; 8 filas de correo con divisor y nota D6; 5 de espacio; popover de 420 px; cola de 60 en 60 sobre 2104.",
+  "controlNegativo": "Ningún menú agrega una fila sin nombre; una fila bloqueada no ejecuta; el foco vuelve al disparador al ejecutar y al salir con Tab; quitar un filtro conserva la vista; el encabezado del hilo no tiene un tercer control.",
+  "limitaciones": "V3_07 dice 13 filas y V3_01 enumera 12; se implementan las 12 enumeradas y la contradicción queda escrita. Las capturas de menú y vista son del arnés. La etiqueta de la acción de tarjeta es «Revisar» para todas. verify-client-ui-i18n sigue rojo por copy previo en panels.tsx."
+}

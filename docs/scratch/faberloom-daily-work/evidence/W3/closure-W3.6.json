@@ -1,0 +1,15 @@
+{
+  "estado": "CLOSED",
+  "sha": "0d844808d8a298724940975b584128affe6491d1",
+  "autor": "Sesión principal (FaberLoom E3)",
+  "revisor": "Sesión Code Reviewer independiente",
+  "veredicto": "PASS",
+  "aprobador": "CEO (Álvaro) — reencuadre y excepciones de E3, 2-dic-2026",
+  "aprobadorCierre": "CEO (Álvaro), instrucción de cierre de E3",
+  "retroceso": "git revert 0d844808d8a298724940975b584128affe6491d1; no hay migración de datos ni despliegue.",
+  "ola": "W3.6",
+  "observacion": "Los siete lienzos fuera del alcance original. F05, F09, F18 y F27 quedaron construidos y cableados; F07, F26 y N1 quedan como dependencia firmada con dueño y ola, sin dibujar un control cuyo servidor no existe. Revisión independiente: NEEDS_WORK porque un segundo guardado del recordatorio usaba una versión vieja; corregido y re-revisado.",
+  "controlPositivo": "reminder-v3, workspace-batch-v3, review-together-v3, create-from-entry-v3, w36-remotes y las cuatro suites de UI en 0; el recordatorio guarda con versión y el segundo guardado usa la version devuelta; la revisión conjunta no tiene «Aprobar todo»; el lote devuelve resultado por fila; crear desde una entrada no duplica.",
+  "controlNegativo": "Un pedido suspendido no abre el selector; Esc no guarda; un aviso sin confirmar no pasa; una fila en conflicto no se envía; una fila ajena no aparece; un doble envío crea una sola fila; una fuente sin referencia no inventa identidad.",
+  "limitaciones": "F07 (E6), F26 (E7) y N1 (E5) son dependencias firmadas, no construidas. El catálogo Cordis no se regeneró. La Mesa se ejercita en jsdom con dobles, no contra dsh web. Contraste, zoom 200 % y cobertura por archivo no se corrieron. Astra no se ejecutó."
+}

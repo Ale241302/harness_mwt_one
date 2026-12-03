@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "aa438c8a4731398bc66a67d73e2bd9eda3ee29b6",
+  "revision": "0d844808d8a298724940975b584128affe6491d1",
   "entrega": "E3",
   "generated_from": [
     "00_plan_v2.2/ANEXO_B_PRUEBAS_Y_CASOS_v2.2.md §1",
@@ -258,7 +258,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/menus-v3.client.spec.tsx",
       "negativo": "un tercer clic para ajustar falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -270,7 +270,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/menus-v3.client.spec.tsx",
       "negativo": "un control fijo por fila falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -282,7 +282,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/view-filter-v3.client.spec.tsx",
       "negativo": "un panel que reduzca el elemento por debajo del 70 % falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -294,7 +294,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/drafts.client.spec.ts",
       "negativo": "un borrador que se pierda al remontar falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -306,7 +306,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/menus-v3.client.spec.tsx",
       "negativo": "un recorrido que exceda el presupuesto falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -318,7 +318,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/queue-volume.client.spec.tsx",
       "negativo": "una cola que bloquee la pantalla o no cargue el siguiente bloque falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -330,7 +330,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/menus-v3.client.spec.tsx",
       "negativo": "un Deshacer que aplique sobre una versión cambiada sin comparar falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -342,7 +342,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/view-filter-v3.client.spec.tsx",
       "negativo": "un filtro que pierda el foco falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -354,7 +354,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/menus-v3.client.spec.tsx",
       "negativo": "una conversación en otra sesión falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -366,7 +366,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/menus-v3.client.spec.tsx",
       "negativo": "un menú con una acción no nombrada falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -378,7 +378,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/view-filter-v3.client.spec.tsx",
       "negativo": "un cambio de vista que pierda la tarjeta falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -390,7 +390,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/menus-v3.client.spec.tsx",
       "negativo": "volver de un caso con la navegación cambiada falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -402,7 +402,7 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/queue-volume.client.spec.tsx",
       "negativo": "una cola grande sin carga por bloques falla",
-      "estado": "no-comprobada",
+      "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
     },
     {
@@ -412,10 +412,10 @@
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Ctrl+K lleva al control canónico y autoriza antes de buscar o devolver título, fragmento, conteo o reciente",
       "propietario": "faberloom-mail",
-      "prueba": "packages/faberloom/view/tests/ctrl-k-authority.spec.ts",
+      "prueba": "packages/faberloom/access/tests/search-authority.spec.ts",
       "negativo": "una consulta sin autorización que devuelva el título falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.3.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.3-ui.md"
     },
     {
       "id": "CA-14",
@@ -424,10 +424,10 @@
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Ctrl+K alcanza cada capacidad de INVENTARIO_V1 con destino Ctrl+K, solo con acceso",
       "propietario": "faberloom-mail",
-      "prueba": "packages/faberloom/view/tests/ctrl-k-authority.spec.ts",
-      "negativo": "una capacidad sin acceso que aparezca falla",
+      "prueba": "packages/faberloom/access/tests/search-authority.spec.ts",
+      "negativo": "E3 prueba el tramo de destinos permitidos; la lista completa de Configurar cierra en E5",
       "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.3.md"
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.3-ui.md"
     },
     {
       "id": "CA-34",
@@ -437,9 +437,9 @@
       "obligacion": "Los avisos B3 completos muestran solo acciones válidas y no compiten con las tarjetas",
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/notices-v3.client.spec.tsx",
-      "negativo": "un aviso con una acción inválida falla",
+      "negativo": "E3 prueba el tramo de avisos de la Mesa; el pedido de otro espacio cierra en E6",
       "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.4.md"
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.4-ui.md"
     },
     {
       "id": "CA-36",
@@ -450,8 +450,8 @@
       "propietario": "faberloom-learning",
       "prueba": "packages/faberloom/board/tests/reassign-v3.spec.ts",
       "negativo": "dos cambios de asignado por versión fallan",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.4.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.4-ui.md"
     },
     {
       "id": "N-03",
@@ -462,8 +462,8 @@
       "propietario": "faberloom-mail",
       "prueba": "packages/faberloom/view/tests/conversation-authority.spec.ts",
       "negativo": "una conversación que use otra sesión falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.4.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.4-ui.md"
     },
     {
       "id": "CA-03",
@@ -474,8 +474,8 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/case-p13.client.spec.tsx",
       "negativo": "un botón extra relleno o aprobar en más de un clic falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5-ui.md"
     },
     {
       "id": "CA-04",
@@ -486,8 +486,8 @@
       "propietario": "faberloom-mail",
       "prueba": "packages/faberloom/view/tests/case-p13.spec.ts",
       "negativo": "una decisión sobre versión vieja falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5-ui.md"
     },
     {
       "id": "CA-11",
@@ -498,8 +498,8 @@
       "propietario": "faberloom-mail",
       "prueba": "packages/faberloom/view/tests/case-p13.spec.ts",
       "negativo": "un efecto no declarado falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5-ui.md"
     },
     {
       "id": "CA-16",
@@ -510,8 +510,8 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/case-p13.client.spec.tsx",
       "negativo": "un panel que tape Decidir falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5-ui.md"
     },
     {
       "id": "CA-37 C-2",
@@ -522,8 +522,8 @@
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/case-p13.client.spec.tsx",
       "negativo": "pintar de verde una decisión registrada falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5-ui.md"
     },
     {
       "id": "CA-30",
@@ -533,9 +533,9 @@
       "obligacion": "En teléfono la barra fija se despliega con efectos, destinatarios y si se deshace",
       "propietario": "faberloom-ui",
       "prueba": "packages/client/ui-faberloom/tests/case-p13.client.spec.tsx",
-      "negativo": "una barra que oculte efectos o destinatarios falla",
+      "negativo": "E3 prueba el tramo de la barra fija en el caso; la aceptación en teléfono cierra en E7",
       "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5.md"
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.5-ui.md"
     },
     {
       "id": "F05",
@@ -544,10 +544,10 @@
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Recordarme un pedido con fecha y hora, o bloqueado con dueño si la escritura no existe",
       "propietario": "faberloom-learning",
-      "prueba": "packages/faberloom/view/tests/reminder-v3.spec.ts",
+      "prueba": "packages/faberloom/board/tests/reminder-v3.spec.ts",
       "negativo": "un recordatorio dibujado sin escritura falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6-ui.md"
     },
     {
       "id": "F07",
@@ -568,10 +568,10 @@
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Revisión conjunta con selección y decisión fila por fila, sin Aprobar todo",
       "propietario": "faberloom-ui",
-      "prueba": "packages/client/ui-faberloom/tests/review-together.client.spec.tsx",
+      "prueba": "packages/client/ui-faberloom/tests/review-together-v3.client.spec.tsx",
       "negativo": "un Aprobar todo falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6-ui.md"
     },
     {
       "id": "F18",
@@ -580,10 +580,10 @@
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Confirmar espacios fila por fila con resultado por elemento",
       "propietario": "faberloom-learning",
-      "prueba": "packages/faberloom/view/tests/confirm-spaces-v3.spec.ts",
+      "prueba": "packages/client/ui-faberloom/tests/confirm-spaces-v3.client.spec.tsx",
       "negativo": "una confirmación en lote sin resultado por fila falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6-ui.md"
     },
     {
       "id": "F26",
@@ -604,10 +604,10 @@
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Crear pedido o espacio desde una entrada, o bloqueado con dueño si la creación no existe",
       "propietario": "faberloom-mail",
-      "prueba": "packages/faberloom/view/tests/create-from-entry-v3.spec.ts",
+      "prueba": "packages/faberloom/board/tests/create-from-entry-v3.spec.ts",
       "negativo": "una creación desde una entrada ajena falla",
-      "estado": "no-comprobada",
-      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6.md"
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6-ui.md"
     },
     {
       "id": "N1",

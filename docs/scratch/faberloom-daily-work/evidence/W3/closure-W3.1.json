@@ -1,0 +1,15 @@
+{
+  "estado": "CLOSED",
+  "sha": "0d844808d8a298724940975b584128affe6491d1",
+  "autor": "Sesión principal (FaberLoom E3)",
+  "revisor": "Sesión Code Reviewer independiente",
+  "veredicto": "PASS",
+  "aprobador": "CEO (Álvaro) — reencuadre y excepciones de E3, 2-dic-2026",
+  "aprobadorCierre": "CEO (Álvaro), instrucción de cierre de E3",
+  "retroceso": "git revert 0d844808d8a298724940975b584128affe6491d1; no hay migración de datos ni despliegue.",
+  "ola": "W3.1",
+  "observacion": "Prioridad 1-10 explicable y tres destinos de «desde tu última visita». Los quince resultados M02-M19 se reencuadraron a E4, E5 y E6 con dueño y condición, y E3 demuestra solo las cláusulas que sus superficies ejercen. Revisión independiente: NEEDS_WORK en teclado del motivo, orden incompleto no proyectado y tabla de auditoría desactualizada; las tres corregidas y PASS.",
+  "controlPositivo": "priority, mesa-e3, mesa-acceptance, priority.client, last-visit.client y mesa-order en 0; la proyección declara orderComplete/unscored y la Mesa imprime la línea; tsc host y client en 0; capturas de la Mesa claro/oscuro, 1024, 390, zoom 200 %, menú, última visita y foco.",
+  "controlNegativo": "Sin severidad no hay puntaje inventado; fuera de rango y pedido suspendido rechazan el ajuste; un espacio revocado no cuenta como resuelto; sin visita anterior no hay ceros; el campo de motivo conserva sus teclas; el orden incompleto se declara en vez de ocultar la tarjeta.",
+  "limitaciones": "M02-M19 fuera de E3 con dueño y ola en PLAN_OLAS_v1.md §9.2 y aplicabilidad.md. Las capturas son del arnés de componentes, no de la app ensamblada. La visita en modo on remoto es por proceso hasta que el board central exponga la fila. La cobertura por archivo de los .tsx nuevos no se mide en este checkout. verify-client-ui-i18n y effect-census siguen rojos por deuda previa ajena a la ola."
+}

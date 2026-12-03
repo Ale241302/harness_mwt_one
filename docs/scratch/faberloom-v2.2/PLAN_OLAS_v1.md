@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: active · Fase 0 cerrada (7 de 7) y W0.8 cerrada; E1 cerrada (W1.1–W1.8); E2 cerrada (W2.1–W2.3); E3 (W3.1) siguiente
+status: active · Fase 0 cerrada (7 de 7) y W0.8 cerrada; E1 cerrada (W1.1–W1.8); E2 cerrada (W2.1–W2.3); E3 cerrada (W3.1–W3.6)
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -871,6 +871,8 @@ La cláusula que E3 sí ejerce se prueba en `mesa-e3.spec.ts` y `mesa-acceptance
 **W3.6 · Las siete pantallas fuera del alcance original.** Objetivo: que los siete lienzos que la propuesta declara y el alcance de E1–E7 no tenía entren con contrato propio, y que el que dependa de una capacidad inexistente quede bloqueado con dueño en lugar de dibujado. Superficies: `ui-faberloom`, `view`, `notices`, `board`, `spaces`, `storage`, `routines`. Agente: `faberloom-ui` con `faberloom-learning`. Skills: `ui-ux-pro-max`, `frontend-ui-engineering`, `security-and-hardening`, `test-driven-development`. Trabajo: ficha por lienzo antes de programar; F05 recordatorio, F07 mover de espacio, F09 y F18 revisión conjunta, F26 memoria, F27 crear desde una entrada, N1 correr a mano. Pruebas: las de cada ficha, con su control negativo; el bloqueo de las que no tienen capacidad se prueba con la denegación del servidor. Evidencia: siete fichas, la matriz de dependencias, capturas de lo construido y el estado de cada bloqueada con dueño. Cierra si cada lienzo está construido con su ficha o bloqueado con dueño y firma; no cierra si se dibuja una pantalla cuyo servidor no existe.
 
 **Cierre de E3.** Todos los CA de E3, presupuesto de clics, `Ctrl+K` con autoridad, P13 si aplica, W3.6 cerrada o con sus bloqueadas firmadas, Astra y aprobación visual. No se habilita el automático.
+
+**Estado al 2-dic-2026.** `CLOSED`. W3.1 a W3.6 cerradas sobre `0d844808d8a298724940975b584128affe6491d1`; 1733 pruebas en los paquetes tocados (1729 pasan, 1 falla previa del censo de E1, 3 omitidas), `tsc` host y client en 0 y `build:lib:host` en 0. El registro E3 declara 30 requisitos demostrados y 21 no comprobados con dueño y ola; las seis actas están en `evidence/W3/closure-W3.1.json` a `closure-W3.6.json` y el acta de la entrega en `evidence/W3/CLOSE_E3.md`. La revisión independiente emitió `PASS` en las seis olas tras corregir los hallazgos. Hay 39 capturas en `evidence/W3/captures/` con consola limpia. F07, F26 y N1 quedan firmadas como dependencia de E6, E7 y E5; M02-M19 siguen repartidas por el reencuadre de W3.1. Astra y la aprobación visual del CEO quedan como paso externo de aceptación, no como deuda de código.
 
 ### 9.3 · E4 · Autonomía medida
 

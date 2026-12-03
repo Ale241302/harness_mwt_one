@@ -1,0 +1,15 @@
+{
+  "estado": "CLOSED",
+  "sha": "0d844808d8a298724940975b584128affe6491d1",
+  "autor": "Sesión principal (FaberLoom E3)",
+  "revisor": "Sesión Code Reviewer independiente",
+  "veredicto": "PASS",
+  "aprobador": "CEO (Álvaro) — reencuadre y excepciones de E3, 2-dic-2026",
+  "aprobadorCierre": "CEO (Álvaro), instrucción de cierre de E3",
+  "retroceso": "git revert 0d844808d8a298724940975b584128affe6491d1; no hay migración de datos ni despliegue.",
+  "ola": "W3.3",
+  "observacion": "Ctrl+K autoriza antes de materializar título, fragmento, conteo o recientes, y revalida al abrir y después de revocar. Revisión independiente: PASS en la primera ronda. CA-14 completa su tramo de destinos permitidos; la lista entera de Configurar cierra en E5.",
+  "controlPositivo": "search-authority, search-remotes y ctrl-k.client en 0; la misma frase en título, archivo y sesión de un espacio propio y otro ajeno solo aparece en el propio; el diálogo de 760 px con cinco grupos y el pie exacto.",
+  "controlNegativo": "Un recurso invisible no aporta texto ni suma al conteo; un materializador extranjero nunca se lee; searchOpen no amplía alcance con metadatos del navegador; una fila bloqueada conserva candado y motivo; Enter navega y nunca envía.",
+  "limitaciones": "El catálogo real INVENTARIO_V1.csv no está en el checkout; CA-14 corre sobre una lista de 13 filas con el mismo contrato y cierra en E5. La navegación lleva al panel dueño, no al ítem concreto. Las capturas son del arnés."
+}

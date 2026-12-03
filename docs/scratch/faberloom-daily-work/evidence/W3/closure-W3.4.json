@@ -1,0 +1,15 @@
+{
+  "estado": "CLOSED",
+  "sha": "0d844808d8a298724940975b584128affe6491d1",
+  "autor": "Sesión principal (FaberLoom E3)",
+  "revisor": "Sesión Code Reviewer independiente",
+  "veredicto": "PASS",
+  "aprobador": "CEO (Álvaro) — reencuadre y excepciones de E3, 2-dic-2026",
+  "aprobadorCierre": "CEO (Álvaro), instrucción de cierre de E3",
+  "retroceso": "git revert 0d844808d8a298724940975b584128affe6491d1; no hay migración de datos ni despliegue.",
+  "ola": "W3.4",
+  "observacion": "Avisos por estado, reasignación de una tarea y Conversar con la misma autoridad. Revisión independiente: NEEDS_WORK porque Conversar reabría una sesión cacheada sin revalidar y creaba una cuando el host negaba; corregido y re-revisado. CA-34 prueba el tramo E3; el pedido de otro espacio cierra en E6.",
+  "controlPositivo": "notices-v3, reassign-v3, conversation-authority y notices-v3.client en 0; las 16 formas con sus acciones válidas; una sola acción rellena por banda; la reasignación cambia solo esa tarea y una vez por versión.",
+  "controlNegativo": "Una acción inválida está ausente; «sí, mandalo» navega a Decidir y un onSend forzado no se llama; contener un incidente no existe; una fila bloqueada conserva candado y motivo; un lector sin el espacio no obtiene sesión.",
+  "limitaciones": "La banda «Lleva a Decidir» abre la Mesa, no el caso concreto, porque el aviso no lleva id de ítem. No hay capturas de las 16 bandas. CA-34 cierra en E6. El catálogo Cordis no se regeneró."
+}
