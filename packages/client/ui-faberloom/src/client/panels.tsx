@@ -42,7 +42,6 @@ import { SurfaceMenu, type SurfaceMenuEntry, type SurfaceMenuGroup } from './sur
 import { MesaFilterTags, MesaViewControl, type MesaViewOption } from './mesa-view.tsx'
 import { MesaQueue } from './mesa-queue.tsx'
 import { MesaOrderNotice } from './MesaOrderNotice.tsx'
-import { MesaGauge } from './mesa-gauge.tsx'
 import { V3NoticeBanners, type NoticeBannerLabels, type NoticeRoute } from './v3/notice-banners.tsx'
 import { CreateEntry } from './v3/create-entry.tsx'
 import type { CreateEntryInput, CreateEntryResult } from './v3/create-entry.tsx'
@@ -8811,34 +8810,44 @@ function ProposalCard(props: {
     const cardFocusPending = useRef(false)
 
     /**
-     * Open one row in the detail and remember the board view it came from, so
-     * the command that resolves it returns the reader there (W-79). The views
-     * that already read one item keep walking the queue and store no origin.
+     * Open one row's case as its own screen and remember the board view it came
+     * from, so a settled command or the back control returns the reader there
+     * (W-79). The queue, the list and the kanban all open the case the same way;
+     * "Revisar" also lands on the decision block, where the case is approved.
      * @param id - the board item to open.
+     * @param intent - the case control the gesture names; `case` is the whole screen.
      */
-    const openItem = (id: string): void => {
+    const openCase = (id: string, intent: 'decide' | 'priority' | 'agent' | 'case' = 'case'): void => {
       setSelected(id)
-      if (view === 'foco' || view === 'prioridad') { originView.current = null; return }
-      originView.current = view
-      setViewState(state => ({ ...state, view: 'prioridad' }))
+      if (view !== 'foco') {
+        originView.current = view
+        setViewState(state => ({ ...state, view: 'foco' }))
+      }
+      // The priority scale and the agent field live in the full detail, so a
+      // gesture that names them opens that detail instead of the P13 frame.
+      // Every other opening restores the frame, including reopening the item
+      // that just showed the full detail.
+      setCaseFrameOpen(intent !== 'priority' && intent !== 'agent')
+      setFocusIntent(intent)
     }
 
     /**
-     * Open a card's case and put the reader in it. The detail already renders
-     * beside the queue, so opening moves focus there instead of leaving the
-     * reader on a card whose change happened offscreen; "Revisar" lands on the
-     * decision block, where the case is approved.
+     * Open one row from any board view, including the card menu's priority and
+     * agent rows, which name a control of the case they open.
      * @param id - the board item to open.
-     * @param intent - `decide` to land on the decision block of the case.
      */
-    const openCase = (id: string, intent?: 'decide'): void => {
-      setSelected(id)
-      if (view === 'foco' || view === 'prioridad') originView.current = null
-      else {
-        originView.current = view
-        setViewState(state => ({ ...state, view: 'prioridad' }))
-      }
-      setFocusIntent(intent === 'decide' ? 'decide' : 'case')
+    const openItem = (id: string): void => { openCase(id) }
+
+    /**
+     * Leave the case for the view it came from and hand focus back to the card
+     * that opened it, so the reader never lands on the document body.
+     */
+    const closeCase = (): void => {
+      const target = originView.current ?? 'prioridad'
+      originView.current = null
+      setFocusIntent(null)
+      cardFocusPending.current = true
+      setViewState(state => ({ ...state, view: target }))
     }
 
     /**
@@ -8920,7 +8929,11 @@ function ProposalCard(props: {
     // One frame command ("Pedir cambios", "Editar") wants the draft field of the
     // full detail once it opens; the intent is spent on the next render.
     const [caseFocus, setCaseFocus] = useState(false)
-    useEffect(() => { setCaseFrameOpen(true) }, [selected])
+    useEffect(() => {
+      // A gesture that named the priority scale or the agent field keeps the
+      // full detail; any other newly opened item shows its case frame.
+      setCaseFrameOpen(focusIntent !== 'priority' && focusIntent !== 'agent')
+    }, [selected])
     useEffect(() => {
       if (caseFrameOpen || !caseFocus) return
       editRef.current?.focus()
@@ -10204,20 +10217,32 @@ function ProposalCard(props: {
       </div>
     )
 
+    // Any open layer owns focus, not only the approval dialog: an intent that
+    // resolves late must never move focus behind a discard, retry, reminder or
+    // batch panel.
+    const layerOpen = showApprove || showDiscard || showRevert || showReconcile || showRetry || showClose
+      || exitMode !== null || reminder !== null || spaceLess !== null || visitList !== null || entryOpen
+
     // Card-menu focus intents and the filter's focus return (CA-27, F06, B11).
     useEffect(() => {
       if (focusIntent === null) return
+      // Only the case screen may consume an intent: leaving it, or opening a
+      // dialog, cancels the request so a late read never steals focus elsewhere.
+      if (view !== 'foco' || layerOpen) { setFocusIntent(null); return }
       const host = detailRef.current
+      // The decision block exists only once the projection answered. Waiting
+      // keeps the gesture's destination instead of dropping it on a slow read.
+      if (host === null || (focusIntent === 'decide' && caseRead.kind !== 'ready')) return
       const target = focusIntent === 'priority'
-        ? host?.querySelector<HTMLElement>(`[aria-label="${t('mesa.priority.open')}"]`)
+        ? host.querySelector<HTMLElement>(`[aria-label="${t('mesa.priority.open')}"]`)
         : focusIntent === 'decide'
-          ? host?.querySelector<HTMLElement>('[data-case-decide]')
+          ? host.querySelector<HTMLElement>('[data-case-decide]')
           : focusIntent === 'case'
             ? host
             : agentFieldRef.current
-      ;(target ?? host)?.focus()
+      ;(target ?? host).focus()
       setFocusIntent(null)
-    }, [focusIntent, value?.id])
+    }, [focusIntent, value?.id, view, caseRead.kind, layerOpen, caseFrameOpen])
 
     useEffect(() => {
       if (!cardFocusPending.current) return
@@ -10225,7 +10250,7 @@ function ProposalCard(props: {
       const host = cardRef.current
       const target = host === null
         ? null
-        : host.querySelector<HTMLElement>('[aria-current="true"]')
+        : host.querySelector<HTMLElement>('[aria-current="true"], [aria-selected="true"]')
           ?? (host.hasAttribute('data-card-focus') ? host : host.querySelector<HTMLElement>('button'))
       target?.focus()
     })
@@ -10327,8 +10352,8 @@ function ProposalCard(props: {
     const cardMenuEntries = (row: FaberLoomBoardRow): readonly SurfaceMenuEntry[] => {
       const known = reassignMenus[row.id]
       return cardMenuEntriesOf(t, row.routineId, {
-        openPriority: () => { setFocusIntent('priority'); openItem(row.id) },
-        openAgent: () => { setFocusIntent('agent'); openItem(row.id) },
+        openPriority: () => { openCase(row.id, 'priority') },
+        openAgent: () => { openCase(row.id, 'agent') },
         archive: () => {
           void deleteBoardItem(row.id).then((result) => {
             if (!result.ok) { setMessage(result.error.message); return }
@@ -10367,27 +10392,17 @@ function ProposalCard(props: {
           onMore={() => { setRailLimit(limit => limit + RAIL_LIMIT) }}
           onSelect={(row) => { openCase(row.id) }}
           keyOf={row => row.id}
-          kindOf={row => (row.severity === 'CRITICAL' ? 'grave' : row.severity === 'HIGH' ? 'decidir' : undefined)}
-          leading={row => (
-            <MesaGauge
-              score={row.priority?.effective ?? null}
-              emptyLabel={t('mesa.gauge.empty')}
-              scoreLabel={t('mesa.gauge.score', { value: row.priority?.effective ?? 0 })}
-            />
-          )}
           body={row => (
             <>
-              <span className={styles.mesaCardTitleLine}>
-                <span className={styles.mesaSpaceChip}>{spaceName(row.spaceId)}</span>
-                <span className={styles.mesaQueueTitle}>{row.title}</span>
-              </span>
-              <span className={styles.mesaCardChips}>
+              <span className={styles.mesaCardMeta}>
+                <span className={styles.mesaSpaceName}>{spaceName(row.spaceId)}</span>
                 <span className={styles.mesaSeverity} data-severity={row.severity ?? 'none'}>{t(severityKey(row.severity))}</span>
                 {row.state === 'SUSPENDIDO'
                   ? <span className={styles.mesaSeverity} data-severity="CRITICAL">{t('mesa.suspended')}</span>
                   : null}
-                <span className={styles.mesaCardWhy}>{kickerOf(row.origin, row.accountRef, null, row.ownerId)}</span>
+                <span>{kickerOf(row.origin, row.accountRef, null, row.ownerId)}</span>
               </span>
+              <span className={styles.mesaQueueTitle}>{row.title}</span>
               {row.priority?.reason === null || row.priority?.reason === undefined
                 ? null
                 : <span className={styles.mesaCardWhy}>{row.priority.reason}</span>}
@@ -11605,6 +11620,7 @@ function ProposalCard(props: {
         key={row.id}
         type="button"
         draggable
+        aria-current={row.id === selected ? 'true' : undefined}
         title={t('mesa.card.drag')}
         onDragStart={(event) => {
           event.dataTransfer.setData('text/plain', row.id)
@@ -11770,9 +11786,8 @@ function ProposalCard(props: {
           ? (visible.length === 0
             ? emptyBlock
             : (
-              <div className={styles.mesaFoco} ref={cardRef}>
+              <div className={styles.mesaRail} ref={cardRef}>
                 {queue}
-                {shownDetail}
               </div>
             ))
           : view === 'foco'
@@ -11781,7 +11796,7 @@ function ProposalCard(props: {
               : (
                 <div className={styles.mesaFocoSingle} ref={cardRef} tabIndex={-1} data-card-focus>
                   <div className={styles.mesaBackRow}>
-                    <button className={styles.secondary} type="button" onClick={() => { showView('prioridad') }}>
+                    <button className={styles.secondary} type="button" onClick={closeCase}>
                       {t('mesa.backToQueue')}
                     </button>
                   </div>
@@ -11805,9 +11820,9 @@ function ProposalCard(props: {
                   </div>
                 ))
               : view === 'kanban'
-                ? kanban
+                ? <div ref={cardRef} className={styles.mesaRail}>{kanban}</div>
                 : view === 'lista'
-                  ? list
+                  ? <div ref={cardRef} className={styles.mesaRail}>{list}</div>
                   : view === 'revisar'
                     ? (
                       <ReviewTogether

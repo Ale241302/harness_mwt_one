@@ -18,78 +18,33 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* The v3 card: reading on the left, and one right-hand column that spans the
+   meta, title and reason rows with "⋯" above the single filled action. */
 .card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
+  align-items: start;
+  gap: 6px 12px;
+  padding: 14px 16px;
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 12px;
+  border-radius: 4px;
   background: var(--dsw-alias-bg-layer-1);
 }
 
-/* The canvas card is gauge | reading | actions. The gauge cell only exists
-   when the row renders one, so a plain card keeps two columns. */
-.card:has(.leading) {
-  grid-template-columns: 52px minmax(0, 1fr) auto;
-}
-
-/* A 3px left accent marks the verb; the chip repeats it, so the color is
-   never the only signal. */
-.card[data-kind='decidir'] {
-  border-left: 3px solid var(--dsw-alias-button-primary-fill);
-}
-
-.card[data-kind='grave'] {
-  border-left: 3px solid var(--dsw-alias-state-error-primary);
-}
-
-.leading {
-  display: flex;
-  justify-content: center;
-  align-self: center;
-}
-
-.gauge {
+.acts {
+  grid-column: 2;
+  grid-row: 1 / 4;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.arc {
-  stroke: var(--dsw-alias-border-l3);
-}
-
-.gaugeEmpty {
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 10px;
-  line-height: 1.2;
-  text-align: center;
-}
-
-.gaugeScore {
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.acts {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
   align-self: stretch;
 }
 
@@ -106,11 +61,11 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 6px;
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 2px;
+  padding: 0;
   border: 0;
   border-radius: 8px;
   background: none;
@@ -129,6 +84,8 @@
   display: flex;
   align-items: flex-start;
   align-self: flex-start;
+  /* The "⋯" sits above the filled action, as the v3 card draws it. */
+  order: -1;
 }
 
 /* The card's ONE filled action. It is a sibling of the body and the "⋯", never

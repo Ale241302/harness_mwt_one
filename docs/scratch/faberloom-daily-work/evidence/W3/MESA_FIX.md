@@ -30,12 +30,14 @@ Medido en Chromium:
 
 | Medida | Resultado |
 |---|---|
-| Hijos de la grilla `.mesaFoco` | 2 (riel y detalle), el riel primero |
-| `grid-template-columns` | `512px 988px` a 1600 px |
+| Ancho del riel a 1600 px | 1524 px, una sola columna |
+| Radio de tarjeta | 4 px |
 | Cajas de puntaje sueltas (`.mesaPriorityScore`) | 0 |
-| Tarjetas / gauges | 5 / 5 |
-| Clic en el cuerpo de la tarjeta | foco en `article[data-case-frame]` |
-| Clic en «Revisar» | foco en `div[data-case-decide]` |
+| Caso visible antes de abrir una tarjeta | no |
+| Clic en el cuerpo de la tarjeta | abre el caso y foco en `article[data-case-frame]` |
+| Clic en «Revisar» | abre el caso y foco en `div[data-case-decide]` |
+| «← Lo mío» | vuelve a la cola |
+| Desborde horizontal a 1600 px y a 390 px | no |
 | Errores de consola | ninguno |
 
 Capturas en `evidence/W3/captures/`: `mesa-real-list.png`, `mesa-real-case.png`, `mesa-real-decide.png`, `mesa-real-390.png`.
@@ -44,15 +46,34 @@ Capturas en `evidence/W3/captures/`: `mesa-real-list.png`, `mesa-real-case.png`,
 
 `apps/web/tests/mesa-panel.overlay.yml` no deshabilitaba `ui-sidebar` y el shell actual declara el mismo slot `sidebar.brand.mark` que la columna FaberLoom, así que el arranque moría con `slot "sidebar.brand.mark" is already declared`. El bundle de producción sí lo deshabilita (`faberloom-app/cordis.patch.yml:294`). Se aplicó la misma exclusión al overlay y la app vuelve a arrancar en el carril.
 
+## Revisión independiente y lo que obligó a corregir
+
+La primera versión de esta segunda iteración quedó bloqueada por el revisor. Hallazgos y resolución:
+
+| Hallazgo | Resolución |
+|---|---|
+| Las filas de menú «Prioridad» y «Reasignar agente» abrían una cola sin detalle, y el intento quedaba pisado por `case` | `openCase(id, intent)` acepta `decide`, `priority`, `agent` o `case`; esas filas lo llaman con su intento. Como la escala de prioridad y el campo de agente viven en el detalle completo, esos intentos abren ese detalle y no el marco P13 |
+| Lista y Kanban abrían en dos gestos y perdían la vista de origen | `openItem()` delega en `openCase()`, que abre `foco` desde cualquier vista y siempre guarda `originView`. Las pruebas de W-79 volvieron a su contrato original: aprobar vuelve a la Lista con la fila seleccionada, revertir vuelve a Kanban |
+| El intento de foco se perdía si el detalle o la proyección tardaban | El efecto conserva el intento mientras el detalle no existe o la lectura de la proyección no terminó, y lo cancela si salís del caso o se abre una capa |
+| El foco podía caer detrás de un diálogo | Guarda `layerOpen` que cubre aprobar, descartar, revertir, reconciliar, reintentar, cerrar, salir de iteración, recordatorio, confirmar espacios, lista de visita y entrada nueva |
+| Volver dejaba el foco en el `body` | `closeCase()` restaura la vista de origen y activa el retorno de foco. La fila de Lista seleccionada tiene `tabIndex={-1}` y la tarjeta Kanban seleccionada lleva `aria-current` |
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.
 - `reminder-v3.client.spec.tsx` falla por una fecha calculada también en HEAD limpio (comprobado con `git stash`).
 - A 390 px el bloque Decidir de P13, que es fijo, se superpone a la lista en la captura de página completa. Es comportamiento previo de P13, no de esta corrección.
 
-## Lo que no cambió y por qué
+## Segunda iteración: alineación con `prototipo_v3.html`
 
-La vista `prioridad` conserva cola y detalle juntos. Un primer intento de dejar la lista en una sola columna rompió 67 pruebas de `registration.client.spec.tsx` que documentan ese comportamiento; se revirtió y se corrigió la grilla en su lugar. El lienzo se cumple en anatomía de tarjeta y en navegación, no eliminando el detalle.
+La primera iteración corrigió la grilla pero conservó la cola angosta con el detalle al costado y un gauge que v3 ya no dibuja. La referencia vigente es `07_prototipo_react/prototipo_v3.html`, y con ella la Mesa quedó así:
+
+- **Una sola columna** a todo el ancho: la lista ya no comparte pantalla con el detalle.
+- **Tarjeta v3**: fila meta (espacio en mayúsculas, chip de verbo, procedencia), título completo en peso 600 y línea de motivo. Columna derecha que atraviesa las tres filas, con «⋯» arriba y la única acción rellena abajo. Radio 4 px y `gap: 6px 12px`, como el prototipo.
+- **Sin gauge en la tarjeta**: v3 lo quitó; la prioridad se lee en el orden y su detalle vive en P13. Se eliminaron `mesa-gauge.tsx`, las claves `mesa.gauge.*` y el CSS muerto (`.mesaFoco`, `.mesaPriorityScore`).
+- **El caso es una pantalla propia**: abrir una tarjeta o «Revisar» lleva a `foco`, con «← Lo mío» para volver a la cola conservando la selección.
+
+La migración de las pruebas que asumían el detalle junto a la cola forma parte del cambio: `case-p13.client.spec.tsx` abre el caso con el mismo gesto del lector, y `registration.client.spec.tsx` se migró con un helper que abre el ítem antes de afirmar el detalle.
 
 ## Verificación
 

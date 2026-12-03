@@ -431,10 +431,12 @@ function projectionFixture(): CaseP13Projection {
 }
 
 /** Mount the Mesa over the doubles it reads; the returned spies are the proof. */
-function mountMesa(input: {
+async function mountMesa(input: {
   readonly projection?: CaseP13Projection | undefined
   readonly detail?: unknown
   readonly overview?: Record<string, unknown>
+  readonly open?: boolean
+  readonly defer?: boolean
 } = {}) {
   const page = MESA_PAGE
   if (page === undefined) throw new Error('the board panel is not registered')
@@ -442,8 +444,14 @@ function mountMesa(input: {
   const state = { status: 'ready', overview: { ...MESA_OVERVIEW, ...input.overview }, lastError: null, workflowTarget: null }
   const visited = { at: null, complete: false, newIds: [], resolvedIds: [], priorityChangedIds: [], counts: null }
   const boardApprove = vi.fn(async () => ({ ok: true, value: MESA_DETAIL }))
-  const caseP13 = vi.fn(async () => ({ ok: true, value: input.projection }))
-  const boardDetail = vi.fn(async () => ({ ok: true, value: input.detail ?? MESA_DETAIL }))
+  const caseP13 = vi.fn(async () => {
+    if (input.defer === true) await new Promise(resolve => { setTimeout(resolve, 60) })
+    return { ok: true, value: input.projection }
+  })
+  const boardDetail = vi.fn(async () => {
+    if (input.defer === true) await new Promise(resolve => { setTimeout(resolve, 60) })
+    return { ok: true, value: input.detail ?? MESA_DETAIL }
+  })
   const base: Record<string, unknown> = {
     t,
     useStore: (selector: (value: typeof state) => unknown) => selector(state),
@@ -460,6 +468,9 @@ function mountMesa(input: {
     boardEffectStatus: vi.fn(async () => ({ ok: true, value: null })),
     boardEffectAlerts: vi.fn(async () => ({ ok: true, value: [] })),
     boardEffectPolicy: vi.fn(async () => ({ ok: true, value: { actionTypes: [], reversalWindowMs: {} } })),
+    // The card menu reads the reassign menu on open. A refused read is the
+    // honest fixture: JSX spreads the props, so an unnamed command is absent.
+    boardReassignMenu: vi.fn(async () => ({ ok: false, error: { message: 'sin menú de reasignación' } })),
     goToWorkspace: vi.fn(),
     openEmail: vi.fn(),
     openSurface: vi.fn(),
@@ -474,6 +485,12 @@ function mountMesa(input: {
   })
   const Page = page
   const view = render(<Page {...props} />)
+  // The Mesa list is one column and the case is a screen you open. Tests about
+  // P13 open it with the same gesture a reader uses; the Mesa tests opt out.
+  if (input.open !== false) {
+    await waitFor(() => { expect(screen.getByRole('button', { name: 'Revisar' })).toBeTruthy() })
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar' }))
+  }
   return { ...view, boardApprove, caseP13 }
 }
 
@@ -484,7 +501,7 @@ function frameOf(container: HTMLElement): HTMLElement | null {
 
 describe('P13 · pantalla real', () => {
   it('draws the six zones from caseP13 and keeps one filled control', async () => {
-    const { container, caseP13 } = mountMesa({ projection: projectionFixture() })
+    const { container, caseP13 } = await mountMesa({ projection: projectionFixture() })
     await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
     await waitFor(() => { expect(caseP13).toHaveBeenCalledWith('item-1') })
 
@@ -510,7 +527,7 @@ describe('P13 · pantalla real', () => {
   })
 
   it('runs the existing approve command exactly once from the filled control', async () => {
-    const { container, boardApprove } = mountMesa({ projection: projectionFixture() })
+    const { container, boardApprove } = await mountMesa({ projection: projectionFixture() })
     await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
     const frame = frameOf(container) as HTMLElement
     fireEvent.click(within(frame).getByRole('button', { name: 'Aprobar la etapa 3' }))
@@ -548,7 +565,7 @@ describe('P13 · pantalla real', () => {
         { path: 'quantity.rows[0].amount', source: 'content.lines[0].quantity', reason: 'la línea no declara cantidad' },
       ],
     }
-    const { container } = mountMesa({ projection: missing })
+    const { container } = await mountMesa({ projection: missing })
     await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
     const frame = frameOf(container) as HTMLElement
 
@@ -570,7 +587,7 @@ describe('P13 · pantalla real', () => {
   })
 
   it('keeps Decidir reachable when Historial or Dibujo opens', async () => {
-    const { container } = mountMesa({ projection: projectionFixture() })
+    const { container } = await mountMesa({ projection: projectionFixture() })
     await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
     const frame = frameOf(container) as HTMLElement
     const decide = within(frame).getByRole('group', { name: 'Decidir' })
@@ -589,7 +606,7 @@ describe('P13 · pantalla real', () => {
   })
 
   it('falls back to the existing detail when the projection is absent', async () => {
-    const { container } = mountMesa({ projection: undefined })
+    const { container } = await mountMesa({ projection: undefined })
     expect(await within(container).findByRole('heading', { name: 'Preparar proforma' })).toBeTruthy()
     expect(frameOf(container)).toBeNull()
     // The legacy detail keeps its own approve control.
@@ -612,62 +629,146 @@ describe('P13 · pantalla real', () => {
       decision: { state: 'BLOCKED', what: null, undoable: null, blockReason: 'no hay pieza', effects: [], actions: [], detail: { kind: 'item', ref: 'item-1' }, source: 'buildApprovalPreview' },
       coverage: [{ path: 'stages', source: 'content._caseP13.stages', reason: 'ninguna fuente declara la cadena de etapas' }],
     }
-    const { container } = mountMesa({ projection: empty })
+    const { container } = await mountMesa({ projection: empty })
     expect(await within(container).findByRole('heading', { name: 'Preparar proforma' })).toBeTruthy()
     expect(frameOf(container)).toBeNull()
   })
 })
 
-describe('Mesa · tarjeta, orden y apertura del caso', () => {
-  it('keeps the order notice inside the rail, so the queue never moves to the second grid cell', async () => {
-    const { container } = mountMesa({
+describe('Mesa · lista de una columna y caso como pantalla', () => {
+  it('keeps the order notice inside the rail and shows no case until a card opens', async () => {
+    const { container } = await mountMesa({ open: false,
       projection: projectionFixture(),
       overview: { orderComplete: false, unscored: ['item-1'] },
     })
     await waitFor(() => { expect(screen.getByRole('note')).toBeTruthy() })
 
     const nav = screen.getByRole('navigation', { name: 'Cola' })
-    const rail = nav.parentElement as HTMLElement
-    // The notice and the queue are one grid child: the grid keeps exactly two
-    // cells, rail first and detail second, instead of three auto-placed items.
-    expect(rail.contains(screen.getByRole('note'))).toBe(true)
-    const grid = rail.parentElement as HTMLElement
-    expect(grid.children).toHaveLength(2)
-    expect(grid.firstElementChild).toBe(rail)
-    expect(grid.lastElementChild).toBe(container.querySelector('[data-case-frame]'))
+    // The notice and the queue travel in one rail: no sibling steals a grid
+    // cell, and no detail renders beside or below the list before a gesture.
+    expect(nav.parentElement?.contains(screen.getByRole('note'))).toBe(true)
+    expect(frameOf(container)).toBeNull()
+    expect(screen.getByText('Preparar proforma')).toBeTruthy()
   })
 
-  it('prints the effective priority under the gauge and never as a standalone badge', async () => {
-    const { container } = mountMesa({
+  it('prints the priority reason as the card why-line and never as a standalone badge', async () => {
+    const { container } = await mountMesa({ open: false,
       projection: projectionFixture(),
       overview: {
         board: [{ ...MESA_OVERVIEW.board[0], priority: { effective: 8, reason: 'Vence mañana' } }],
       },
     })
-    await waitFor(() => { expect(screen.getByLabelText('Prioridad efectiva: 8 de 10')).toBeTruthy() })
-    expect(screen.getByLabelText('Prioridad efectiva: 8 de 10').textContent).toBe('8')
+    await waitFor(() => { expect(screen.getByText('Vence mañana')).toBeTruthy() })
     expect(container.querySelector('[class*="mesaPriorityScore"]')).toBeNull()
-    expect(screen.getByText('Vence mañana')).toBeTruthy()
-  })
-
-  it('says sin puntaje when the row has no calculation', async () => {
-    mountMesa({ projection: projectionFixture() })
-    await waitFor(() => { expect(screen.getByText('sin puntaje')).toBeTruthy() })
-  })
-
-  it('opens the case when the card body is clicked', async () => {
-    const { container } = mountMesa({ projection: projectionFixture() })
-    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
+    // The v3 card reads meta, title and reason, in that DOM order.
     const nav = screen.getByRole('navigation', { name: 'Cola' })
     const body = within(nav).getByText('Preparar proforma').closest('button') as HTMLElement
+    const parts = [...body.children].map(child => child.textContent)
+    expect(parts[0]).toContain('Media')
+    expect(parts[1]).toBe('Preparar proforma')
+    expect(parts[2]).toBe('Vence mañana')
+  })
+
+  it('opens the case as its own screen when the card body is clicked', async () => {
+    const { container } = await mountMesa({ open: false, projection: projectionFixture() })
+    const nav = screen.getByRole('navigation', { name: 'Cola' })
+    expect(frameOf(container)).toBeNull()
+    const body = within(nav).getByText('Preparar proforma').closest('button') as HTMLElement
     fireEvent.click(body)
+    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
     await waitFor(() => { expect(document.activeElement?.hasAttribute('data-case-frame')).toBe(true) })
+    expect(screen.queryByRole('navigation', { name: 'Cola' })).toBeNull()
   })
 
   it('lands on Decidir when Revisar is clicked', async () => {
-    const { container } = mountMesa({ projection: projectionFixture() })
-    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
+    const { container } = await mountMesa({ open: false, projection: projectionFixture() })
+    await waitFor(() => { expect(screen.getByRole('navigation', { name: 'Cola' })).toBeTruthy() })
     fireEvent.click(screen.getByRole('button', { name: 'Revisar' }))
+    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
+    await waitFor(() => { expect(document.activeElement?.hasAttribute('data-case-decide')).toBe(true) })
+  })
+
+  it('returns to the queue from the case and hands focus back to the card', async () => {
+    const { container } = await mountMesa({ open: false, projection: projectionFixture() })
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar' }))
+    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
+    fireEvent.click(screen.getByRole('button', { name: '← Lo mío' }))
+    await waitFor(() => { expect(frameOf(container)).toBeNull() })
+    expect(screen.getByRole('navigation', { name: 'Cola' })).toBeTruthy()
+    // The back control unmounts, so focus must land on the card that opened the
+    // case, never on the document body.
+    await waitFor(() => { expect(document.activeElement?.getAttribute('aria-current')).toBe('true') })
+  })
+
+  it('opens the case from the card menu priority row and focuses its control', async () => {
+    await mountMesa({
+      open: false,
+      // A real projection exists, but the priority scale lives in the full
+      // detail: the menu gesture must open that detail, not the P13 frame.
+      projection: projectionFixture(),
+      detail: {
+        ...MESA_DETAIL,
+        priority: {
+          system: 5,
+          effective: 5,
+          reason: 'Vence mañana',
+          base: { used: ['severity'], severity: 'MEDIUM', dueAt: null, dueInDays: null },
+          coverage: { gaps: [], complete: true },
+          adjustment: null,
+          blocked: null,
+        },
+      },
+    })
+    await waitFor(() => { expect(screen.getByRole('navigation', { name: 'Cola' })).toBeTruthy() })
+    fireEvent.click(screen.getByRole('button', { name: 'Más acciones de la tarea' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Prioridad/u }))
+    // The menu names a control of the case, so the case opens instead of
+    // leaving the reader on a queue with no priority control in it.
+    await waitFor(() => { expect(screen.queryByRole('navigation', { name: 'Cola' })).toBeNull() })
+    // The menu names the priority control of the case it opens: focus lands on
+    // that control, not on the article and not on the queue it replaced.
+    // The priority scale is the control the menu names, so the case opens in
+    // the full detail and focus lands on that control, not on the article.
+    await waitFor(() => {
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Ajustar prioridad')
+    })
+  })
+
+  it('keeps the Revisar destination when the detail and the projection are slow', async () => {
+    const { container } = await mountMesa({ open: false, projection: projectionFixture(), defer: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar' }))
+    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
+    await waitFor(() => { expect(document.activeElement?.hasAttribute('data-case-decide')).toBe(true) })
+  })
+
+  it('restores the case frame when the same item is reopened after a priority visit', async () => {
+    const { container } = await mountMesa({
+      open: false,
+      projection: projectionFixture(),
+      detail: {
+        ...MESA_DETAIL,
+        priority: {
+          system: 5,
+          effective: 5,
+          reason: 'Vence mañana',
+          base: { used: ['severity'], severity: 'MEDIUM', dueAt: null, dueInDays: null },
+          coverage: { gaps: [], complete: true },
+          adjustment: null,
+          blocked: null,
+        },
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Más acciones de la tarea' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Prioridad/u }))
+    await waitFor(() => { expect(document.activeElement?.getAttribute('aria-label')).toBe('Ajustar prioridad') })
+
+    fireEvent.click(screen.getByRole('button', { name: '← Lo mío' }))
+    await waitFor(() => { expect(screen.getByRole('navigation', { name: 'Cola' })).toBeTruthy() })
+
+    // Reopening the same item must show the case frame again, and Revisar must
+    // land on Decidir instead of the full detail the priority visit left open.
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar' }))
+    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
     await waitFor(() => { expect(document.activeElement?.hasAttribute('data-case-decide')).toBe(true) })
   })
 })

@@ -697,6 +697,23 @@ function changeFilter(
   fireEvent.keyDown(popover, { key: 'Escape' })
 }
 
+/**
+ * Open a queue card through its body and wait for the case navigation.
+ * @param view - the rendered surface.
+ * @param title - optional item title; without it, open the first visible card.
+ */
+async function openItemFromQueue(view: Awaited<ReturnType<typeof bench>>['view'], title?: string): Promise<void> {
+  const surface = within(view.container)
+  const queue = await surface.findByRole('navigation', { name: faberloomEn['mesa.queue'] })
+  const cards = await within(queue).findAllByRole('listitem')
+  const card = title === undefined ? cards[0] : cards.find(item => item.textContent?.includes(title))
+  if (card === undefined) throw new Error(`no queue card shows ${title ?? 'an item'}`)
+  const body = within(card).getAllByRole('button')[0]
+  if (body === undefined) throw new Error('the queue card has no body button')
+  fireEvent.click(body)
+  await surface.findByRole('button', { name: faberloomEn['mesa.backToQueue'] })
+}
+
 describe('faberloom surface', () => {
   it('registers the identity tokens and one sidebar row per section', async () => {
     const { runtime, theme, surface, view } = await bench()
@@ -1316,6 +1333,7 @@ describe('faberloom surface', () => {
     const { runtime, view, boardDetail } = await bench()
     boardDetail.mockResolvedValue({ ok: false, error: { message: 'remote unavailable' } } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText('remote unavailable')).toBeTruthy()
     expect(view.getByRole('button', { name: faberloomEn['action.retry'] })).toBeTruthy()
 
@@ -1342,6 +1360,7 @@ describe('faberloom surface', () => {
     const { runtime, view, boardDetail, boardApprove } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: detail } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     const card = await view.findByRole('region', { name: faberloomEn['mesa.proposal.title'] })
     expect(card.textContent).toContain('knowledge/procedimiento.md')
@@ -1371,6 +1390,7 @@ describe('faberloom surface', () => {
     })
     await waitFor(() => { expect(view.queryByRole('dialog')).toBeNull() })
 
+    await openItemFromQueue(view)
     fireEvent.click(view.getAllByRole('button', { name: faberloomEn['action.reject'] })[0]!)
     expect(view.getByRole('combobox', { name: faberloomEn['mesa.discardReason'] })).toBeTruthy()
   })
@@ -1383,6 +1403,7 @@ describe('faberloom surface', () => {
     const { runtime, view, boardDetail, boardTakeDraft } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: detail } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.foreignDraft'])).toBeTruthy()
     expect((view.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(true)
 
@@ -1395,6 +1416,7 @@ describe('faberloom surface', () => {
     boardDetail.mockResolvedValue({ ok: true, value: { ...DETAIL, iterationDraftKey: 'iter-1' } } as never)
     boardIteration.mockResolvedValue({ ok: true, value: { ...IDLE_ATTEMPT, draft: LIVE_ATTEMPT.draft } })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.iterationDraft'])).toBeTruthy()
     expect(view.getByRole('button', { name: faberloomEn['mesa.iterationOpen'] })).toBeTruthy()
   })
@@ -1417,6 +1439,7 @@ describe('faberloom surface', () => {
       },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.iteration.diffTitle'])).toBeTruthy()
     expect(view.getByText(faberloomEn['mesa.iteration.transferredText'])).toBeTruthy()
     expect(boardIterationResume).not.toHaveBeenCalled()
@@ -1438,6 +1461,7 @@ describe('faberloom surface', () => {
       },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.iterationDraft'])).toBeTruthy()
 
     fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.iterationOpen'] }))
@@ -1460,6 +1484,7 @@ describe('faberloom surface', () => {
     } as never)
     boardIteration.mockResolvedValue({ ok: true, value: IDLE_ATTEMPT })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText(faberloomEn['mesa.iteration.transferredText'])
 
     fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.iteration.transferredRecover'] }))
@@ -1492,6 +1517,7 @@ describe('faberloom surface', () => {
       },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText(faberloomEn['mesa.iteration.transferredText'])
 
     fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.iteration.transferredRecover'] }))
@@ -1507,6 +1533,7 @@ describe('faberloom surface', () => {
     })) as never)
     boardAssignWorkspace.mockResolvedValue({ ok: true, value: { ...DETAIL, id: 'item-2', title: 'Vigente' } } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
     const space = within(view.getByRole('article')).getByRole('combobox', { name: faberloomEn['mesa.space'] }) as HTMLSelectElement
     fireEvent.change(space, { target: { value: 'space-1' } })
@@ -1522,6 +1549,7 @@ describe('faberloom surface', () => {
       value: { ...DETAIL, artifactType: 'tarea', checks: [], checksDeclared: [], missingChecks: [] },
     } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.checks.notApplicable'])).toBeTruthy()
     expect(view.queryByText(faberloomEn['mesa.checks.missing'])).toBeNull()
   })
@@ -1537,6 +1565,7 @@ describe('faberloom surface', () => {
       },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
     fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.iterate'] }))
     expect(await view.findByText(faberloomEn['mesa.iteration.noSpaceChat'])).toBeTruthy()
@@ -1555,6 +1584,7 @@ describe('faberloom surface', () => {
       },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
     fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.iterate'] }))
     await waitFor(() => {
@@ -1568,6 +1598,7 @@ describe('faberloom surface', () => {
     boardDetail.mockResolvedValue({ ok: true, value: { ...DETAIL, state: 'ITERANDO', iterationId: 'iter-1' } } as never)
     boardIteration.mockResolvedValue({ ok: true, value: LIVE_ATTEMPT })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(new RegExp(faberloomEn['mesa.iteration.live']))).toBeTruthy()
     expect((view.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Borrador')
 
@@ -1592,6 +1623,7 @@ describe('faberloom surface', () => {
     boardDetail.mockResolvedValue({ ok: true, value: { ...DETAIL, state: 'ITERANDO', iterationId: 'iter-1' } } as never)
     boardIteration.mockResolvedValue({ ok: true, value: LIVE_ATTEMPT })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.iteration.apply'] }))
     const dialog = view.getByRole('dialog')
     fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'cuenta' } })
@@ -1613,6 +1645,7 @@ describe('faberloom surface', () => {
       value: { ...LIVE_ATTEMPT, candidatePending: true },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.iteration.apply'] }))
     const dialog = view.getByRole('dialog')
     const confirm = within(dialog).getAllByRole('button', { name: faberloomEn['mesa.iteration.apply'] })[0] as HTMLButtonElement
@@ -1633,6 +1666,7 @@ describe('faberloom surface', () => {
     boardDetail.mockResolvedValue({ ok: true, value: { ...DETAIL, state: 'ITERANDO', iterationId: 'iter-1' } } as never)
     boardIteration.mockResolvedValue({ ok: true, value: LIVE_ATTEMPT })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.iteration.saveExit'] }))
     await waitFor(() => {
       expect(boardIterationPause).toHaveBeenCalledWith('item-1', {
@@ -1648,6 +1682,7 @@ describe('faberloom surface', () => {
     boardDetail.mockResolvedValue({ ok: true, value: { ...DETAIL, state: 'ITERANDO', iterationId: 'iter-1' } } as never)
     boardIteration.mockResolvedValue({ ok: true, value: LIVE_ATTEMPT })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.iteration.discardChanges'] }))
     const dialog = view.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: faberloomEn['mesa.iteration.discardChanges'] }))
@@ -1678,6 +1713,7 @@ describe('faberloom surface', () => {
       },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.iteration.diffTitle'])).toBeTruthy()
     expect(view.getByText('1200')).toBeTruthy()
     expect(view.getByText('1000')).toBeTruthy()
@@ -1690,6 +1726,7 @@ describe('faberloom surface', () => {
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     boardIteration.mockResolvedValue({ ok: true, value: undefined })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     const editor = await view.findByRole('textbox')
     fireEvent.change(editor, { target: { value: 'Corregido' } })
     fireEvent.keyDown(editor, { key: 's', ctrlKey: true })
@@ -1703,6 +1740,7 @@ describe('faberloom surface', () => {
     boardDetail.mockResolvedValue({ ok: true, value: { ...DETAIL, state: 'ITERANDO', iterationId: 'iter-1' } } as never)
     boardIteration.mockResolvedValue({ ok: true, value: LIVE_ATTEMPT })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     const editor = await view.findByRole('textbox')
     fireEvent.change(editor, { target: { value: 'Precio 1200' } })
     await waitFor(() => {
@@ -1724,6 +1762,7 @@ describe('faberloom surface', () => {
       ok: true, value: { summary: 'Tarde', baseVersion: 1, linked: false },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     const editor = await view.findByRole('textbox')
     fireEvent.change(editor, { target: { value: 'Tarde' } })
     await waitFor(() => { expect(boardIterationSaveDraft).toHaveBeenCalled() }, { timeout: 3_000 })
@@ -1749,14 +1788,21 @@ describe('faberloom surface', () => {
     boardDetail
       .mockResolvedValueOnce({ ok: true, value: { ...DETAIL, state: 'ITERANDO', iterationId: 'iter-1' } } as never)
       .mockResolvedValue({ ok: true, value: DETAIL } as never)
+    let releasePaused: (value: unknown) => void = () => {}
+    const pausedRead = new Promise<unknown>((resolve) => { releasePaused = resolve })
     boardIteration
       .mockResolvedValueOnce({ ok: true, value: { ...LIVE_ATTEMPT, renewalSeconds: 0.05 } })
+      .mockImplementationOnce(() => pausedRead)
       .mockResolvedValue({ ok: true, value: { ...IDLE_ATTEMPT, draft: LIVE_ATTEMPT.draft } })
-    boardIterationRenew.mockResolvedValue({
-      ok: false,
-      error: { code: 'LOCK_LOST', message: 'faberloom: LOCK_LOST — the item is not iterating or its lock expired' },
-    })
+    boardIterationRenew
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { code: 'LOCK_LOST', message: 'faberloom: LOCK_LOST — the item is not iterating or its lock expired' },
+      })
+      .mockImplementation(() => new Promise(() => {}))
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
+    await waitFor(() => { expect(boardIterationRenew).toHaveBeenCalled() })
     expect(await view.findByText(faberloomEn['mesa.iteration.lockLost'], undefined, { timeout: 3_000 })).toBeTruthy()
     // The last text reaches the dead attempt before the panel drops its mirror,
     // so the retained draft still offers it (W-43, W-57).
@@ -1765,6 +1811,11 @@ describe('faberloom surface', () => {
         iterationId: 'iter-1', generation: 4, actorSession: expect.stringMatching(/^tab-/u),
         baseVersion: 1, summary: 'Borrador',
       })
+    })
+    await waitFor(() => { expect(boardIteration).toHaveBeenCalledTimes(2) })
+    await act(async () => {
+      releasePaused({ ok: true, value: { ...IDLE_ATTEMPT, draft: LIVE_ATTEMPT.draft } })
+      await pausedRead
     })
     expect(await view.findByText(faberloomEn['mesa.iterationDraft'])).toBeTruthy()
     expect(view.queryByRole('button', { name: faberloomEn['mesa.iteration.saveExit'] })).toBeNull()
@@ -1793,6 +1844,7 @@ describe('faberloom surface', () => {
       error: { code: 'LOCK_HELD', message: 'faberloom: LOCK_HELD — another tab session holds the attempt' },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.iteration.residueKept'], undefined, { timeout: 3_000 })).toBeTruthy()
     await waitFor(() => {
       expect(boardIterationSaveDraft).toHaveBeenCalledWith('item-1', {
@@ -1812,6 +1864,7 @@ describe('faberloom surface', () => {
       ok: true, value: { ...LIVE_ATTEMPT, lockBy: 'tab-other', renewalSeconds: 0.05 },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.iteration.otherTab'])).toBeTruthy()
     expect((view.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(true)
     const exits = ['mesa.iteration.apply', 'mesa.iteration.discardChanges', 'mesa.iteration.saveExit', 'mesa.iteration.toSpaceloom'] as const
@@ -1836,6 +1889,7 @@ describe('faberloom surface', () => {
       value: { iteration: IDLE_ATTEMPT, correctionError: 'faberloom: NO_DATA_CLASS — a correction carries the data classes' },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.iteration.apply'] }))
     const dialog = view.getByRole('dialog')
     fireEvent.click(within(dialog).getAllByRole('button', { name: faberloomEn['mesa.iteration.apply'] })[0] as HTMLElement)
@@ -1850,6 +1904,7 @@ describe('faberloom surface', () => {
       value: { detail: DETAIL, correctionError: 'faberloom: NO_ACCESS — the correction origin is outside the actor scope' },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
     ;(view.getByRole('article')).focus()
     fireEvent.change(view.getByRole('textbox'), { target: { value: 'Corregido' } })
@@ -1861,6 +1916,7 @@ describe('faberloom surface', () => {
     const { runtime, view, boardDetail, boardSaveEdits } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
 
     ;(view.getByRole('article')).focus()
@@ -2046,6 +2102,7 @@ describe('faberloom surface', () => {
       value: { ...DETAIL, stale: true, staleReason: 'El pedido cambio', pendingCandidate: { id: 'cand-1', hash: 'h2' } },
     } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.candidate'])).toBeTruthy()
     expect(view.getByText('1 more notice')).toBeTruthy()
     expect(view.getByRole('button', { name: faberloomEn['mesa.adopt'] })).toBeTruthy()
@@ -2064,6 +2121,7 @@ describe('faberloom surface', () => {
       },
     } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.check.price'])).toBeTruthy()
     // A control that found no price to compare reports the gap, not a failure.
     expect(view.getByText(faberloomEn['mesa.status.nodata'])).toBeTruthy()
@@ -2085,6 +2143,7 @@ describe('faberloom surface', () => {
       },
     } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.check.price'])).toBeTruthy()
     expect(view.getByText(faberloomEn['mesa.status.fail'])).toBeTruthy()
     expect(view.getByText(faberloomEn['mesa.check.why.pricemismatch'])).toBeTruthy()
@@ -2103,6 +2162,7 @@ describe('faberloom surface', () => {
       },
     } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['action.approve'] }))
     const confirm = view.getByRole('button', { name: faberloomEn['action.confirm'] }) as HTMLButtonElement
     expect(confirm.disabled).toBe(true)
@@ -2127,6 +2187,7 @@ describe('faberloom surface', () => {
       },
     } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['action.approve'] }))
     const checkbox = within(view.getByRole('dialog')).getByRole('checkbox')
     checkbox.focus()
@@ -2155,6 +2216,7 @@ describe('faberloom surface', () => {
       value: { ...LIVE_ATTEMPT, candidatePending: true, lockBy: null },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText(faberloomEn['mesa.iteration.candidateInAttempt'])).toBeTruthy()
     expect(view.queryByRole('button', { name: faberloomEn['mesa.adopt'] })).toBeNull()
   })
@@ -2450,6 +2512,7 @@ describe('faberloom surface', () => {
     const { runtime, view, boardDetail, openTaskEntry } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
 
     fireEvent.click(view.getByRole('button', { name: faberloomEn['task.createItem'] }))
@@ -3699,6 +3762,7 @@ describe('mesa effect states', () => {
       value: effectStatus({ reversalDeadline: deadline, reservation: { ...effectStatus().reservation, reversalDeadline: deadline } }),
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     // What will happen, to whom, and how long is left to stop it (D-04).
     expect(await view.findByText('Send email will be sent to cliente@demo.test.')).toBeTruthy()
@@ -3724,6 +3788,7 @@ describe('mesa effect states', () => {
       value: effectStatus({ reversalDeadline: deadline }),
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     await view.findByText(/You have 0:0[01] left to revert it\./)
     // The countdown reads the deadline the board recorded, so the same item
@@ -3741,6 +3806,7 @@ describe('mesa effect states', () => {
     } as never)
     boardEffectStatus.mockResolvedValue({ ok: true, value: effectStatus() })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     expect(await view.findByText(faberloomEn['mesa.effect.pending'])).toBeTruthy()
     expect(view.getByText(faberloomEn['mesa.effect.pendingText'].replace('{destination}', 'cliente@demo.test'))).toBeTruthy()
@@ -3761,6 +3827,7 @@ describe('mesa effect states', () => {
       value: effectStatus({ executionOutcome: 'DESCONOCIDO', reconciliationOpen: true, canAdminClose: true }),
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     expect(await view.findByText(faberloomEn['mesa.effect.unknown'])).toBeTruthy()
     // W-76: the effect may already exist, so the tracking survives.
@@ -3796,6 +3863,7 @@ describe('mesa effect states', () => {
       value: effectStatus({ executionOutcome: 'DESCONOCIDO', reconciliationOpen: true, probe: true }),
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.effect.reconcile'] }))
     // Conciliar consults the destination: the panel calls the probe and never
@@ -3821,6 +3889,7 @@ describe('mesa effect states', () => {
       value: effectStatus({ executionOutcome: 'DESCONOCIDO', reconciliationOpen: true, idempotent: true }),
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     const retry = await view.findByRole('button', { name: 'Retry' })
     expect((retry as HTMLButtonElement).disabled).toBe(false)
@@ -3844,6 +3913,7 @@ describe('mesa effect states', () => {
       value: effectStatus({ executionOutcome: 'FALLIDO' }),
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     expect(await view.findByText(faberloomEn['mesa.effect.failed'])).toBeTruthy()
     expect(view.queryByRole('button', { name: faberloomEn['mesa.effect.reconcile'] })).toBeNull()
@@ -3871,8 +3941,11 @@ describe('mesa effect states', () => {
       value: effectStatus({ executionOutcome: 'DESCONOCIDO', reconciliationOpen: true, canAdminClose: false }),
     })
     act(() => { gated.runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(gated.view)
     await gated.view.findByText(faberloomEn['mesa.effect.unknown'])
     expect(gated.view.queryByRole('button', { name: faberloomEn['mesa.effect.adminClose'] })).toBeNull()
+    fireEvent.click(gated.view.getByRole('button', { name: faberloomEn['mesa.backToQueue'] }))
+    await gated.view.findByRole('navigation', { name: faberloomEn['mesa.queue'] })
     await gated.surface.dispose()
 
     const { runtime, view, boardDetail, boardEffectStatus, boardEffectAdminClose } = await bench()
@@ -3885,6 +3958,7 @@ describe('mesa effect states', () => {
       value: effectStatus({ executionOutcome: 'DESCONOCIDO', reconciliationOpen: true, canAdminClose: true }),
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.effect.adminClose'] }))
     const dialog = view.getByRole('dialog')
@@ -3906,6 +3980,7 @@ describe('mesa effect states', () => {
     const { runtime, view, boardDetail, boardApproveWithExecution } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     fireEvent.click(await view.findByRole('button', { name: 'Approve' }))
     const dialog = view.getByRole('dialog')
@@ -3927,6 +4002,7 @@ describe('mesa effect states', () => {
     const { runtime, view, boardDetail, boardApproveWithExecution } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     fireEvent.click(await view.findByRole('button', { name: 'Approve' }))
     const dialog = view.getByRole('dialog')
@@ -3993,6 +4069,7 @@ describe('mesa decision safety, filters, rounds, and grouping', () => {
     const { runtime, view, boardDetail, boardApprove } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
 
     ;(view.getByRole('article')).focus()
@@ -4006,6 +4083,7 @@ describe('mesa decision safety, filters, rounds, and grouping', () => {
     const { runtime, view, boardDetail, boardApprove, boardApproveWithExecution } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['action.approve'] }))
     const dialog = view.getByRole('dialog')
@@ -4033,6 +4111,7 @@ describe('mesa decision safety, filters, rounds, and grouping', () => {
       .mockResolvedValue({ ok: true, value: saved } as never)
     boardSaveEdits.mockResolvedValue({ ok: true, value: { detail: saved, correctionError: null } })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
 
     fireEvent.change(view.getByRole('textbox'), { target: { value: 'Corregido' } })
@@ -4075,8 +4154,12 @@ describe('mesa decision safety, filters, rounds, and grouping', () => {
 
   it('W-29 · offers a new round when every item was skipped', async () => {
     const { runtime, view, boardDetail } = await bench({ ok: true, value: { ...OVERVIEW, board: BOARD_ROWS } })
-    boardDetail.mockResolvedValue({ ok: true, value: { ...DETAIL, severity: null } } as never)
+    boardDetail.mockImplementation((async (id: string) => ({
+      ok: true,
+      value: { ...DETAIL, id, title: BOARD_ROWS.find(row => row.id === id)?.title ?? DETAIL.title, severity: null },
+    })) as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     expect(await view.findByText('PF 1000')).toBeTruthy()
 
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.skip'] }))
@@ -4098,6 +4181,7 @@ describe('mesa decision safety, filters, rounds, and grouping', () => {
     boardDetail.mockResolvedValue({ ok: true, value: { ...DETAIL, state: 'ITERANDO', iterationId: 'iter-1' } } as never)
     boardIteration.mockResolvedValue({ ok: true, value: { ...LIVE_ATTEMPT, rounds: 5, roundLimit: 5 } })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     const hint = '5 rounds so far; consider discarding or redoing'
     expect(await view.findByText(hint)).toBeTruthy()
@@ -4144,6 +4228,7 @@ describe('mesa traceability (W criteria)', () => {
     let resolveApprove: (value: unknown) => void = () => {}
     boardApproveWithEdits.mockImplementation((() => new Promise((resolve) => { resolveApprove = resolve })) as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
 
     fireEvent.change(
@@ -4181,6 +4266,7 @@ describe('mesa traceability (W criteria)', () => {
         value: { ...DETAIL, version: 2, artifactHash: 'h2', rowVersion: 3, checks: [CONFIRMATION] },
       } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
 
     fireEvent.click(view.getByRole('button', { name: faberloomEn['action.approve'] }))
@@ -4216,6 +4302,7 @@ describe('mesa traceability (W criteria)', () => {
       error: { code: 'CONFLICT', message: 'No se pudo aprobar' },
     } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['action.approve'] }))
     fireEvent.click(within(view.getByRole('dialog')).getByRole('button', { name: faberloomEn['action.confirm'] }))
@@ -4237,6 +4324,7 @@ describe('mesa traceability (W criteria)', () => {
     const { runtime, view, boardDetail, boardDiscard } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['action.discard'] }))
     const select = view.getByRole('combobox', { name: faberloomEn['mesa.discardReason'] })
@@ -4252,6 +4340,7 @@ describe('mesa traceability (W criteria)', () => {
     const { runtime, view, boardDetail, boardDiscard } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['action.discard'] }))
     const select = view.getByRole('combobox', { name: faberloomEn['mesa.discardReason'] }) as HTMLSelectElement
@@ -4287,6 +4376,7 @@ describe('mesa traceability (W criteria)', () => {
       },
     })
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     // The resume button lives in the folded notice, so it is read by its copy.
     const resume = (): HTMLButtonElement =>
       view.getByText(faberloomEn['mesa.iterationOpen']).closest('button') as HTMLButtonElement
@@ -4313,6 +4403,7 @@ describe('mesa traceability (W criteria)', () => {
     const { runtime, view, boardDetail } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
 
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['action.approve'] }))
     const text = view.getByRole('dialog').textContent ?? ''
@@ -4389,6 +4480,50 @@ describe('mesa traceability (W criteria)', () => {
     expect(kanbanScreen.queryByText('③ Draft')).toBeNull()
   })
 
+  it('W-79 · My items restores focus to the selected List row', async () => {
+    const { runtime, view, boardDetail } = await bench({ ok: true, value: { ...OVERVIEW, board: TWO_ROWS } })
+    boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    expect(await view.findByText('PF 1000')).toBeTruthy()
+    chooseView(view, faberloomEn['mesa.tab.lista'])
+
+    fireEvent.click((await view.findByText('PF 1000')).closest('tr') as HTMLTableRowElement)
+    expect(await view.findByText('③ Draft')).toBeTruthy()
+    fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.backToQueue'] }))
+
+    expect(await view.findByRole('table')).toBeTruthy()
+    const row = view.getByText('PF 1000').closest('tr') as HTMLTableRowElement
+    expect(row.getAttribute('aria-selected')).toBe('true')
+    await waitFor(() => { expect(row.contains(document.activeElement)).toBe(true) })
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('W-79 · My items restores focus to the non-first Kanban card that opened the case', async () => {
+    const { runtime, view, boardDetail } = await bench({ ok: true, value: { ...OVERVIEW, board: TWO_ROWS } })
+    boardDetail.mockImplementation((async (id: string) => ({
+      ok: true,
+      value: { ...DETAIL, id, title: id === 'item-1' ? 'PF 1000' : 'PF 2000' },
+    })) as never)
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    expect(await view.findByText('PF 1000')).toBeTruthy()
+    chooseView(view, faberloomEn['mesa.tab.kanban'])
+
+    fireEvent.click(await view.findByRole('button', { name: /PF 2000/u }))
+    expect(await view.findByText('③ Draft')).toBeTruthy()
+    fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.backToQueue'] }))
+
+    expect(await view.findByRole('heading', { name: new RegExp(faberloomEn['mesa.severity.high'], 'u') })).toBeTruthy()
+    const cards = view.getAllByRole('button', { name: /PF [12]000/u })
+    const firstCard = cards[0] as HTMLButtonElement
+    const selectedCard = cards[1] as HTMLButtonElement
+    expect(firstCard.textContent).toContain('PF 1000')
+    expect(selectedCard.textContent).toContain('PF 2000')
+    expect(selectedCard.getAttribute('aria-current')).toBe('true')
+    await waitFor(() => { expect(document.activeElement).toBe(selectedCard) })
+    expect(document.activeElement).not.toBe(firstCard)
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
   it('A-49 · the Mesa shows the Costa Rica day, not the UTC day', () => {
     expect(dayOf('2026-11-03T02:00:00.000Z')).toBe('2026-11-02')
     expect(dayOf('2026-11-02T18:00:00.000Z')).toBe('2026-11-02')
@@ -4398,6 +4533,7 @@ describe('mesa traceability (W criteria)', () => {
     const { runtime, view, boardDetail } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     await view.findByText('③ Draft')
     const zones = [...view.container.querySelectorAll('[data-zone]')].map(node => node.getAttribute('data-zone'))
     expect(zones).toEqual(['1', '2', '3', '4', '5', '6', '7'])
@@ -4407,6 +4543,7 @@ describe('mesa traceability (W criteria)', () => {
     const { runtime, view, boardDetail, boardApprove } = await bench()
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
     const article = await waitFor(() => {
       const node = view.container.querySelector('article')
       if (node === null) throw new Error('detail not rendered')
@@ -4414,8 +4551,9 @@ describe('mesa traceability (W criteria)', () => {
     })
 
     // Outside the card the letter command does nothing.
-    ;(document.body).focus()
-    fireEvent.keyDown(document.body, { key: 'd' })
+    const viewButton = view.getByRole('button', { name: new RegExp(`^${faberloomEn['mesa.view.button'].replace('{view}', '')}`, 'u') })
+    viewButton.focus()
+    fireEvent.keyDown(viewButton, { key: 'd' })
     expect(view.queryByRole('dialog')).toBeNull()
 
     // Inside the card it opens its own panel.
@@ -4446,6 +4584,7 @@ describe('mesa traceability (W criteria)', () => {
     chooseView(view, faberloomEn['mesa.tab.kanban'])
     const column = view.getByRole('heading', { name: new RegExp(faberloomEn['mesa.severity.medium'], 'u') }).closest('section') as HTMLElement
     fireEvent.click(within(column).getByRole('button', { name: /PF 1000/u }))
+    chooseView(view, faberloomEn['mesa.tab.foco'])
 
     expect(await view.findByRole('button', { name: faberloomEn['mesa.effect.revert'] })).toBeTruthy()
     fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.effect.revert'] }))
@@ -4496,6 +4635,7 @@ it('§9.6 / §7.1 · the detail assigns the agent and names the autonomy level',
   const { runtime, view, boardDetail, boardAssignAgent } = await bench()
   boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+  await openItemFromQueue(view)
   await view.findByText('③ Draft')
   const agent = view.getByRole('combobox', { name: faberloomEn['mesa.agent'] }) as HTMLSelectElement
   expect(agent.value).toBe('agent-1')
@@ -4508,6 +4648,7 @@ it('O5-02C · records the account rule only when the person asks to remember', a
   const { runtime, view, boardDetail, boardAssignAgent } = await bench()
   boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+  await openItemFromQueue(view)
   await view.findByText('③ Draft')
 
   fireEvent.click(view.getByRole('checkbox', { name: faberloomEn['mesa.assignRemember'] }))
@@ -4537,6 +4678,7 @@ it('O5-02C · labels an item the rules decide and names the origin', async () =>
     },
   } as never)
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+  await openItemFromQueue(view)
   await view.findByText('③ Draft')
 
   const label = view.getByText(faberloomEn['mesa.assignedByRule'])
@@ -4555,7 +4697,7 @@ it('§9.4 · filters the queue by the account', async () => {
   const { runtime, view, boardDetail } = await bench({ ok: true, value: overview })
   boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
-  await view.findByText('③ Draft')
+  await view.findByText('PF 1000')
 
   changeFilter(view, faberloomEn['mesa.account'], 'Sondel S.A.')
   await waitFor(() => {
@@ -4568,6 +4710,7 @@ it('§9.7 · applies a deterministic field instruction without the agent', async
   const { runtime, view, boardDetail, boardSaveEdits } = await bench()
   boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+  await openItemFromQueue(view)
   await view.findByText('③ Draft')
 
   fireEvent.click(view.getByRole('button', { name: faberloomEn['mesa.router.label'] }))
@@ -4616,7 +4759,7 @@ it('offers to classify the pending items and calls the classifier', async () => 
   const { runtime, view, boardDetail, boardClassify } = await bench({ ok: true, value: pending })
   boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
-  await view.findByText('③ Draft')
+  await view.findByText('Preparar proforma')
 
   fireEvent.click(await view.findByRole('button', { name: faberloomEn['mesa.classify.pending'] }))
   await waitFor(() => { expect(boardClassify).toHaveBeenCalledWith(50) })
@@ -4639,6 +4782,7 @@ it('offers no agent filter, only the item agent field', async () => {
   const { runtime, view, boardDetail } = await bench()
   boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
   act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+  await openItemFromQueue(view)
   await view.findByRole('button', { name: new RegExp(`^${faberloomEn['mesa.view.button'].replace('{view}', '')}`, 'u') })
   openViewPopover(view)
   // The only agent combobox is the detail's responsibility field.

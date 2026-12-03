@@ -30,10 +30,6 @@ export interface MesaQueueProps<Row> {
   readonly onSelect: (row: Row) => void
   /** Stable id of one row. */
   readonly keyOf: (row: Row) => string
-  /** Left cell of one card: the certainty gauge and the effective priority. */
-  readonly leading?: (row: Row) => ReactNode
-  /** Card kind for the left accent border, or undefined for a neutral card. */
-  readonly kindOf?: (row: Row) => 'decidir' | 'grave' | undefined
   /** Body of one card; `active` marks the selected row. */
   readonly body: (row: Row, active: boolean) => ReactNode
   /** The card's one filled action, rendered beside the body and never inside it. */
@@ -48,7 +44,7 @@ export interface MesaQueueProps<Row> {
  * @returns the rail, its cards, and the block button when rows remain.
  */
 export function MesaQueue<Row>({
-  rows, limit, selectedId, label, headLabel, countLabel, moreLabel, onMore, onSelect, keyOf, leading, kindOf, body, action, menu,
+  rows, limit, selectedId, label, headLabel, countLabel, moreLabel, onMore, onSelect, keyOf, body, action, menu,
 }: MesaQueueProps<Row>) {
   const shown = rows.slice(0, limit)
   const left = rows.length - shown.length
@@ -64,8 +60,7 @@ export function MesaQueue<Row>({
           const active = id === selectedId
           return (
             <li key={id}>
-              <div className={clsx(css.card, active && css.active)} data-kind={kindOf?.(row)}>
-                {leading === undefined ? null : <div className={css.leading}>{leading(row)}</div>}
+              <div className={clsx(css.card, active && css.active)}>
                 <button
                   type="button"
                   className={css.bodyButton}

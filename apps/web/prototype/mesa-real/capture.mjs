@@ -59,35 +59,38 @@ await page.screenshot({ path: join(OUT, 'mesa-real-list.png'), fullPage: true })
 const structure = await page.evaluate(() => {
   const nav = document.querySelector('nav[aria-label="Cola"]')
   const rail = nav?.parentElement ?? null
-  const grid = rail?.parentElement ?? null
   return {
-    gridChildren: grid?.children.length ?? 0,
-    railIsFirst: grid?.firstElementChild === rail,
-    gridColumns: grid === null ? null : getComputedStyle(grid).gridTemplateColumns,
-    railWidth: Math.round(rail?.getBoundingClientRect().width ?? 0),
-    strayScores: document.querySelectorAll('[class*="mesaPriorityScore"]').length,
     cards: nav?.querySelectorAll('ol > li').length ?? 0,
-    gauges: nav?.querySelectorAll('svg').length ?? 0,
+    railWidth: Math.round(rail?.getBoundingClientRect().width ?? 0),
+    cardRadius: nav === null ? null : getComputedStyle(nav.querySelector('ol > li > div')).borderRadius,
+    strayScores: document.querySelectorAll('[class*="mesaPriorityScore"]').length,
+    caseBeforeOpening: document.querySelector('[data-case-frame]') !== null,
+    horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
   }
 })
 console.log('STRUCTURE', JSON.stringify(structure))
 
 await page.getByText('Proforma PF 7512-2026 v2', { exact: false }).first().click()
-await page.waitForTimeout(1500)
+await page.waitForSelector('[data-case-frame]', { timeout: 20_000 })
+await page.waitForTimeout(1200)
 await page.screenshot({ path: join(OUT, 'mesa-real-case.png'), fullPage: true })
 console.log('CARD CLICK FOCUS', await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 140) ?? 'none'))
 
-const review = page.getByRole('button', { name: 'Revisar', exact: true }).first()
-await review.click()
-await page.waitForTimeout(1500)
+await page.getByRole('button', { name: '← Lo mío' }).first().click()
+await page.waitForSelector('nav[aria-label="Cola"]', { timeout: 20_000 })
+await page.getByRole('button', { name: 'Revisar', exact: true }).first().click()
+await page.waitForSelector('[data-case-decide]', { timeout: 20_000 })
+await page.waitForTimeout(1200)
 await page.screenshot({ path: join(OUT, 'mesa-real-decide.png'), fullPage: true })
 console.log('REVISAR FOCUS', await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 160) ?? 'none'))
 console.log('ERRORS', JSON.stringify(errors.slice(0, 6)))
 
+await page.getByRole('button', { name: '← Lo mío' }).first().click()
+await page.waitForSelector('nav[aria-label="Cola"]', { timeout: 20_000 })
 await page.setViewportSize({ width: 390, height: 844 })
-await page.getByRole('button', { name: 'Mesa de trabajo' }).first().click().catch(() => {})
 await page.waitForTimeout(800)
 await page.screenshot({ path: join(OUT, 'mesa-real-390.png'), fullPage: true })
+console.log('MOBILE OVERFLOW', await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
 
 await browser.close()
 server.close()

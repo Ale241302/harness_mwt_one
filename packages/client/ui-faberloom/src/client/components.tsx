@@ -161,6 +161,9 @@ export function DataTable<T extends { id: string }>({ columns, rows, selectedId,
                 key={row.id}
                 className={row.id === selectedId ? styles.rowSelected : undefined}
                 aria-selected={row.id === selectedId}
+                // The selected row is the focus target when the reader returns
+                // from a case; without tabIndex a <tr> cannot take focus.
+                tabIndex={row.id === selectedId ? -1 : undefined}
                 onClick={() => { onSelect(row.id) }}
               >
                 {columns.map(column => <td key={column.key} data-align={column.align}>{column.cell(row)}</td>)}
