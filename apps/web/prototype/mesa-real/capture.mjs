@@ -1,0 +1,94 @@
+/**
+ * Captures of the real Mesa page. Build first:
+ *   cd apps/web
+ *   corepack pnpm exec vite build --config prototype/mesa-real/vite.config.ts
+ *   node prototype/mesa-real/capture.mjs
+ */
+import { createServer } from 'node:http'
+import { createReadStream, existsSync, mkdirSync } from 'node:fs'
+import { extname, join, normalize, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+
+const DIST = fileURLToPath(new URL('./dist', import.meta.url))
+const OUT = fileURLToPath(new URL('../../../../docs/scratch/faberloom-daily-work/evidence/W3/captures', import.meta.url))
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+}
+if (!existsSync(join(DIST, 'index.html'))) throw new Error('build the harness first')
+mkdirSync(OUT, { recursive: true })
+
+const server = createServer((request, response) => {
+  const requested = decodeURIComponent((request.url ?? '/').split('?')[0] ?? '/')
+  const relative = normalize(requested === '/' ? 'index.html' : requested.replace(/^\/+/, ''))
+  const target = resolve(DIST, relative)
+  if (!target.startsWith(resolve(DIST)) || !existsSync(target)) {
+    response.writeHead(404)
+    response.end('not found')
+    return
+  }
+  response.writeHead(200, { 'content-type': TYPES[extname(target)] ?? 'application/octet-stream' })
+  createReadStream(target).pipe(response)
+})
+await new Promise((done) => { server.listen(0, '127.0.0.1', done) })
+const base = `http://127.0.0.1:${server.address().port}/index.html`
+
+const browser = await chromium.launch()
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
+const errors = []
+page.on('pageerror', (error) => { errors.push(String(error)) })
+page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text().slice(0, 300)) })
+
+await page.goto(base, { waitUntil: 'load' })
+try {
+  await page.waitForSelector('nav[aria-label="Cola"]', { timeout: 30_000 })
+} catch (error) {
+  await page.screenshot({ path: join(OUT, 'mesa-real-boot.png'), fullPage: true })
+  console.log('BODY', (await page.locator('body').innerText()).slice(0, 800))
+  console.log('ERRORS', JSON.stringify(errors.slice(0, 8)))
+  throw error
+}
+await page.waitForTimeout(1200)
+await page.screenshot({ path: join(OUT, 'mesa-real-list.png'), fullPage: true })
+
+const structure = await page.evaluate(() => {
+  const nav = document.querySelector('nav[aria-label="Cola"]')
+  const rail = nav?.parentElement ?? null
+  const grid = rail?.parentElement ?? null
+  return {
+    gridChildren: grid?.children.length ?? 0,
+    railIsFirst: grid?.firstElementChild === rail,
+    gridColumns: grid === null ? null : getComputedStyle(grid).gridTemplateColumns,
+    railWidth: Math.round(rail?.getBoundingClientRect().width ?? 0),
+    strayScores: document.querySelectorAll('[class*="mesaPriorityScore"]').length,
+    cards: nav?.querySelectorAll('ol > li').length ?? 0,
+    gauges: nav?.querySelectorAll('svg').length ?? 0,
+  }
+})
+console.log('STRUCTURE', JSON.stringify(structure))
+
+await page.getByText('Proforma PF 7512-2026 v2', { exact: false }).first().click()
+await page.waitForTimeout(1500)
+await page.screenshot({ path: join(OUT, 'mesa-real-case.png'), fullPage: true })
+console.log('CARD CLICK FOCUS', await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 140) ?? 'none'))
+
+const review = page.getByRole('button', { name: 'Revisar', exact: true }).first()
+await review.click()
+await page.waitForTimeout(1500)
+await page.screenshot({ path: join(OUT, 'mesa-real-decide.png'), fullPage: true })
+console.log('REVISAR FOCUS', await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 160) ?? 'none'))
+console.log('ERRORS', JSON.stringify(errors.slice(0, 6)))
+
+await page.setViewportSize({ width: 390, height: 844 })
+await page.getByRole('button', { name: 'Mesa de trabajo' }).first().click().catch(() => {})
+await page.waitForTimeout(800)
+await page.screenshot({ path: join(OUT, 'mesa-real-390.png'), fullPage: true })
+
+await browser.close()
+server.close()
+console.log('captures written to', OUT)

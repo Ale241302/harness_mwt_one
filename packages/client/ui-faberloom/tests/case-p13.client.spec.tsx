@@ -431,11 +431,15 @@ function projectionFixture(): CaseP13Projection {
 }
 
 /** Mount the Mesa over the doubles it reads; the returned spies are the proof. */
-function mountMesa(input: { readonly projection?: CaseP13Projection | undefined; readonly detail?: unknown } = {}) {
+function mountMesa(input: {
+  readonly projection?: CaseP13Projection | undefined
+  readonly detail?: unknown
+  readonly overview?: Record<string, unknown>
+} = {}) {
   const page = MESA_PAGE
   if (page === undefined) throw new Error('the board panel is not registered')
   window.sessionStorage.clear()
-  const state = { status: 'ready', overview: MESA_OVERVIEW, lastError: null, workflowTarget: null }
+  const state = { status: 'ready', overview: { ...MESA_OVERVIEW, ...input.overview }, lastError: null, workflowTarget: null }
   const visited = { at: null, complete: false, newIds: [], resolvedIds: [], priorityChangedIds: [], counts: null }
   const boardApprove = vi.fn(async () => ({ ok: true, value: MESA_DETAIL }))
   const caseP13 = vi.fn(async () => ({ ok: true, value: input.projection }))
@@ -611,5 +615,59 @@ describe('P13 · pantalla real', () => {
     const { container } = mountMesa({ projection: empty })
     expect(await within(container).findByRole('heading', { name: 'Preparar proforma' })).toBeTruthy()
     expect(frameOf(container)).toBeNull()
+  })
+})
+
+describe('Mesa · tarjeta, orden y apertura del caso', () => {
+  it('keeps the order notice inside the rail, so the queue never moves to the second grid cell', async () => {
+    const { container } = mountMesa({
+      projection: projectionFixture(),
+      overview: { orderComplete: false, unscored: ['item-1'] },
+    })
+    await waitFor(() => { expect(screen.getByRole('note')).toBeTruthy() })
+
+    const nav = screen.getByRole('navigation', { name: 'Cola' })
+    const rail = nav.parentElement as HTMLElement
+    // The notice and the queue are one grid child: the grid keeps exactly two
+    // cells, rail first and detail second, instead of three auto-placed items.
+    expect(rail.contains(screen.getByRole('note'))).toBe(true)
+    const grid = rail.parentElement as HTMLElement
+    expect(grid.children).toHaveLength(2)
+    expect(grid.firstElementChild).toBe(rail)
+    expect(grid.lastElementChild).toBe(container.querySelector('[data-case-frame]'))
+  })
+
+  it('prints the effective priority under the gauge and never as a standalone badge', async () => {
+    const { container } = mountMesa({
+      projection: projectionFixture(),
+      overview: {
+        board: [{ ...MESA_OVERVIEW.board[0], priority: { effective: 8, reason: 'Vence mañana' } }],
+      },
+    })
+    await waitFor(() => { expect(screen.getByLabelText('Prioridad efectiva: 8 de 10')).toBeTruthy() })
+    expect(screen.getByLabelText('Prioridad efectiva: 8 de 10').textContent).toBe('8')
+    expect(container.querySelector('[class*="mesaPriorityScore"]')).toBeNull()
+    expect(screen.getByText('Vence mañana')).toBeTruthy()
+  })
+
+  it('says sin puntaje when the row has no calculation', async () => {
+    mountMesa({ projection: projectionFixture() })
+    await waitFor(() => { expect(screen.getByText('sin puntaje')).toBeTruthy() })
+  })
+
+  it('opens the case when the card body is clicked', async () => {
+    const { container } = mountMesa({ projection: projectionFixture() })
+    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
+    const nav = screen.getByRole('navigation', { name: 'Cola' })
+    const body = within(nav).getByText('Preparar proforma').closest('button') as HTMLElement
+    fireEvent.click(body)
+    await waitFor(() => { expect(document.activeElement?.hasAttribute('data-case-frame')).toBe(true) })
+  })
+
+  it('lands on Decidir when Revisar is clicked', async () => {
+    const { container } = mountMesa({ projection: projectionFixture() })
+    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar' }))
+    await waitFor(() => { expect(document.activeElement?.hasAttribute('data-case-decide')).toBe(true) })
   })
 })

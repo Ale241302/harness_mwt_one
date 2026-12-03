@@ -42,6 +42,7 @@ import { SurfaceMenu, type SurfaceMenuEntry, type SurfaceMenuGroup } from './sur
 import { MesaFilterTags, MesaViewControl, type MesaViewOption } from './mesa-view.tsx'
 import { MesaQueue } from './mesa-queue.tsx'
 import { MesaOrderNotice } from './MesaOrderNotice.tsx'
+import { MesaGauge } from './mesa-gauge.tsx'
 import { V3NoticeBanners, type NoticeBannerLabels, type NoticeRoute } from './v3/notice-banners.tsx'
 import { CreateEntry } from './v3/create-entry.tsx'
 import type { CreateEntryInput, CreateEntryResult } from './v3/create-entry.tsx'
@@ -8804,7 +8805,7 @@ function ProposalCard(props: {
     const detailRef = useRef<HTMLElement | null>(null)
     const cardRef = useRef<HTMLDivElement | null>(null)
     // Which control of the open detail one card-menu row asks for (F06, B11).
-    const [focusIntent, setFocusIntent] = useState<'priority' | 'agent' | null>(null)
+    const [focusIntent, setFocusIntent] = useState<'priority' | 'agent' | 'decide' | 'case' | null>(null)
     const agentFieldRef = useRef<HTMLSelectElement>(null)
     // The focus a removed filter hands back to the card (CA-27).
     const cardFocusPending = useRef(false)
@@ -8820,6 +8821,24 @@ function ProposalCard(props: {
       if (view === 'foco' || view === 'prioridad') { originView.current = null; return }
       originView.current = view
       setViewState(state => ({ ...state, view: 'prioridad' }))
+    }
+
+    /**
+     * Open a card's case and put the reader in it. The detail already renders
+     * beside the queue, so opening moves focus there instead of leaving the
+     * reader on a card whose change happened offscreen; "Revisar" lands on the
+     * decision block, where the case is approved.
+     * @param id - the board item to open.
+     * @param intent - `decide` to land on the decision block of the case.
+     */
+    const openCase = (id: string, intent?: 'decide'): void => {
+      setSelected(id)
+      if (view === 'foco' || view === 'prioridad') originView.current = null
+      else {
+        originView.current = view
+        setViewState(state => ({ ...state, view: 'prioridad' }))
+      }
+      setFocusIntent(intent === 'decide' ? 'decide' : 'case')
     }
 
     /**
@@ -10191,7 +10210,11 @@ function ProposalCard(props: {
       const host = detailRef.current
       const target = focusIntent === 'priority'
         ? host?.querySelector<HTMLElement>(`[aria-label="${t('mesa.priority.open')}"]`)
-        : agentFieldRef.current
+        : focusIntent === 'decide'
+          ? host?.querySelector<HTMLElement>('[data-case-decide]')
+          : focusIntent === 'case'
+            ? host
+            : agentFieldRef.current
       ;(target ?? host)?.focus()
       setFocusIntent(null)
     }, [focusIntent, value?.id])
@@ -10327,7 +10350,7 @@ function ProposalCard(props: {
      */
     const unscoredIds = new Set(overview?.unscored ?? [])
     const queueFor = (rowsInView: readonly FaberLoomBoardRow[], heading: string) => (
-      <>
+      <div className={styles.mesaRail}>
         <MesaOrderNotice
           complete={overview?.orderComplete}
           unscored={rowsInView.filter(row => unscoredIds.has(row.id)).length}
@@ -10342,26 +10365,32 @@ function ProposalCard(props: {
           countLabel={String(rowsInView.length)}
           moreLabel={t('mesa.showMore')}
           onMore={() => { setRailLimit(limit => limit + RAIL_LIMIT) }}
-          onSelect={(row) => { setSelected(row.id) }}
+          onSelect={(row) => { openCase(row.id) }}
           keyOf={row => row.id}
+          kindOf={row => (row.severity === 'CRITICAL' ? 'grave' : row.severity === 'HIGH' ? 'decidir' : undefined)}
+          leading={row => (
+            <MesaGauge
+              score={row.priority?.effective ?? null}
+              emptyLabel={t('mesa.gauge.empty')}
+              scoreLabel={t('mesa.gauge.score', { value: row.priority?.effective ?? 0 })}
+            />
+          )}
           body={row => (
             <>
-              <span className={styles.mesaSeverity} data-severity={row.severity ?? 'none'}>{t(severityKey(row.severity))}</span>
-              {row.priority?.effective === null || row.priority?.effective === undefined
+              <span className={styles.mesaCardTitleLine}>
+                <span className={styles.mesaSpaceChip}>{spaceName(row.spaceId)}</span>
+                <span className={styles.mesaQueueTitle}>{row.title}</span>
+              </span>
+              <span className={styles.mesaCardChips}>
+                <span className={styles.mesaSeverity} data-severity={row.severity ?? 'none'}>{t(severityKey(row.severity))}</span>
+                {row.state === 'SUSPENDIDO'
+                  ? <span className={styles.mesaSeverity} data-severity="CRITICAL">{t('mesa.suspended')}</span>
+                  : null}
+                <span className={styles.mesaCardWhy}>{kickerOf(row.origin, row.accountRef, null, row.ownerId)}</span>
+              </span>
+              {row.priority?.reason === null || row.priority?.reason === undefined
                 ? null
-                : (
-                  <span
-                    className={styles.mesaPriorityScore}
-                    aria-label={t('mesa.priority.system', { value: row.priority.effective })}
-                  >
-                    {String(row.priority.effective)}
-                  </span>
-                )}
-              {row.state === 'SUSPENDIDO'
-                ? <span className={styles.mesaSeverity} data-severity="CRITICAL">{t('mesa.suspended')}</span>
-                : null}
-              <span className={styles.mesaQueueTitle}>{row.title}</span>
-              <span className={styles.mesaQueueMeta}>{kickerOf(row.origin, row.accountRef, row.spaceId, row.ownerId)}</span>
+                : <span className={styles.mesaCardWhy}>{row.priority.reason}</span>}
             </>
           )}
           menu={row => (
@@ -10375,13 +10404,13 @@ function ProposalCard(props: {
             <button
               className={styles.primary}
               type="button"
-              onClick={() => { openItem(row.id) }}
+              onClick={() => { openCase(row.id, 'decide') }}
             >
               {t('mesa.card.review')}
             </button>
           )}
         />
-      </>
+      </div>
     )
 
     const queue = queueFor(visible, t('mesa.queue'))
@@ -11751,6 +11780,11 @@ function ProposalCard(props: {
               ? emptyBlock
               : (
                 <div className={styles.mesaFocoSingle} ref={cardRef} tabIndex={-1} data-card-focus>
+                  <div className={styles.mesaBackRow}>
+                    <button className={styles.secondary} type="button" onClick={() => { showView('prioridad') }}>
+                      {t('mesa.backToQueue')}
+                    </button>
+                  </div>
                   {shownDetail}
                 </div>
               ))

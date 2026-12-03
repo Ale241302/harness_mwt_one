@@ -40,3 +40,9 @@
 
     - id: ui-faberloom
       name: '@deepseek-ai/dsh-client-ui-faberloom'
+
+# The stock sidebar declares the same brand-mark slot the FaberLoom column owns,
+# so the composition fails at boot. The shipped bundle already disables it; the
+# test overlay mirrors that choice.
+- id: ui-sidebar
+  disabled: true

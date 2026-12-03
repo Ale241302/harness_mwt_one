@@ -550,7 +550,7 @@ export function CaseP13({ t, data, actions, heading }: CaseP13Props) {
             ))}
           </section>
 
-          <div className={css.decide} data-zone="decide" role="group" aria-label={t('case.decide.label')}>
+          <div className={css.decide} data-zone="decide" data-case-decide role="group" tabIndex={-1} aria-label={t('case.decide.label')}>
             <p className={css.decideLine}>
               <strong>{t('case.decide.what')}</strong>
               {': '}

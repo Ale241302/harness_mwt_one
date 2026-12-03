@@ -26,13 +26,71 @@
 
 .card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: start;
-  gap: 4px;
-  padding: 8px 10px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 12px;
   background: var(--dsw-alias-bg-layer-1);
+}
+
+/* The canvas card is gauge | reading | actions. The gauge cell only exists
+   when the row renders one, so a plain card keeps two columns. */
+.card:has(.leading) {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+}
+
+/* A 3px left accent marks the verb; the chip repeats it, so the color is
+   never the only signal. */
+.card[data-kind='decidir'] {
+  border-left: 3px solid var(--dsw-alias-button-primary-fill);
+}
+
+.card[data-kind='grave'] {
+  border-left: 3px solid var(--dsw-alias-state-error-primary);
+}
+
+.leading {
+  display: flex;
+  justify-content: center;
+  align-self: center;
+}
+
+.gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.arc {
+  stroke: var(--dsw-alias-border-l3);
+}
+
+.gaugeEmpty {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.gaugeScore {
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.acts {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-self: stretch;
 }
 
 .card:hover {
@@ -47,8 +105,10 @@
 .bodyButton {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 4px;
   width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 2px;
   border: 0;
@@ -68,12 +128,7 @@
 .menuSlot {
   display: flex;
   align-items: flex-start;
-}
-
-.actionSlot {
-  display: flex;
-  align-items: flex-start;
-  padding-top: 4px;
+  align-self: flex-start;
 }
 
 /* The card's ONE filled action. It is a sibling of the body and the "⋯", never

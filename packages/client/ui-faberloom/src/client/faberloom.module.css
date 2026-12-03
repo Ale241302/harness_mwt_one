@@ -3272,7 +3272,7 @@
 
 .mesaFoco {
   display: grid;
-  grid-template-columns: clamp(280px, 22vw, 420px) minmax(0, 1fr);
+  grid-template-columns: clamp(360px, 32vw, 560px) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
   min-height: calc(100vh - 300px);
@@ -3367,19 +3367,62 @@
 }
 
 .mesaQueueTitle {
-  display: -webkit-box;
-  grid-column: 1 / -1;
-  overflow: hidden;
+  display: inline;
+  min-width: 0;
   color: var(--dsw-alias-label-primary);
   font: var(--dsw-font-ui-body);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  font-weight: 600;
+  overflow-wrap: break-word;
 }
 
 .mesaQueueMeta {
   grid-column: 1 / -1;
   color: var(--dsw-alias-label-tertiary);
   font: var(--dsw-font-caption);
+}
+
+/* One grid child per rail: the order notice and the queue travel together, so
+   the notice can never take a grid cell of its own beside the queue. */
+.mesaRail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mesaCardTitleLine {
+  display: block;
+  width: 100%;
+}
+
+.mesaSpaceChip {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  vertical-align: baseline;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-overline);
+  white-space: nowrap;
+}
+
+.mesaCardChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.mesaCardWhy {
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+}
+
+.mesaBackRow {
+  display: flex;
+  justify-content: flex-start;
 }
 
 .mesaMain {
