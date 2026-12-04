@@ -442,7 +442,7 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-label-primary);
   font: var(--dsw-font-panel-label);
   text-align: left;
   cursor: pointer;
@@ -450,7 +450,7 @@
 
 .accordionHead:hover {
   background: var(--dsw-specific-sidebar-nav-item-hover);
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-label-primary);
 }
 
 .accordionHead:focus-visible {
@@ -482,7 +482,7 @@
   padding: 0 6px;
   border-radius: 6px;
   background: var(--dsw-specific-sidebar-nav-item-active);
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-label-primary);
   font: var(--dsw-font-overline);
   letter-spacing: var(--dsw-font-overline-letter-spacing);
   text-transform: var(--dsw-font-overline-text-transform);
