@@ -115,6 +115,15 @@ La regla de la sexta iteración se aplicó a los otros dos menús. El de Espacio
 
 Medido: `mesa-panel.e2e.ts` 10/10 con el escenario nuevo que comprueba que Vista no ofrece `revisar`, que a 1024 px la tabla se desplaza de verdad (`scrollWidth > clientWidth`, `scrollLeft > 0`) y que el documento no gana scroll horizontal. En la app real, el grupo por espacio mide 1156 px dentro de un contenedor de 1156 (100 %), la lista pasa de 814 a 1498 px de contenido y se desplaza a 684, y Vista ofrece seis modos sin `revisar`.
 
+## Novena iteración: el caso se explica y se itera
+
+- **Arriba del marco, los datos del pedido.** La pantalla del caso muestra cuenta, prioridad, vencimiento, monto, agente y origen —lo que el tablero sí declara— además de las referencias y la cadena de etapas.
+- **Las secciones vacías se volvieron una línea con salida.** Cuando la etapa no declara pieza, efectos ni registros, el marco ya no dibuja tres encabezados vacíos: dice el motivo y ofrece “Iterar con el agente”.
+- **Chat flotante del pedido.** El mismo botón flotante de Correo y Espacio abre la conversación flotante sembrada con lo que el tablero declara: cuenta, espacio, estado, etapa, origen, resumen, dudas y evidencia, y la instrucción de no inventar la pieza. Funciona sin espacio, se titula con el pedido, se reabre por ítem y limpia la tarjeta de correo que otra conversación hubiera dejado.
+- **La semilla llega a la sesión.** `runTaskChat` leía la sesión recién creada antes de que el binding existiera; ahora refresca la lista antes de leerla, renombra la conversación con el título del pedido y limpia la tarjeta heredada.
+
+Medido en la app real: `REAL CASE CHAT {"opened":true,"seeded":true,"staleMailCard":false}`; la conversación abre con “Cuenta: IMPORTACIONES Y COMPRAS S DE RL · Espacio: Sin espacio · Estado: Tu criterio · prioridad: Alta · Vence: 2025-08-08 · Monto: 60.073,00 USD · Etapa actual: Decisión registrada”. `mesa-panel.e2e.ts` 10/10; `ui-faberloom/tests` 557/557; el contraste no cambia (solo el logotipo y los dos controles deshabilitados del Espacio).
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.

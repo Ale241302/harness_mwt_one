@@ -299,19 +299,27 @@ try {
   await openPanel(page, 'Mesa de trabajo')
   await page.waitForSelector('nav[aria-label="Cola"] ol > li', { timeout: 30_000 })
   await page.getByRole('button', { name: /^Revisar$/u }).first().click()
-  await page.waitForSelector('[data-case-frame], [data-zone="1"]', { timeout: 30_000 })
+  await page.waitForSelector('[data-case-meta]', { timeout: 30_000 })
   await page.waitForTimeout(800)
   const caseChat = page.getByRole('button', { name: /^Chat del pedido$/u })
   if (await caseChat.count() === 0) {
     console.log('REAL CASE CHAT', JSON.stringify({ found: false }))
   } else {
     await caseChat.first().click()
-    await page.waitForTimeout(4000)
+    await page.waitForTimeout(9000)
     await page.screenshot({ path: join(OUT, 'real-board-case-chat.png'), fullPage: false })
-    console.log('REAL CASE CHAT', JSON.stringify(await page.evaluate(() => ({
-      opened: document.body.innerText.includes('El tablero no declara la pieza'),
-      titled: document.body.innerText.includes('Etapa actual'),
-    }))))
+    console.log('REAL CASE CHAT', JSON.stringify(await page.evaluate(() => {
+      const conversation = [...document.querySelectorAll('section, aside, div')]
+        .filter(node => (node.innerText ?? '').startsWith('Conversación'))
+        .sort((a, b) => (a.innerText ?? '').length - (b.innerText ?? '').length)[0]
+      const text = conversation?.innerText ?? ''
+      return {
+        opened: conversation !== undefined,
+        seeded: text.includes('Cuenta:'),
+        staleMailCard: text.includes('Vincúlalo para que su conversación'),
+        header: text.split('\n').slice(0, 5).join(' | '),
+      }
+    })))
   }
 
   console.log('ERRORS', JSON.stringify(errors.slice(0, 8)))
