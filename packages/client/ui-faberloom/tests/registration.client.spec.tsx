@@ -4492,6 +4492,16 @@ describe('mesa traceability (W criteria)', () => {
     expect(fab.getAttribute('title')).toBe(faberloomEn['mesa.case.chat'])
   })
 
+  it('names the card action from the item it asks for', async () => {
+    const row = OVERVIEW.board[0]
+    const upload = { ...row, id: 'upload-1', title: 'Falta subir la OC/PO: PF 2505-2026' }
+    const { runtime, view } = await bench({ ok: true, value: { ...OVERVIEW, board: [upload] } })
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+
+    const action = await view.findByRole('button', { name: faberloomEn['mesa.verb.upload'] })
+    expect(action.getAttribute('data-verb')).toBe('upload')
+  })
+
   it('A-49 · the Mesa shows the Costa Rica day, not the UTC day', () => {
     expect(dayOf('2026-11-03T02:00:00.000Z')).toBe('2026-11-02')
     expect(dayOf('2026-11-02T18:00:00.000Z')).toBe('2026-11-02')

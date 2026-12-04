@@ -93,6 +93,12 @@ describe('web e2e: WorkLoom Mesa', () => {
       evidence: ['OC 9005', 'PF 9005-2026'],
       artifactType: 'proforma',
       accountRef: LONG_ACCOUNT,
+      // A prepared proposal declares its piece; the case frame is its screen.
+      content: {
+        from: LONG_ACCOUNT,
+        subject: 'Proforma PF 9005-2026',
+        language: 'es',
+      },
     })
     await board.setSeverity(actor, longItem.id, 'LOW', 'HUMAN')
 
@@ -166,7 +172,7 @@ describe('web e2e: WorkLoom Mesa', () => {
   async function openCase(title: string): Promise<void> {
     await openQueue()
     await page.getByText(title, { exact: false }).first().click()
-    await page.waitForSelector('[data-case-frame]', { timeout: 20_000 })
+    await page.waitForSelector('[data-case-frame], [data-zone="1"]', { timeout: 20_000 })
   }
 
   it('lists one card per work with its account', async () => {
@@ -272,6 +278,7 @@ describe('web e2e: WorkLoom Mesa', () => {
   it('approves the offered stage from its single filled control', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-mesa-decide'))
     await openCase(TITLE)
+    await page.waitForSelector('[data-case-frame]', { timeout: 20_000 })
     const decide = page.locator('[data-case-decide]')
     const approve = decide.getByRole('button', { name: /Approve stage|Aprobar la etapa/u })
     expect(await approve.count()).toBe(1)

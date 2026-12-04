@@ -299,9 +299,10 @@ try {
   await openPanel(page, 'Mesa de trabajo')
   await page.waitForSelector('nav[aria-label="Cola"] ol > li', { timeout: 30_000 })
   await page.getByRole('button', { name: /^Revisar$/u }).first().click()
-  await page.waitForSelector('[data-case-meta]', { timeout: 30_000 })
-  await page.waitForTimeout(800)
+  await page.waitForSelector('[data-case-frame], [data-zone="1"]', { timeout: 30_000 })
   const caseChat = page.getByRole('button', { name: /^Chat del pedido$/u })
+  await caseChat.first().waitFor({ timeout: 20_000 }).catch(() => undefined)
+  await page.waitForTimeout(800)
   if (await caseChat.count() === 0) {
     console.log('REAL CASE CHAT', JSON.stringify({ found: false }))
   } else {

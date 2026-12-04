@@ -56,7 +56,8 @@ import {
 } from './w36-wiring.ts'
 import { CaseP13 } from './v3/case-p13.tsx'
 import type { CaseP13Actions } from './v3/case-p13.tsx'
-import { caseP13FrameOf } from './v3/case-p13-data.ts'
+import { caseHasPreparedPiece, caseP13FrameOf } from './v3/case-p13-data.ts'
+import { CASE_VERB_KEYS, caseVerbOf } from './case-verb.ts'
 import {
   clearMesaFilter, mesaFilterIds, MESA_VIEWS, MESA_VIEW_HINTS, MESA_VIEW_LABELS,
   readMesaView, writeMesaView, type MesaFilterId, type MesaView, type MesaViewState,
@@ -8406,8 +8407,7 @@ function severityKey(severity: string | null): FaberloomKey {
 }
 
 /** Locale key of one visible Mesa column, so the screen never prints a state token. */
-function columnKey(column: string): FaberloomKey {
-  switch (column) {
+function columnKey(column: string): FaberloomKey {  switch (column) {
     case 'TU_CRITERIO': return 'mesa.column.tu'
     case 'ESPERANDO_CRITERIO': return 'mesa.column.esperando'
     case 'DELEGADO': return 'mesa.column.delegado'
@@ -8934,6 +8934,10 @@ function ProposalCard(props: {
       [selected, tick],
     )
     const value = detail.kind === 'ready' ? detail.value : undefined
+    /** The verb the item's own words ask for; it names the screen and the seed. */
+    const caseVerb = caseVerbOf(value === undefined
+      ? ''
+      : `${value.title} ${value.priority?.reason ?? ''} ${value.doubts.join(' ')}`)
     // The P13 case frame reads the board's projection of the six zones. The
     // projection is a separate read: a missing one keeps the existing detail,
     // and the frame becomes the item's screen only when the projection names a
@@ -8943,7 +8947,12 @@ function ProposalCard(props: {
       [selected, tick],
     )
     const projection = caseRead.kind === 'ready' ? caseRead.value : undefined
-    const caseFrame = projection === undefined ? null : caseP13FrameOf(projection, t)
+    // The frame is the screen of a prepared proposal. A task whose projection
+    // has stages but no piece, quantities or effects opens its detail instead,
+    // which carries the task's own summary, evidence and doubts.
+    const caseFrame = projection === undefined || !caseHasPreparedPiece(projection)
+      ? null
+      : caseP13FrameOf(projection, t)
     // The frame is the case screen; "Ver detalle de la decisión" opens the
     // existing detail, which is also the fallback when the projection is absent.
     const [caseFrameOpen, setCaseFrameOpen] = useState(true)
@@ -9075,6 +9084,7 @@ function ProposalCard(props: {
         `Cuenta: ${value.accountRef ?? t('mesa.noAccount')}`,
         `Espacio: ${space}`,
         `Estado: ${t(columnKey(value.column))} · prioridad: ${t(severityKey(value.severity))}`,
+        `Acción: ${t(CASE_VERB_KEYS[caseVerb])}`,
         `Vence: ${value.dueAt === null ? t('mesa.noDue') : dayOf(value.dueAt)}`,
         ...value.valueUsd === null ? [] : [`Monto: ${money.format(value.valueUsd)} ${t('mesa.usd')}`],
         `Origen: ${originLabel(value.origin ?? '')}`,
@@ -10543,15 +10553,19 @@ function ProposalCard(props: {
               onOpenChange={(open) => { if (open) loadReassignMenu(row) }}
             />
           )}
-          action={row => (
-            <button
-              className={styles.primary}
-              type="button"
-              onClick={() => { openCase(row.id, 'decide') }}
-            >
-              {t('mesa.card.review')}
-            </button>
-          )}
+          action={row => {
+            const verb = caseVerbOf(`${row.title} ${row.priority?.reason ?? ''}`)
+            return (
+              <button
+                className={styles.primary}
+                type="button"
+                data-verb={verb}
+                onClick={() => { openCase(row.id, 'decide') }}
+              >
+                {t(CASE_VERB_KEYS[verb])}
+              </button>
+            )
+          }}
         />
       </div>
     )
@@ -10879,6 +10893,8 @@ function ProposalCard(props: {
                   <span>{value.proposal === null ? (value.artifactType.length === 0 ? t('mesa.detail.draft') : value.artifactType) : t('mesa.proposal.title')}</span>
                   <span aria-hidden="true">·</span>
                   <span>{value.accountRef ?? t('mesa.noAccount')}</span>
+                  <span aria-hidden="true">·</span>
+                  <span data-verb={caseVerb}>{t(CASE_VERB_KEYS[caseVerb])}</span>
                 </div>
                 <h2 className={styles.mesaTitle}>{value.title}</h2>
                 <div className={styles.mesaMeta}>
@@ -11734,6 +11750,7 @@ function ProposalCard(props: {
           {/* The item's own facts sit above the frame: the projection names the
               stages and the piece, and these fields say whose work it is. */}
           <div className={styles.mesaMeta} data-case-meta>
+            <span data-verb={caseVerb}>{t(CASE_VERB_KEYS[caseVerb])}</span>
             <span>{value.accountRef ?? t('mesa.noAccount')}</span>
             <span>{t(severityKey(value.severity))}</span>
             <span>{value.dueAt === null ? t('mesa.noDue') : dayOf(value.dueAt)}</span>

@@ -19,6 +19,7 @@ import type { CaseP13Projection, FaberLoomBoardDetail } from '@deepseek-ai/dsh-f
 import { es } from '../src/client/locales.ts'
 import { FABERLOOM_SECTIONS } from '../src/client/panels.tsx'
 import { CaseP13 } from '../src/client/v3/case-p13.tsx'
+import { caseP13DataOf } from '../src/client/v3/case-p13-data.ts'
 import type { CaseP13Actions, CaseP13Copy, CaseP13Data } from '../src/client/v3/case-p13.tsx'
 import referenceCss from '../src/client/v3/reference.module.css'
 
@@ -531,6 +532,22 @@ function frameOf(container: HTMLElement): HTMLElement | null {
 }
 
 describe('P13 · pantalla real', () => {
+  it('opens the task detail when the projection has stages but no piece', async () => {
+    const projection = projectionFixture()
+    const { container, caseP13 } = await mountMesa({
+      projection: {
+        ...projection,
+        piece: { kind: null, title: null, facts: [], attachment: null, empty: { reason: 'sin-pieza' }, source: 'content._caseP13.piece' },
+        sections: { leaves: [], written: [], open: [] },
+        decision: { ...projection.decision, effects: [], actions: [] },
+      },
+    })
+    await waitFor(() => { expect(caseP13).toHaveBeenCalled() })
+    await waitFor(() => { expect(container.querySelector('[data-zone="1"]')).not.toBeNull() })
+    // A task without a prepared piece is not a hollow proposal frame.
+    expect(frameOf(container)).toBeNull()
+  })
+
   it('draws the six zones from caseP13 and keeps one filled control', async () => {
     const { container, caseP13 } = await mountMesa({ projection: projectionFixture() })
     await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
@@ -620,31 +637,33 @@ describe('P13 · pantalla real', () => {
     expect(within(decide).queryAllByRole('button')).toHaveLength(0)
   })
 
-  it('prints one reason per empty zone instead of repeated missing markers', async () => {
+  it('prints one reason per empty zone in the frame component', () => {
     const projection = projectionFixture()
     const pieceReason = 'el contenido no declara la pieza de la etapa'
     const quantityReason = 'la pieza no declara líneas con cantidad'
     const certaintyReason = 'no hay registro de certeza para esta propuesta'
     const decisionReason = 'La pieza no declara sus efectos: no hay nada que aprobar.'
-    const { container } = await mountMesa({
-      projection: {
-        ...projection,
-        piece: { kind: null, title: null, facts: [], attachment: null, empty: { reason: 'sin-pieza' }, source: 'content._caseP13.piece' },
-        quantity: { total: null, unit: null, parts: null, rows: [], version: 'v2', context: null, lessons: null, source: 'content.lines' },
-        certainty: { ...projection.certainty, percent: null, reasons: null },
-        decision: { ...projection.decision, state: 'BLOCKED', what: null, undoable: null, blockReason: decisionReason, effects: [], actions: [] },
-        coverage: [
-          { path: 'piece', source: 'content._caseP13.piece', reason: pieceReason },
-          { path: 'quantity.rows', source: 'content.lines', reason: quantityReason },
-          { path: 'quantity.context', source: 'content._caseP13.quantity.context', reason: 'ninguna fuente declara el contexto que leyó la propuesta' },
-          { path: 'quantity.lessons', source: 'content._caseP13.quantity.lessons', reason: 'ninguna fuente declara cuántas lecciones usó la propuesta' },
-          { path: 'certainty.percent', source: 'content._caseP13Certainty.percent', reason: certaintyReason },
-          { path: 'decision.what', source: 'content._caseP13.decision.what', reason: 'ninguna fuente declara qué va a pasar' },
-        ],
-      },
-    })
-    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
-    const frame = frameOf(container) as HTMLElement
+    const hollow: CaseP13Projection = {
+      ...projection,
+      piece: { kind: null, title: null, facts: [], attachment: null, empty: { reason: 'sin-pieza' }, source: 'content._caseP13.piece' },
+      quantity: { total: null, unit: null, parts: null, rows: [], version: 'v2', context: null, lessons: null, source: 'content.lines' },
+      certainty: { ...projection.certainty, percent: null, reasons: null },
+      decision: { ...projection.decision, state: 'BLOCKED', what: null, undoable: null, blockReason: decisionReason, effects: [], actions: [] },
+      coverage: [
+        { path: 'piece', source: 'content._caseP13.piece', reason: pieceReason },
+        { path: 'quantity.rows', source: 'content.lines', reason: quantityReason },
+        { path: 'quantity.context', source: 'content._caseP13.quantity.context', reason: 'ninguna fuente declara el contexto que leyó la propuesta' },
+        { path: 'quantity.lessons', source: 'content._caseP13.quantity.lessons', reason: 'ninguna fuente declara cuántas lecciones usó la propuesta' },
+        { path: 'certainty.percent', source: 'content._caseP13Certainty.percent', reason: certaintyReason },
+        { path: 'decision.what', source: 'content._caseP13.decision.what', reason: 'ninguna fuente declara qué va a pasar' },
+      ],
+    }
+    const data = caseP13DataOf(hollow, t)
+    expect(data).not.toBeNull()
+    // The component still prints one reason per empty zone; the Mesa is what
+    // routes a task with no piece to its detail instead of this hollow frame.
+    const { container } = render(<CaseP13 t={t} data={data as CaseP13Data} actions={makeActions()} />)
+    const frame = container.querySelector('article') as HTMLElement
     const current = frame.querySelector('[data-zone="current"]') as HTMLElement
     const piece = current.querySelector('[data-piece]') as HTMLElement
     const quantity = current.lastElementChild as HTMLElement

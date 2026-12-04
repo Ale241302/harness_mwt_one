@@ -223,6 +223,24 @@ export function caseP13DataOf(projection: CaseP13Projection, t: CaseP13Copy): Ca
 }
 
 /**
+ * Whether the projection carries a prepared piece or its consequences. A frame
+ * with only stages describes a task, and the task detail is its screen: the case
+ * frame is for a proposal someone prepared (a piece, declared effects, or the
+ * sections that say what is written and left open).
+ * @param projection - the board's P13 projection.
+ * @returns true when the item holds a piece, sections or effects.
+ */
+export function caseHasPreparedPiece(projection: CaseP13Projection): boolean {
+  return projection.piece.title !== null
+    || projection.piece.facts.length > 0
+    || projection.piece.attachment !== null
+    || projection.decision.effects.length > 0
+    || projection.sections.leaves.length > 0
+    || projection.sections.written.length > 0
+    || projection.sections.open.length > 0
+}
+
+/**
  * The frame to draw for one projection, or null when the caller must keep the
  * existing detail. A projection with no stage chain cannot name the stage the
  * footer approves, and one whose zones are all empty would draw a hollow frame.
