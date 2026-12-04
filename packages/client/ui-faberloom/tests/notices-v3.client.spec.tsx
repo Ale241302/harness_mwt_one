@@ -477,9 +477,9 @@ describe('reasignar agente · B11', () => {
     const group = screen.getByRole('group', { name: MENU.title })
     expect(within(group).getAllByRole('menuitem')).toHaveLength(3)
     expect(screen.getAllByRole('menu')).toHaveLength(1)
-    // The twelve card rows keep their place: twelve rows plus the three
-    // reassign rows replaced one of them.
-    expect(screen.getAllByRole('menuitem')).toHaveLength(14)
+    // The card rows this build shows, plus the three reassign stops that
+    // replaced the plain "Reasignar agente" row.
+    expect(screen.getAllByRole('menuitem')).toHaveLength(8)
   })
 
   it('keeps a revoked agent in place with its lock and reason, and cannot choose it', () => {
@@ -579,9 +579,10 @@ describe('reasignar agente · B11', () => {
     const menu = screen.getByRole('menu')
     const rows = screen.getAllByRole('menuitem')
     expect(document.activeElement).toBe(rows[0])
-    // Walk into the group: five card rows, then the current agent, then the other.
-    for (let step = 0; step < 6; step += 1) fireEvent.keyDown(menu, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(rows[6])
+    // Walk into the group: three reminders and priority, then the current
+    // agent, then the other agent.
+    for (let step = 0; step < 5; step += 1) fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(rows[5])
     fireEvent.keyDown(menu, { key: 'Enter' })
     expect(choose).toHaveBeenCalledWith('agent-shipments')
 

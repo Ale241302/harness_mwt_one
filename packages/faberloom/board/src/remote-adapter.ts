@@ -108,17 +108,32 @@ export function createBoardRemoteAdapter(settings: BoardRemoteSettings): BoardRe
   })
   return {
     async list(_actor, filter = {}) {
-      // La lista del board es completa; la API pagina. Se recorre por offset
-      // (orden estable) hasta la última página, sin truncar la Mesa a 200.
+      // La lista del board es completa; la API pagina con un tope de 200. Las
+      // páginas de una ventana viajan juntas porque leerlas en serie costaba una
+      // ida y vuelta por cada 200 pedidos: con 1.500 filas la Mesa tardaba
+      // segundos en abrir. La ventana se detiene en la primera página corta.
       const pageSize = 200
+      const window = 4
       const items: FaberLoomBoardItem[] = []
-      for (let offset = 0; ; offset += pageSize) {
-        if (offset > 1_000_000) {
+      const seen = new Set<string>()
+      for (let round = 0; ; round += 1) {
+        if (round > 500) {
           throw new Error('faberloom: REMOTE_LIST_TOO_LARGE — the remote board exceeds the pagination cap')
         }
-        const page = await client.list({ ...filter, limit: pageSize, offset })
-        items.push(...page.map(toItem))
-        if (page.length < pageSize) return items
+        const pages = await Promise.all(Array.from({ length: window }, (_, index) =>
+          client.list({ ...filter, limit: pageSize, offset: (round * window + index) * pageSize })))
+        let short = false
+        for (const page of pages) {
+          // Un alta entre dos páginas puede repetir una fila; el id la colapsa
+          // para que la cola nunca muestre la misma tarjeta dos veces.
+          for (const row of page) {
+            if (seen.has(row.id)) continue
+            seen.add(row.id)
+            items.push(toItem(row))
+          }
+          if (page.length < pageSize) { short = true; break }
+        }
+        if (short) return items
       }
     },
     async get(_actor, id) {

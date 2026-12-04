@@ -8,7 +8,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState, type ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MesaQueue } from '../src/client/mesa-queue.tsx'
+import { MesaQueue, MesaQueueSkeleton } from '../src/client/mesa-queue.tsx'
 
 afterEach(cleanup)
 
@@ -123,5 +123,18 @@ describe('Mesa queue · selection', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Pedido 2' }))
     expect(onSelect).toHaveBeenCalledWith({ id: 'item-2', title: 'Pedido 2' })
+  })
+})
+
+describe('Mesa queue · first read', () => {
+  it('paints a labeled placeholder while the overview is still on its way', () => {
+    render(<MesaQueueSkeleton label="Cargando la Mesa…" hint="Leyendo los pendientes de tus espacios." />)
+    const status = screen.getByRole('status')
+    expect(status.getAttribute('aria-busy')).toBe('true')
+    expect(screen.getByText('Cargando la Mesa…')).toBeTruthy()
+    expect(screen.getByText('Leyendo los pendientes de tus espacios.')).toBeTruthy()
+    // The silhouettes are decoration: nothing announces an empty queue.
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+    expect(screen.queryByText('Nada espera tu criterio')).toBeNull()
   })
 })

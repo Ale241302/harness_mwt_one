@@ -84,6 +84,21 @@ Capturas nuevas: `mesa-real-vista.png` y las del caso regeneradas.
 
 Captura nueva: `captures/mesa-real-menu-agents.png`.
 
+## Sexta iteración: la primera lectura y el menú que no promete lo que no hace
+
+Dos reportes del tablero real de 1.555 pedidos: la Mesa mostraba “Nada espera tu criterio” durante unos cinco segundos antes de la cola, y el menú “⋯” de la tarjeta traía seis renglones bloqueados con candado y una nota de hoja de ruta.
+
+**La demora tenía una causa concreta.** El adaptador remoto leía la cola completa en páginas de 200: 1.555 filas eran ocho pedidos HTTP en serie, uno detrás del otro, y cada lectura del resumen los repetía. Encima, el sondeo de la Mesa cada 5 segundos podía apilar una segunda lectura mientras la primera seguía en vuelo. El tiempo de espera era real, no solo percepción.
+
+- **Páginas en paralelo.** `remote-adapter.ts` lee una ventana de cuatro páginas a la vez y se detiene en la primera página corta: 1.555 filas pasan de ocho viajes en serie a dos rondas. Una fila que un alta entre páginas repita se colapsa por id, así que la cola nunca muestra la misma tarjeta dos veces.
+- **Una lectura en vuelo por vez.** `index.ts` ignora un `refresh()` mientras el anterior no terminó; el sondeo ya no apila lecturas completas de la misma cola.
+- **La primera lectura ya no miente.** Mientras el resumen no llegó, la Mesa pinta tres tarjetas de esqueleto con `aria-busy` y la leyenda “Cargando la Mesa… · Leyendo los pendientes de tus espacios.” El estado vacío aparece solo cuando una lectura contestó vacía. Si la lectura falló, muestra el error con “Reintentar” en lugar de una cola vacía; si el tablero remoto falló, muestra ese motivo (`boardError`) con el mismo reintento.
+- **El menú de la tarjeta dejó de ser una hoja de ruta.** Solo ofrece lo que este build puede ejecutar: recordatorios, prioridad, reasignar, archivar, “Pausar la rutina” cuando el pedido nombra su rutina y “Convertir en rutina”, que ahora crea la rutina con el título del pedido y abre Rutinas. Se retiraron “Mover a otro espacio…” y “Pedir a otro espacio…” (E6), “Guardar sin aprobar” (vive en el detalle) y “Recordar como regla…” (se escribe en Memoria). La desviación del listado de doce renglones de V3_01 es deliberada: un menú de trabajo no anuncia lo que no puede hacer.
+
+Medido en el arnés: `FIRST READ { busy: true, emptyClaim: false, label: true }`, 0 fallos de contraste en 6 textos del esqueleto y 59 en el menú. La prueba nueva del adaptador siembra 1.555 filas y comprueba la ventana concurrente sin truncar la cola.
+
+Captura nueva: `captures/mesa-real-loading.png`.
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.

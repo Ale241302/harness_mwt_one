@@ -101,7 +101,12 @@ const detail = {
   proposal: null, revisions: [], transferredDrafts: [],
 }
 
-const state = { status: 'ready', overview, lastError: null, workflowTarget: null }
+const state = {
+  status: params.get('cargando') === '1' ? 'loading' : 'ready',
+  overview: params.get('cargando') === '1' ? null : overview,
+  lastError: null,
+  workflowTarget: null,
+}
 const visited = { at: null, complete: false, newIds: [], resolvedIds: [], priorityChangedIds: [], counts: null }
 const ok = (value: unknown) => async () => ({ ok: true, value })
 

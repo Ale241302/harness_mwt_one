@@ -144,3 +144,74 @@
   outline: 2px solid var(--dsw-alias-brand-primary);
   outline-offset: 1px;
 }
+
+/* First-read placeholder: the rail's own width, three cards, one honest line. */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.skeletonLabel {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-panel-label);
+}
+
+.skeletonHint {
+  margin: 0 0 4px;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-ui-body);
+}
+
+.skeletonList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.skeletonCard span {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--dsw-alias-bg-layer-2);
+  animation: mesa-skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.skeletonCard .skeletonTitle {
+  height: 16px;
+}
+
+.skeletonMeta {
+  width: 34%;
+}
+
+.skeletonTitle {
+  width: 72%;
+}
+
+.skeletonCard .skeletonMeta:last-child {
+  width: 22%;
+}
+
+@keyframes mesa-skeleton-pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonCard span {
+    animation: none;
+  }
+}

@@ -38,6 +38,39 @@ export interface MesaQueueProps<Row> {
   readonly menu: (row: Row) => ReactNode
 }
 
+/** Copy of the placeholder rail shown until the first read lands. */
+export interface MesaQueueSkeletonProps {
+  /** What the reader is waiting for. */
+  readonly label: string
+  /** Where the rows come from, one line. */
+  readonly hint: string
+}
+
+/**
+ * Placeholder rail for the first overview read: three card silhouettes and one
+ * line that says what is being read. A slow remote queue must never look like an
+ * empty Mesa, so this is the only thing the panel paints before the rows land.
+ * @param props - the label and hint the panel translates.
+ * @returns the placeholder rail.
+ */
+export function MesaQueueSkeleton({ label, hint }: MesaQueueSkeletonProps) {
+  return (
+    <div className={css.skeleton} role="status" aria-busy="true" aria-live="polite">
+      <p className={css.skeletonLabel}>{label}</p>
+      <p className={css.skeletonHint}>{hint}</p>
+      <div className={css.skeletonList} aria-hidden="true">
+        {[0, 1, 2].map(index => (
+          <div key={index} className={css.skeletonCard}>
+            <span className={css.skeletonMeta} />
+            <span className={css.skeletonTitle} />
+            <span className={css.skeletonMeta} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /**
  * Render the queue rail for one block of rows.
  * @param props - rows, block size, selection, copy and the body, action and menu renders.

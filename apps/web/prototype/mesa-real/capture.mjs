@@ -355,6 +355,22 @@ await page.waitForTimeout(800)
 await page.screenshot({ path: join(OUT, 'mesa-real-case-dark.png'), fullPage: true })
 console.log('CONTRAST CASE DARK', JSON.stringify(await page.evaluate(contrastAudit)))
 
+// The first read: the panel paints the placeholder rail, never "nothing awaits".
+await page.goto(`${base}?cargando=1`, { waitUntil: 'load' })
+await page.waitForSelector('[aria-busy="true"]', { timeout: 30_000 })
+await page.waitForTimeout(400)
+await page.screenshot({ path: join(OUT, 'mesa-real-loading.png'), fullPage: true })
+console.log('FIRST READ', await page.evaluate(() => {
+  const busy = document.querySelector('[aria-busy="true"]')
+  return {
+    busy: busy !== null,
+    emptyClaim: document.body.innerText.includes('Nada espera tu criterio'),
+    label: busy?.textContent?.includes('Cargando la Mesa') ?? false,
+    slots: [...document.querySelectorAll('nav[aria-label], [role="listitem"]')].length,
+  }
+}))
+console.log('CONTRAST LOADING', JSON.stringify(await page.evaluate(contrastAudit)))
+
 await browser.close()
 server.close()
 console.log('captures written to', OUT)

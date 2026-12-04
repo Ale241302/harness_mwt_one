@@ -43,7 +43,7 @@ import {
   SurfaceMenu, type SurfaceMenuDisclosure, type SurfaceMenuEntry, type SurfaceMenuGroup, type SurfaceMenuRow,
 } from './surface-menu.tsx'
 import { MesaFilterTags, MesaViewControl, type MesaViewOption } from './mesa-view.tsx'
-import { MesaQueue } from './mesa-queue.tsx'
+import { MesaQueue, MesaQueueSkeleton } from './mesa-queue.tsx'
 import { MesaOrderNotice } from './MesaOrderNotice.tsx'
 import { V3NoticeBanners, type NoticeBannerLabels, type NoticeRoute } from './v3/notice-banners.tsx'
 import { CreateEntry } from './v3/create-entry.tsx'
@@ -1432,11 +1432,16 @@ export interface CardMenuActions {
   /** Pause the routine that created the item. */
   readonly pauseRoutine: (routineId: string) => void
   /**
-   * Open the reminder sheet for the item with the row already chosen (F05).
+   * Open a reminder sheet for the item with the row already chosen (F05).
    * Absent when the caller cannot write the reminder, so the three rows keep
    * their place locked instead of offering a gesture with no server.
    */
   readonly remind?: (preset: ReminderPreset) => void
+  /**
+   * Create a routine from this item and open Rutinas. Absent when the panel
+   * cannot create one.
+   */
+  readonly toRoutine?: () => void
 }
 
 /** The reassign rows the card menu embeds once the host read for that item is known. */
@@ -1495,11 +1500,13 @@ export function reassignGroupOf(reassign: CardReassignMenu, t: TableroTranslate)
 }
 
 /**
- * The twelve rows V3_01 names for a card's "⋯", in the brief's order, with
- * the click count the catalogue prints. A row whose capability is not in this
- * build keeps its place with a lock and one line of reason; no row adds an
- * action the brief does not name. When the reassign read for the item is known,
- * its flat rows replace the plain row in the same popover (B11).
+ * The rows V3_01 gives a card's "⋯", in the brief's order, limited to the ones
+ * this build can actually run: a working menu offers actions, not the roadmap.
+ * The reminder rows keep their place locked only when the panel cannot write one
+ * (F05); "Pausar la rutina" appears when the item names its routine, and
+ * "Convertir en rutina" when the panel can create one. When the reassign read for
+ * the item is known, its flat rows replace the plain row in the same popover
+ * (B11).
  * @param t - the panel translator.
  * @param routineId - routine that created the item, when it names one.
  * @param actions - what the available rows do.
@@ -1530,19 +1537,17 @@ export function cardMenuEntriesOf(
     ...reminderRows,
     { kind: 'divider', id: 'card-d1' },
     { id: 'priority', label: t('mesa.card.priority'), count: 2, onSelect: actions.openPriority },
-    heldMenuRow('moveSpace', t('mesa.card.moveSpace'), 3, t('mesa.card.why.moveSpace')),
     reassign === undefined
       ? { id: 'reassign', label: t('mesa.card.reassign'), count: 2, onSelect: actions.openAgent }
       : reassignGroupOf(reassign, t),
     { kind: 'divider', id: 'card-d2' },
     { id: 'archive', label: t('mesa.card.archive'), count: 2, onSelect: actions.archive },
-    heldMenuRow('save', t('mesa.card.save'), 2, t('mesa.card.why.save')),
-    routineId === null
-      ? heldMenuRow('pause', t('mesa.card.pauseRoutine'), 2, t('mesa.card.why.noRoutine'))
-      : { id: 'pause', label: t('mesa.card.pauseRoutine'), count: 2, onSelect: () => { actions.pauseRoutine(routineId) } },
-    heldMenuRow('rule', t('mesa.card.rememberRule'), 3, t('mesa.card.why.rule')),
-    heldMenuRow('routine', t('mesa.card.toRoutine'), 2, t('mesa.card.why.routine')),
-    heldMenuRow('askOther', t('mesa.card.askOther'), 2, t('mesa.card.why.ask')),
+    ...routineId === null
+      ? []
+      : [{ id: 'pause', label: t('mesa.card.pauseRoutine'), count: 2, onSelect: () => { actions.pauseRoutine(routineId) } }],
+    ...actions.toRoutine === undefined
+      ? []
+      : [{ id: 'routine', label: t('mesa.card.toRoutine'), count: 2, onSelect: actions.toRoutine }],
   ]
 }
 
@@ -8654,6 +8659,7 @@ function ProposalCard(props: {
       boardSaveEdits, boardApprove, boardApproveWithEdits,
       boardDiscard, boardResolveCandidate, boardAssignWorkspace, boardTakeDraft, boardRevalidate,
       boardSaveDraft, openTaskChat, goToWorkspace, openTaskEntry, openEmail, createSpace,
+      load, createRoutine,
       deleteBoardItem, setRoutineActive,
       boardIteration, boardIterationContext, boardIterationStart, boardIterationSaveDraft,
       boardIterationApply, boardIterationRenew, boardIterationPause, boardIterationCancel, boardIterationResume,
@@ -8664,7 +8670,7 @@ function ProposalCard(props: {
       noticeBanners, boardReassignMenu, boardReassignTaskAgent, openSurface,
       boardSetReminder, boardSpaceLessRows, boardAssignWorkspaceBatch, boardReviewTogether, boardDecideReviewRow,
     } = props
-    const { overview, error } = useOverview(props)
+    const { overview, status, error } = useOverview(props)
     // The view and the filter live in one record, so a remount, a route or a
     // reopened popover reads what the reader left (CA-27, V3_08).
     const [viewState, setViewState] = useState<MesaViewState>(() =>
@@ -9162,6 +9168,44 @@ function ProposalCard(props: {
       ? t('mesa.emptyHint')
       : `${t('mesa.scope.outside')}: ${String(outsideCount)} · ${t('mesa.queue')}: ${String(rows.length)}`
     const emptyBlock = <StateBlock kind="empty" title={emptyTitle} text={emptyText} />
+    // A null overview means the first read has not landed yet. The central queue
+    // can take seconds, so "nothing awaits your decision" is only honest once a
+    // read answered empty; until then the panel paints the rail's placeholder.
+    const firstLoad = overview === null
+    const loadingBlock = status === 'error'
+      ? (
+        <StateBlock
+          kind="error"
+          title={t('state.error')}
+          text={error ?? t('state.serverUnavailable')}
+          action={(
+            <button className={styles.secondary} type="button" onClick={() => { load() }}>
+              {t('action.retry')}
+            </button>
+          )}
+        />
+      )
+      : <MesaQueueSkeleton label={t('mesa.loading')} hint={t('mesa.loadingHint')} />
+    // A read that failed is not an empty queue: the overview travels the failure
+    // with no rows, and the panel says so instead of claiming nothing awaits.
+    const boardFailure = overview?.boardError == null
+      ? null
+      : overview.boardError.includes('UNAUTHENTICATED')
+        ? t('spaces.sessionExpired')
+        : t('spaces.boardUnavailable')
+    const boardFailed = !firstLoad && boardFailure !== null && visible.length === 0
+    const boardErrorBlock = boardFailure === null ? null : (
+      <StateBlock
+        kind="error"
+        title={t('state.error')}
+        text={boardFailure}
+        action={(
+          <button className={styles.secondary} type="button" onClick={() => { load() }}>
+            {t('action.retry')}
+          </button>
+        )}
+      />
+    )
     // The account filter offers the MWT.ONE client book plus any account an item
     // already names, so a client with no queue yet is still selectable.
     const accountOptions = [...new Set([
@@ -10419,10 +10463,9 @@ function ProposalCard(props: {
     }
 
     /**
-     * The twelve rows of the card menu (V3_01), in the brief's order, with the
-     * flat reassign group once this item's read is known (B11). A row whose
-     * capability is not in this build keeps its place with a lock and one line of
-     * reason; no row adds an action the brief does not name.
+     * The card menu of one queue row: the rows V3_01 names that this build can
+     * run, with the flat reassign group once this item's read is known (B11).
+     * A capability that is not in this build is not advertised.
      * @param row - the queue card the menu belongs to.
      * @returns rows, groups and dividers in render order.
      */
@@ -10440,6 +10483,10 @@ function ProposalCard(props: {
         },
         pauseRoutine: (routineId) => { setRoutineActive(routineId, false) },
         remind: (preset) => { openReminder(row, preset) },
+        toRoutine: () => {
+          createRoutine(row.title, row.spaceId)
+          openSurface?.('routines')
+        },
       }, known === undefined ? undefined : {
         menu: known.menu,
         choose: (agentId) => { reassignAgent(row, agentId) },
@@ -11815,11 +11862,68 @@ function ProposalCard(props: {
     )
     const reviewRows = review === null ? [] : reviewRowsOf(review)
 
+    // The view body, painted only once a read answered: the first-load
+    // placeholder and the failed-read block never share the screen with it.
+    const body = view === 'prioridad'
+      ? (visible.length === 0
+        ? emptyBlock
+        : (
+          <div className={styles.mesaRail} ref={cardRef}>
+            {queue}
+          </div>
+        ))
+      : view === 'foco'
+        ? (visible.length === 0 || selected === null
+          ? emptyBlock
+          : (
+            <div className={styles.mesaFocoSingle} ref={cardRef} tabIndex={-1} data-card-focus>
+              <div className={styles.mesaBackRow}>
+                <button className={styles.mesaBackLink} type="button" onClick={closeCase}>
+                  {t('mesa.backToQueue')}
+                </button>
+              </div>
+              {shownDetail}
+            </div>
+          ))
+        : view === 'espacio'
+          ? (visible.length === 0
+            ? emptyBlock
+            : (
+              <div className={styles.mesaSpaceGroups} ref={cardRef}>
+                {spaceGroups.map(([id, group]) => {
+                  const heading = spaceName(id.length === 0 ? null : id)
+                  return (
+                    <section key={id} className={styles.mesaSpaceGroup} aria-label={heading}>
+                      <h3 className={styles.mesaSpaceGroupTitle}>{heading}</h3>
+                      {queueFor(group, heading)}
+                    </section>
+                  )
+                })}
+              </div>
+            ))
+          : view === 'kanban'
+            ? <div ref={cardRef} className={styles.mesaRail}>{kanban}</div>
+            : view === 'lista'
+              ? <div ref={cardRef} className={styles.mesaRail}>{list}</div>
+              : view === 'revisar'
+                ? (
+                  <ReviewTogether
+                    t={t}
+                    rows={reviewRows}
+                    loading={reviewLoading}
+                    actions={{
+                      ...reviewDecisionActionsOf(boardDecideReviewRow, () => { setTick(count => count + 1) }),
+                      close: () => { showView('prioridad') },
+                    }}
+                  />
+                )
+                : <StateBlock kind="empty" title={t('mesa.view.notBuilt')} />
+
     return (
       <Screen title={t('panel.board.title')} subtitle={t('panel.board.intro')} trailing={tabs}>
-        <Feedback t={t} message={error ?? message} />
-        {view === 'foco' ? null : scopeBar}
-        {view === 'foco' || visit === null ? null : (
+        <Feedback t={t} message={firstLoad ? null : error ?? message} />
+        {firstLoad || view === 'foco' ? null : scopeBar}
+        {firstLoad || view === 'foco' || visit === null ? null : (
           <SinceLastVisit
             at={visit.at}
             counts={visit.counts}
@@ -11859,60 +11963,7 @@ function ProposalCard(props: {
             }}
           />
         )}
-        {view === 'prioridad'
-          ? (visible.length === 0
-            ? emptyBlock
-            : (
-              <div className={styles.mesaRail} ref={cardRef}>
-                {queue}
-              </div>
-            ))
-          : view === 'foco'
-            ? (visible.length === 0 || selected === null
-              ? emptyBlock
-              : (
-                <div className={styles.mesaFocoSingle} ref={cardRef} tabIndex={-1} data-card-focus>
-                  <div className={styles.mesaBackRow}>
-                    <button className={styles.mesaBackLink} type="button" onClick={closeCase}>
-                      {t('mesa.backToQueue')}
-                    </button>
-                  </div>
-                  {shownDetail}
-                </div>
-              ))
-            : view === 'espacio'
-              ? (visible.length === 0
-                ? emptyBlock
-                : (
-                  <div className={styles.mesaSpaceGroups} ref={cardRef}>
-                    {spaceGroups.map(([id, group]) => {
-                      const heading = spaceName(id.length === 0 ? null : id)
-                      return (
-                        <section key={id} className={styles.mesaSpaceGroup} aria-label={heading}>
-                          <h3 className={styles.mesaSpaceGroupTitle}>{heading}</h3>
-                          {queueFor(group, heading)}
-                        </section>
-                      )
-                    })}
-                  </div>
-                ))
-              : view === 'kanban'
-                ? <div ref={cardRef} className={styles.mesaRail}>{kanban}</div>
-                : view === 'lista'
-                  ? <div ref={cardRef} className={styles.mesaRail}>{list}</div>
-                  : view === 'revisar'
-                    ? (
-                      <ReviewTogether
-                        t={t}
-                        rows={reviewRows}
-                        loading={reviewLoading}
-                        actions={{
-                          ...reviewDecisionActionsOf(boardDecideReviewRow, () => { setTick(count => count + 1) }),
-                          close: () => { showView('prioridad') },
-                        }}
-                      />
-                    )
-                    : <StateBlock kind="empty" title={t('mesa.view.notBuilt')} />}
+        {firstLoad ? loadingBlock : boardFailed ? boardErrorBlock : body}
         <Modal
           open={visitList !== null}
           onClose={closeVisitList}

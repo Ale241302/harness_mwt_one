@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 /**
- * The W3.2 menus: the card, mail row, thread and Space menus carry exactly the
- * rows the V3 briefs name, in their order, with their click counts. A row that
- * cannot run keeps its place with a lock and a visible reason, the row menu
- * appears from hover, long press and keyboard with no fixed control beside it,
- * two gestures reach an action, and Escape returns focus to the opener.
+ * The W3.2 menus: the card, mail row, thread and Space menus carry the rows the
+ * V3 briefs name that this build can run, in their order, with their click
+ * counts. A row the build cannot run is not advertised; a row the item itself
+ * blocks (a mail already in the trash) keeps its place with a lock and a visible
+ * reason. The row menu appears from hover, long press and keyboard with no fixed
+ * control beside it, two gestures reach an action, and Escape returns focus to
+ * the opener.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
@@ -36,6 +38,8 @@ function cardActions(): CardMenuActions {
     openAgent: vi.fn(),
     archive: vi.fn(),
     pauseRoutine: vi.fn(),
+    remind: vi.fn(),
+    toRoutine: vi.fn(),
   }
 }
 
@@ -89,29 +93,42 @@ function MailRow(
 }
 
 describe('card menu · V3_01', () => {
-  it('keeps the twelve named rows, in order, with their click counts and two dividers', () => {
+  it('keeps the rows this build can run, in order, with their click counts and two dividers', () => {
     const entries = cardMenuEntriesOf(t, null, cardActions())
     expect(rowsOf(entries).map(row => row.label)).toEqual([
       'Recordarme mañana 8:00',
       'Recordarme en 3 días',
       'Elegir fecha y hora…',
       'Prioridad ›',
-      'Mover a otro espacio…',
       'Reasignar agente ›',
       'Archivar',
-      'Guardar sin aprobar',
-      'Pausar la rutina que la creó',
-      'Recordar como regla…',
       'Convertir en rutina',
-      'Pedir a otro espacio…',
     ])
     expect(rowsOf(entries).map(row => row.count)).toEqual([
-      2, 2, '4–5', 2, 3, 2, 2, 2, 2, 3, 2, 2,
+      2, 2, '4–5', 2, 2, 2, 2,
     ])
     expect(entries.filter(entry => entry.kind === 'divider')).toHaveLength(2)
     // The dividers sit after the reminders and after the reassignment rows.
     expect(entries[3]?.kind).toBe('divider')
-    expect(entries[7]?.kind).toBe('divider')
+    expect(entries[6]?.kind).toBe('divider')
+  })
+
+  it('offers no row it cannot run: a working menu is not the roadmap', () => {
+    const entries = cardMenuEntriesOf(t, 'routine-1', cardActions())
+    const rows = rowsOf(entries)
+    expect(rows.every(row => row.blockedReason === undefined)).toBe(true)
+    expect(rows.map(row => row.label)).toContain('Pausar la rutina que la creó')
+    // The build gaps (move/ask another space, save from the card, write a rule)
+    // are not advertised until their capability exists.
+    const labels = rows.map(row => row.label)
+    for (const absent of ['Mover a otro espacio…', 'Guardar sin aprobar', 'Recordar como regla…', 'Pedir a otro espacio…']) {
+      expect(labels).not.toContain(absent)
+    }
+  })
+
+  it('hides the pause row when the item does not name its routine', () => {
+    const labels = rowsOf(cardMenuEntriesOf(t, null, cardActions())).map(row => row.label)
+    expect(labels).not.toContain('Pausar la rutina que la creó')
   })
 
   it('reaches Archivar in two gestures and closes the menu', () => {
@@ -130,23 +147,20 @@ describe('card menu · V3_01', () => {
     const menu = screen.getByRole('menu')
     fireEvent.keyDown(menu, { key: 'End' })
     fireEvent.keyDown(menu, { key: 'Home' })
-    // Walk to "Pausar la rutina que la creó" (ninth selectable row).
-    for (let step = 0; step < 8; step += 1) fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    // Walk to "Pausar la rutina que la creó" (the seventh selectable row).
+    for (let step = 0; step < 6; step += 1) fireEvent.keyDown(menu, { key: 'ArrowDown' })
     fireEvent.keyDown(menu, { key: 'Enter' })
     expect(actions.pauseRoutine).toHaveBeenCalledWith('routine-1')
     expect(actions.archive).not.toHaveBeenCalled()
   })
 
-  it('keeps a blocked row in place with a lock and its visible reason, and never runs it', () => {
+  it('turns the item into a routine from the card', () => {
     const actions = cardActions()
     render(<SurfaceMenu label={t('mesa.card.more')} entries={cardMenuEntriesOf(t, null, actions)} />)
     fireEvent.click(screen.getByRole('button', { name: t('mesa.card.more') }))
-    const pause = screen.getByRole('menuitem', { name: new RegExp(t('mesa.card.pauseRoutine'), 'u') })
-    expect(pause.getAttribute('aria-disabled')).toBe('true')
-    expect(within(pause).getByText(t('mesa.card.why.noRoutine'))).toBeTruthy()
-    fireEvent.click(pause)
-    expect(actions.pauseRoutine).not.toHaveBeenCalled()
-    expect(screen.getByRole('menu')).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(t('mesa.card.toRoutine'), 'u') }))
+    expect(actions.toRoutine).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 
   it('names every row: no empty label and no duplicate id', () => {

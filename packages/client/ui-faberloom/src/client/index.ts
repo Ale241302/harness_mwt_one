@@ -157,6 +157,8 @@ function registerSurface(ctx: ClientContext): void {
   // The last overview published to the panels, kept so the sidebar row badges
   // (resolved synchronously, outside React) read the same live numbers.
   let latestOverview: FaberLoomOverview | null = null
+  // Whether an overview read is in flight, so the poll never stacks a second.
+  let refreshing = false
 
   /**
    * Read once and publish. A failed read before any rows marks the state; once
@@ -166,7 +168,12 @@ function registerSurface(ctx: ClientContext): void {
    */
   const refresh = (): void => {
     if (actions === undefined) return
+    // Un solo lector en vuelo: el remoto tarda segundos y el sondeo cada 5 s
+    // apilaría lecturas completas de la misma cola.
+    if (refreshing) return
+    refreshing = true
     const bound = actions
+    bound.setLoading()
     void viewRemote().overview()
       .then((result) => {
         if (result.ok) {
@@ -175,6 +182,7 @@ function registerSurface(ctx: ClientContext): void {
         } else if (latestOverview === null) bound.setError(result.error.message)
       })
       .catch(() => { if (latestOverview === null) bound.setError('read failed') })
+      .finally(() => { refreshing = false })
   }
 
   /** Run one write and publish its fresh overview; a failure carries its message. */
