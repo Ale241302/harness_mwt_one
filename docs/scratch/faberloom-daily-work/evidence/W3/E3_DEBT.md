@@ -71,16 +71,20 @@ Medido en la página real montada por `apps/web/prototype/mesa-real/capture.mjs`
 
 Los 25 fallos de contraste iniciales (10 en lista, 15 en caso) y el de la hoja de creación se corrigieron en los módulos: `label-tertiary` a `label-secondary` en texto informativo, enlaces con tinta secundaria y subrayado. Los estados que antes se distinguían por color ámbar de texto ahora usan tinta secundaria más una marca no textual: punto ámbar en los conteos de alcance y en la fecha faltante, marcador hueco en la severidad sin clasificar, y borde discontinuo más superficie hundida en los controles bloqueados de E4.
 
-## 4 · Cobertura por archivo de P13
+## 4 · Cobertura por archivo de los componentes
 
-La compuerta del repo excluye `packages/client/ui-faberloom/src/client/*` (necesita arnés de navegador). Se midió aparte, sin umbral, con un `vitest` temporal que solo incluye los dos archivos y sus pruebas:
+La compuerta del repo excluye `packages/client/ui-faberloom/src/client/*` (necesita arnés de navegador). Se midió aparte, sin umbral, con un `vitest` temporal que quitó esa exclusión y limitó el informe a las pruebas de `ui-faberloom`:
 
 | Archivo | Líneas | Sentencias | Funciones | Ramas |
 |---|---|---|---|---|
-| `v3/case-p13.tsx` | 95,74 % | 94,54 % | 92 % | 87,67 % |
+| `mesa-queue.tsx` | 100 % | 100 % | 100 % | 100 % |
+| `SinceLastVisit.tsx` | 100 % | 97,43 % | 100 % | 94,11 % |
+| `v3/case-p13.tsx` | 95,83 % | 94,64 % | 92,3 % | 87,67 % |
+| `surface-menu.tsx` | 91,85 % | 87,17 % | 87,09 % | 81,37 % |
+| `v3/ctrl-k.tsx` | 85,61 % | 81,32 % | 75,67 % | 79,84 % |
 | `v3/case-p13-data.ts` | 100 % | 97,95 % | 100 % | 82,5 % |
 
-Con instrumentación activa, dos pruebas de foco de la suite completa se vuelven intermitentes por tiempo; sin instrumentación pasan. Es la razón declarada de la exención, no un fallo nuevo.
+Con instrumentación activa, dos pruebas de foco de la suite completa se vuelven intermitentes por tiempo; sin instrumentación pasan. Es la razón declarada de la exención, no un fallo nuevo. `ctrl-k.tsx` y `surface-menu.tsx` son los que más ramas de navegador dejan sin cubrir (host del atajo, portal de la hoja); subirlos a la compuerta del 100 % exige instrumentar el carril e2e, que hoy no recolecta cobertura.
 
 ## 5 · Qué queda fuera de este cierre
 
