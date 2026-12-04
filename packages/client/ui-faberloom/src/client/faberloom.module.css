@@ -5162,6 +5162,19 @@ tr:hover .spaceOpenHint {
   padding: 24px;
   border-radius: 16px;
   background: #1b1a17;
+  /* The page is a Warm surface in every theme: its cards and notices are
+     literal warm darks, so the aliases its text and nested surfaces consume
+     resolve to the Warm palette instead of the page theme's light values. */
+  --dsw-alias-bg-layer-1: #232120;
+  --dsw-alias-bg-layer-2: #2a2824;
+  --dsw-alias-bg-layer-3: #2f2c27;
+  --dsw-alias-label-primary: #f4f1ed;
+  --dsw-alias-label-secondary: #b8b0a4;
+  --dsw-alias-label-caption: #a69d90;
+  --dsw-alias-label-tertiary: #a69d90;
+  --dsw-alias-border-l1: #302c26;
+  --dsw-alias-border-l2: #3d3a34;
+  --dsw-alias-interactive-bg-hover: #2f2c27;
   color: #ede7dd;
   line-height: 1.45;
 }
