@@ -115,6 +115,7 @@ function makeActions(): CaseP13Actions {
     onRemovePiece: vi.fn(),
     onOpenCertainty: vi.fn(),
     onOpenDecisionDetail: vi.fn(),
+    onIterate: vi.fn(),
     onApprove: vi.fn(),
   }
 }
@@ -146,6 +147,23 @@ describe('P13 · decisión', () => {
     // A piece with only a file is still content: the file and its actions stay.
     expect(screen.getByText('PF_7512-2026_v2.pdf')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Ver completo' })).toBeTruthy()
+  })
+
+  it('replaces three empty sections with one honest line and the iterate action', () => {
+    const data = caseData()
+    const actions = mount({
+      ...data,
+      piece: { kind: null, title: null, facts: [], attachment: null, empty: 'sin pieza' },
+      leaves: [],
+      written: [],
+      open: [],
+    })
+    expect(screen.getByText(t('case.sections.empty'))).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: t('case.iterate') }))
+    expect(actions.onIterate).toHaveBeenCalledOnce()
+    // The three headings are gone: the reader is not asked to interpret blanks.
+    expect(screen.queryByText(t('case.section.written'))).toBeNull()
+    expect(screen.queryByText(t('case.section.open'))).toBeNull()
   })
 
   it('carries exactly one filled control in Decidir and none elsewhere', () => {

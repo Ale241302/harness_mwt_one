@@ -809,6 +809,7 @@ export interface FaberloomPanelInjected {
     agentName?: string | null,
     iteration?: FaberLoomBoardIterationContext,
     cwd?: string,
+    options?: { readonly float?: boolean; readonly originId?: string },
   ) => void
   /** List one routine's executions. */
   executions: (routineId?: string) => Promise<Result<readonly FaberLoomExecutionRow[]>>
@@ -9056,6 +9057,37 @@ function ProposalCard(props: {
     }
 
     /**
+     * Open the floating conversation over this case. The seed carries the facts
+     * the board actually declared, the stage in force, and the producer gap, so
+     * the agent reads the missing piece instead of inventing it.
+     */
+    const openCaseChat = (): void => {
+      if (value === undefined) return
+      const stage = caseFrame === null ? null : caseFrame.stages.find(item => item.state === 'now')?.label ?? null
+      const space = spaceName(value.spaceId)
+      const folder = value.spaceId === null
+        ? undefined
+        : overview?.spaces.find(entry => entry.id === value.spaceId)?.folderPath ?? undefined
+      const agent = value.assigneeId === null
+        ? null
+        : overview?.agents.find(entry => entry.id === value.assigneeId)?.name ?? value.assigneeId
+      const lines = [
+        `Cuenta: ${value.accountRef ?? t('mesa.noAccount')}`,
+        `Espacio: ${space}`,
+        `Estado: ${t(columnKey(value.column))} · prioridad: ${t(severityKey(value.severity))}`,
+        `Vence: ${value.dueAt === null ? t('mesa.noDue') : dayOf(value.dueAt)}`,
+        ...value.valueUsd === null ? [] : [`Monto: ${money.format(value.valueUsd)} ${t('mesa.usd')}`],
+        `Origen: ${originLabel(value.origin ?? '')}`,
+        ...stage === null ? [] : [`Etapa actual: ${stage}`],
+        ...value.summary.trim().length === 0 ? [] : [`Resumen del tablero: ${value.summary}`],
+        ...value.doubts.length === 0 ? [] : [`Dudas abiertas: ${value.doubts.join(' | ')}`],
+        ...value.evidence.length === 0 ? [] : [`Evidencia: ${value.evidence.slice(0, 6).join(' | ')}`],
+        'El tablero no declara la pieza ni los efectos de esta etapa: no los inventes; leelos del correo o del expediente con tus herramientas y decime qué falta para poder decidir.',
+      ]
+      openTaskChat('board', value.title, lines.join('\n'), agent, undefined, folder, { float: true, originId: value.id })
+    }
+
+    /**
      * Where the item came from and who owns it, as one line: the channel the
      * evidence names, the account, and the Space. A part with no value is
      * dropped, so a row without an account reads "Correo" instead of the
@@ -10709,6 +10741,7 @@ function ProposalCard(props: {
       onRemovePiece: () => { setCaseFrameOpen(false) },
       onOpenCertainty: () => { setCaseFrameOpen(false) },
       onOpenDecisionDetail: () => { setCaseFrameOpen(false) },
+      onIterate: () => { openCaseChat() },
       onApprove: (fingerprint) => { approveFrame(fingerprint) },
     }
 
@@ -11698,6 +11731,16 @@ function ProposalCard(props: {
       ? (
         <article className={styles.mesaMain} ref={detailRef} tabIndex={-1} data-case-frame>
           {noticeBlock}
+          {/* The item's own facts sit above the frame: the projection names the
+              stages and the piece, and these fields say whose work it is. */}
+          <div className={styles.mesaMeta} data-case-meta>
+            <span>{value.accountRef ?? t('mesa.noAccount')}</span>
+            <span>{t(severityKey(value.severity))}</span>
+            <span>{value.dueAt === null ? t('mesa.noDue') : dayOf(value.dueAt)}</span>
+            {restricted || value.valueUsd === null ? null : <span>{`${money.format(value.valueUsd)} ${t('mesa.usd')}`}</span>}
+            <span>{`${t('mesa.agent')}: ${value.assigneeId === null ? t('mesa.agent.none') : overview?.agents.find(agent => agent.id === value.assigneeId)?.name ?? value.assigneeId}`}</span>
+            <span>{originLabel(value.origin ?? '')}</span>
+          </div>
           <CaseP13 t={t} data={caseFrame} actions={caseActions} heading="h2" />
           {approveDialog}
         </article>
@@ -11854,6 +11897,15 @@ function ProposalCard(props: {
                 </button>
               </div>
               {shownDetail}
+              <button
+                className={`${styles.primary} ${styles.emailAssistantFab} ${styles.emailAssistantFabCompose}`}
+                type="button"
+                onClick={openCaseChat}
+                aria-label={t('mesa.case.chat')}
+                title={t('mesa.case.chat')}
+              >
+                <FlIconBrandLoom size={22} />
+              </button>
             </div>
           ))
         : view === 'espacio'

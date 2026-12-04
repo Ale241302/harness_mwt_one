@@ -204,6 +204,7 @@ function makeActions(): CaseP13Actions {
     onRemovePiece: vi.fn(),
     onOpenCertainty: vi.fn(),
     onOpenDecisionDetail: vi.fn(),
+    onIterate: vi.fn(),
     onApprove: vi.fn(),
   }
 }

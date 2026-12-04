@@ -35,6 +35,8 @@ export interface TaskChatInput {
   readonly cwd?: string
   /** Stable origin id, so reopening the same task reuses its conversation. */
   readonly originId?: string
+  /** Open the conversation in the floating dock instead of the main workspace. */
+  readonly float?: boolean
 }
 
 /** Storage key prefix for the origin-to-session binding. */
@@ -165,6 +167,12 @@ function taskBody(input: TaskChatInput): string {
  * @param input - the work-bench task behind the gesture.
  */
 export function runTaskChat(ctx: ClientContext, bound: TaskChatBound, input: TaskChatInput): void {
+  // The same conversation can be asked for in the floating dock (a task read
+  // over the Mesa) or in the main workspace; only where it lands changes.
+  const reveal = (): void => {
+    if (input.float === true) ctx.layout.openFloatConversation()
+    else ctx.layout.selectPanel(null)
+  }
   void (async () => {
     // One conversation per origin: reopening the same task or attempt opens
     // the session it already belongs to, and a stale binding is repaired.
@@ -174,7 +182,7 @@ export function runTaskChat(ctx: ClientContext, bound: TaskChatBound, input: Tas
     const toSessionRef = (id: string): SessionRef => id as SessionRef
     if (key !== undefined && known !== null && ctx.sessions.binding(toSessionRef(known))?.session !== undefined) {
       ctx.sessions.open(toSessionRef(known))
-      ctx.layout.selectPanel(null)
+      reveal()
       return
     }
     // A task with a Space opens its session inside that Space's folder, so the
@@ -182,6 +190,10 @@ export function runTaskChat(ctx: ClientContext, bound: TaskChatBound, input: Tas
     // Space still opens a global session instead of refusing the gesture.
     const sessionId = await ctx.sessions.create(input.cwd === undefined ? {} : { cwd: input.cwd })
     if (key !== undefined) writeBinding(key, sessionId)
+    // create() returns before the browser list carries the binding, so read the
+    // session only after the refresh; otherwise the seed prompt has no session
+    // to reach and the chat opens blank.
+    await ctx.sessions.refresh().catch(() => undefined)
     // An iteration chat is attached to the exact attempt it works, so a typed
     // field instruction is applied by the deterministic router instead of the
     // model (§9.7). A failed attach leaves an ordinary chat behind.
@@ -194,6 +206,6 @@ export function runTaskChat(ctx: ClientContext, bound: TaskChatBound, input: Tas
       await session.prompt([{ type: 'text', text: promptFor(input) }], 'queue')
     }
     ctx.sessions.open(sessionId)
-    ctx.layout.selectPanel(null)
+    reveal()
   })().catch(() => { bound.setError('task chat failed') })
 }

@@ -102,7 +102,10 @@ async function bench(
   const locale = new LocaleRuntime(runtime.ctx)
   locale.setLocale('en')
   const theme = { overrideTokens: vi.fn(() => () => {}) }
-  const layout = { selectPanel: vi.fn((activePanelId: MainPanelId | null) => { runtime.panelInfo.set({ activePanelId }) }) }
+  const layout = {
+    selectPanel: vi.fn((activePanelId: MainPanelId | null) => { runtime.panelInfo.set({ activePanelId }) }),
+    openFloatConversation: vi.fn(),
+  }
   const overview = vi.fn(async () => overviewResult)
   const createSpace = vi.fn(async () => ({ ok: true, value: OVERVIEW }))
   const deleteSpace = vi.fn(async () => ({ ok: true, value: OVERVIEW }))
@@ -4474,6 +4477,19 @@ describe('mesa traceability (W criteria)', () => {
     await waitFor(() => { expect(document.activeElement).toBe(selectedCard) })
     expect(document.activeElement).not.toBe(firstCard)
     expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('carries the floating task chat on the case screen', async () => {
+    const { runtime, view, boardDetail } = await bench()
+    boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await openItemFromQueue(view)
+    await view.findByText('③ Draft')
+
+    // One floating control, named for the item it iterates; the conversation
+    // itself is covered by the task-chat suite.
+    const fab = await view.findByRole('button', { name: faberloomEn['mesa.case.chat'] })
+    expect(fab.getAttribute('title')).toBe(faberloomEn['mesa.case.chat'])
   })
 
   it('A-49 · the Mesa shows the Costa Rica day, not the UTC day', () => {

@@ -198,6 +198,8 @@ export interface CaseP13Actions {
   readonly onRemovePiece: () => void
   readonly onOpenCertainty: () => void
   readonly onOpenDecisionDetail: () => void
+  /** Open the conversation that iterates this case with its declared context. */
+  readonly onIterate: () => void
   /** The one filled control: approve the reviewed fingerprint. */
   readonly onApprove: (fingerprint: string | null) => void
 }
@@ -472,36 +474,49 @@ export function CaseP13({ t, data, actions, heading }: CaseP13Props) {
           </section>
 
           <div className={css.sections} data-zone="sections">
-            <section className={css.section} aria-label={t('case.section.leaves')}>
-              <h3 className={css.sectionTitle}>{t('case.section.leaves')}</h3>
-              <ul className={css.rows}>
-                {data.leaves.map(row => <li className={css.row} key={row.id}>{row.label}</li>)}
-              </ul>
-            </section>
-            <section className={css.section} aria-label={t('case.section.written')}>
-              <h3 className={css.sectionTitle}>{t('case.section.written')}</h3>
-              <ul className={css.rows}>
-                {data.written.map(row => (
-                  <li className={css.row} key={row.id}>
-                    <span>{row.label}</span>
-                    {row.pending ? <span className={css.pending}>{t('case.state.toRun')}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <section className={css.section} aria-label={t('case.section.open')}>
-              <h3 className={css.sectionTitle}>{t('case.section.open')}</h3>
-              <ul className={css.rows}>
-                {data.open.map(row => (
-                  <li className={css.row} key={row.id}>
-                    <span>{row.label}</span>
-                    <span className={css.rowDetail}>
-                      {row.detail === null ? <Missing t={t} /> : row.detail}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            {data.leaves.length === 0 && data.written.length === 0 && data.open.length === 0
+              ? (
+                <div className={css.sectionsEmpty}>
+                  <p className={css.gapLine} data-empty="true">{t('case.sections.empty')}</p>
+                  <button type="button" className={css.outline} onClick={actions.onIterate}>
+                    {t('case.iterate')}
+                  </button>
+                </div>
+              )
+              : (
+                <>
+                  <section className={css.section} aria-label={t('case.section.leaves')}>
+                    <h3 className={css.sectionTitle}>{t('case.section.leaves')}</h3>
+                    <ul className={css.rows}>
+                      {data.leaves.map(row => <li className={css.row} key={row.id}>{row.label}</li>)}
+                    </ul>
+                  </section>
+                  <section className={css.section} aria-label={t('case.section.written')}>
+                    <h3 className={css.sectionTitle}>{t('case.section.written')}</h3>
+                    <ul className={css.rows}>
+                      {data.written.map(row => (
+                        <li className={css.row} key={row.id}>
+                          <span>{row.label}</span>
+                          {row.pending ? <span className={css.pending}>{t('case.state.toRun')}</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                  <section className={css.section} aria-label={t('case.section.open')}>
+                    <h3 className={css.sectionTitle}>{t('case.section.open')}</h3>
+                    <ul className={css.rows}>
+                      {data.open.map(row => (
+                        <li className={css.row} key={row.id}>
+                          <span>{row.label}</span>
+                          <span className={css.rowDetail}>
+                            {row.detail === null ? <Missing t={t} /> : row.detail}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                </>
+              )}
           </div>
         </div>
 

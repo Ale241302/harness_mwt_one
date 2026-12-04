@@ -17,15 +17,17 @@ function fakeCtx() {
   })
   const binding = vi.fn((id: string) => live.has(id) ? { session: { prompt } } : undefined)
   const open = vi.fn()
+  const refresh = vi.fn(async () => {})
   const selectPanel = vi.fn()
+  const openFloatConversation = vi.fn()
   const attach = vi.fn(async () => {})
   const ctx = {
-    sessions: { create, binding, open },
-    layout: { selectPanel },
+    sessions: { create, binding, open, refresh },
+    layout: { selectPanel, openFloatConversation },
     remote: { faberloomView: { boardAttachIterationChat: attach } },
     get: (name: string) => (name === 'remote.faberloomView' ? ctx.remote.faberloomView : undefined),
   } as unknown as Context
-  return { ctx, create, prompt, open, selectPanel, attach, live }
+  return { ctx, create, prompt, open, selectPanel, openFloatConversation, attach, live }
 }
 
 beforeEach(() => { window.localStorage.clear() })
@@ -46,6 +48,22 @@ describe('runTaskChat', () => {
     if (kind !== 'mwt') expect(content[0]?.text).toContain('Preparar proforma')
     expect(selectPanel).toHaveBeenCalledWith(null)
     expect(bound.setError).not.toHaveBeenCalled()
+  })
+
+  it('opens the conversation in the floating dock when the case asks for it', async () => {
+    const { ctx, open, selectPanel, openFloatConversation, prompt } = fakeCtx()
+    runTaskChat(ctx, { setError: vi.fn() }, {
+      kind: 'board',
+      title: 'Cobranza sin conciliar',
+      detail: 'Cuenta: Importaciones',
+      float: true,
+      originId: 'item-1',
+    })
+    await vi.waitFor(() => { expect(openFloatConversation).toHaveBeenCalledOnce() })
+    expect(open).toHaveBeenCalledWith('session-1')
+    expect(selectPanel).not.toHaveBeenCalled()
+    expect(prompt).toHaveBeenCalledOnce()
+    expect(window.localStorage.getItem('faberloom.chat.binding.board.item-1')).toBe('session-1')
   })
 
   it('names the agent the owner assigned to the task', async () => {

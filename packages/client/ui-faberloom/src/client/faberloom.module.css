@@ -5176,7 +5176,6 @@ tr:hover .spaceOpenHint {
   --dsw-alias-border-l2: #3d3a34;
   --dsw-alias-interactive-bg-hover: #2f2c27;
   --dsw-alias-brand-primary-new-colorprimary-new-color: #e8833a;
-  --dsw-alias-state-error-text: #d9695a;
   color: #ede7dd;
   line-height: 1.45;
 }
@@ -5218,6 +5217,12 @@ tr:hover .spaceOpenHint {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
+}
+
+/* The error ink of the page follows the warm island: the theme token is not
+   declared in the catalogue, so the surface states its own. */
+.tableroPage .danger {
+  color: #d9695a;
 }
 
 .tableroTitle {

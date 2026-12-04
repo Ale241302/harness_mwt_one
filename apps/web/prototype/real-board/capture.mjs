@@ -291,6 +291,27 @@ try {
   await page.screenshot({ path: join(OUT, 'real-board-ctrlk.png'), fullPage: false })
   console.log('CONTRAST APP CTRLK', JSON.stringify(await page.evaluate(contrastAudit)))
 
+  // 8. The case's floating chat: it opens over the case with the item's
+  // declared context. Last step, so a float that stays open cannot disturb the
+  // earlier captures.
+  await openPanel(page, 'Mesa de trabajo')
+  await page.waitForSelector('nav[aria-label="Cola"] ol > li', { timeout: 30_000 })
+  await page.getByRole('button', { name: /^Revisar$/u }).first().click()
+  await page.waitForSelector('[data-case-frame], [data-zone="1"]', { timeout: 30_000 })
+  await page.waitForTimeout(800)
+  const caseChat = page.getByRole('button', { name: /^Chat del pedido$/u })
+  if (await caseChat.count() === 0) {
+    console.log('REAL CASE CHAT', JSON.stringify({ found: false }))
+  } else {
+    await caseChat.first().click()
+    await page.waitForTimeout(4000)
+    await page.screenshot({ path: join(OUT, 'real-board-case-chat.png'), fullPage: false })
+    console.log('REAL CASE CHAT', JSON.stringify(await page.evaluate(() => ({
+      opened: document.body.innerText.includes('El tablero no declara la pieza'),
+      titled: document.body.innerText.includes('Etapa actual'),
+    }))))
+  }
+
   console.log('ERRORS', JSON.stringify(errors.slice(0, 8)))
 } finally {
   await browser.close()

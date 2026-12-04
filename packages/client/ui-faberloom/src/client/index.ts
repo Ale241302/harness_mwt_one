@@ -965,7 +965,7 @@ function registerSurface(ctx: ClientContext): void {
         return run
       },
       openTaskEntry: input => viewRemote().openTaskEntry(input),
-      openTaskChat: (kind, title, detail, agentName, iteration, cwd) => {
+      openTaskChat: (kind, title, detail, agentName, iteration, cwd, options) => {
         runTaskChat(ctx, bound, {
           kind,
           title,
@@ -973,6 +973,7 @@ function registerSurface(ctx: ClientContext): void {
           ...agentName === undefined ? {} : { agentName },
           ...iteration === undefined ? {} : { iteration },
           ...cwd === undefined ? {} : { cwd },
+          ...options === undefined ? {} : options,
         })
       },
       executions: routineId => viewRemote().executions(routineId),

@@ -342,6 +342,18 @@
   min-width: 0;
 }
 
+/* A stage that declares no piece, no effects and no records says so once and
+   offers the conversation that can fill it, instead of drawing three empty
+   headings a reader has to interpret. */
+.sectionsEmpty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+
 .section {
   display: grid;
   gap: 6px;
