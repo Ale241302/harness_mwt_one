@@ -636,6 +636,7 @@ function registerSurface(ctx: ClientContext): void {
           expectedRowVersion: input.rowVersion,
           expectedArtifactVersion: input.artifactVersion,
           expectedArtifactHash: input.artifactHash,
+          ...input.expectedFingerprint === undefined ? {} : { expectedFingerprint: input.expectedFingerprint },
           ...input.confirmations === undefined ? {} : { confirmations: input.confirmations },
         })
         void run.then((result) => { if (result.ok) refresh() })

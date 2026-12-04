@@ -160,6 +160,8 @@ export interface CaseP13Decision {
   readonly gap?: string | null
   /** True only when a live decision carries an approve action. */
   readonly canApprove: boolean
+  /** Fingerprint of the piece and effects the reader reviewed. */
+  readonly fingerprint: string | null
   /** Why the approval is unavailable, when it is. */
   readonly blocked?: string | null
 }
@@ -196,7 +198,8 @@ export interface CaseP13Actions {
   readonly onRemovePiece: () => void
   readonly onOpenCertainty: () => void
   readonly onOpenDecisionDetail: () => void
-  readonly onApprove: () => void
+  /** The one filled control: approve the reviewed fingerprint. */
+  readonly onApprove: (fingerprint: string | null) => void
 }
 
 /** Props of the case screen. */
@@ -594,7 +597,7 @@ export function CaseP13({ t, data, actions, heading }: CaseP13Props) {
                   type="button"
                   className={css.approve}
                   data-variant="primary"
-                  onClick={actions.onApprove}
+                  onClick={() => { actions.onApprove(data.decision.fingerprint) }}
                 >
                   {t('case.decide.approve', { n: data.currentStage })}
                 </button>

@@ -1,10 +1,11 @@
 // Web e2e: the v3 Mesa over the assembled product. It boots the real FaberLoom
 // rows in the shipped Web composition, seeds work through the real board
-// service, and proves the E3 surface that the unit lanes cannot: the list, the
-// case as its own screen, the card menu, the Vista popover, and the phone
-// layout. Draft iteration, effect dispatch, and the approval decision itself are
-// covered by the board/view host suites and the jsdom P13 spec; this file does
-// not duplicate them, it proves they are reachable in the assembled app.
+// service, and proves the E3 surface the unit lanes cannot: the list, the case
+// as its own screen, the card menu, the Vista popover, the phone layout, and the
+// one-click approval reaching APROBADO. Draft iteration and effect dispatch are
+// exercised at the board service layer (`board-iteration`, `board-effects`);
+// the v3 P13 screen does not expose those controls, so this file no longer drives
+// them through a UI they were removed from.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,12 +15,30 @@ import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest'
 import { launchWebScaffold, watchConsole, type WebScaffold } from './scaffold.ts'
 import { connectFreshWorkspace, newEnglishPage, saveFailureShot } from './support.ts'
 import type { FaberLoomBoard, FaberLoomBoardItemId } from '@deepseek-ai/dsh-faberloom-board'
+import { DECLARED_CHECKS } from '@deepseek-ai/dsh-faberloom-board'
 
 const OVERLAY = fileURLToPath(new URL('./mesa-panel.overlay.yml', import.meta.url))
 const BUNDLE = fileURLToPath(new URL('../../../packages/bundle/faberloom-app/package.json', import.meta.url))
 const CAPTURES = fileURLToPath(new URL('../../../docs/scratch/faberloom-daily-work/evidence/W3/captures/', import.meta.url))
 const TITLE = 'PF 9001-2026 - Cuenta Demo'
 const LONG_ACCOUNT = 'Importaciones y Compras S. de R.L. (IMPORCOMP) - Honduras - cuenta con nombre largo'
+
+/**
+ * Mount the confirmation controls a deployment supplies. Without them the board
+ * refuses a proforma approval with CHECK_UNAVAILABLE (ADR-003); every control
+ * reports ok so the single approve control takes the one-click path.
+ */
+function mountChecks(board: FaberLoomBoard): void {
+  for (const definition of DECLARED_CHECKS['proforma'] ?? []) {
+    board.registerCheck('proforma', definition.id, async () => ({
+      status: 'ok' as const,
+      source: 'e2e.source',
+      sourceVersion: '1',
+      checkedAt: new Date().toISOString(),
+      fields: [],
+    }), { class: definition.class })
+  }
+}
 
 describe('web e2e: WorkLoom Mesa', () => {
   let scaffold: WebScaffold
@@ -37,6 +56,7 @@ describe('web e2e: WorkLoom Mesa', () => {
       extraInstallAnchors: [BUNDLE],
     })
     board = (scaffold.ctx as unknown as { faberloomBoard: FaberLoomBoard }).faberloomBoard
+    mountChecks(board)
     const item = await board.submit(actor, {
       runId: 'run-pf-9001',
       idempotencyKey: 'pf-9001-2026',
@@ -46,6 +66,18 @@ describe('web e2e: WorkLoom Mesa', () => {
       evidence: ['OC 9001', 'PO 9001', 'PF 9001-2026'],
       artifactType: 'proforma',
       accountRef: 'Cuenta Demo',
+      // Declaring the effect is what makes the stage OFFERED instead of BLOCKED:
+      // the decision carries exactly one approve action.
+      content: {
+        _approvalEffects: [{
+          id: 'mail-out',
+          kind: 'mail.send',
+          label: 'Correo a Calzados Serra Alta',
+          recipient: 'Calzados Serra Alta',
+          reversible: true,
+          written: 'Renglón en el log del expediente 7412-2026',
+        }],
+      },
     })
     itemId = item.id
     await board.setSeverity(actor, item.id, 'HIGH', 'HUMAN')
@@ -207,26 +239,34 @@ describe('web e2e: WorkLoom Mesa', () => {
     await page.keyboard.press('Escape')
   }, 120_000)
 
-  it('keeps the single filled control inside Decidir', async () => {
+  it('approves the offered stage from its single filled control', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-mesa-decide'))
     await openCase(TITLE)
     const decide = page.locator('[data-case-decide]')
-    const filled = page.locator('[data-case-frame] button[data-variant="primary"]')
-    expect(await filled.count()).toBeLessThanOrEqual(1)
-    const approve = page.getByRole('button', { name: /Approve stage|Aprobar la etapa/u })
-    expect(await approve.count()).toBeLessThanOrEqual(1)
-    if (await approve.count() === 1) {
-      // A live decision keeps its one filled control in the decision zone.
-      expect(await decide.locator('button[data-variant="primary"]').count()).toBe(1)
-    } else {
-      // A decision that is not offered still explains itself in place.
-      expect((await decide.innerText()).trim().length).toBeGreaterThan(0)
-    }
+    const approve = decide.getByRole('button', { name: /Approve stage|Aprobar la etapa/u })
+    expect(await approve.count()).toBe(1)
+    // The board will only accept the approval that names the reviewed
+    // fingerprint; prove the projection the screen reads carries it.
+    const view = (scaffold.ctx as unknown as {
+      faberloomView: { caseP13: (id: string) => Promise<{ decision: { fingerprint?: string | null } } | undefined> }
+    }).faberloomView
+    const projection = await view.caseP13(String(itemId))
+    expect(projection?.decision.fingerprint).toBeTruthy()
+    // Exactly one filled control in the whole frame, and it is this one.
+    expect(await page.locator('[data-case-frame] button[data-variant="primary"]').count()).toBe(1)
+    await approve.click()
+    // This seed reports every confirmation control as ok, so the single click
+    // takes the direct approval path. A dialog would mean a difference was found.
+    const confirm = page.getByRole('button', { name: /^(Confirm|Confirmar)$/u })
+    if (await confirm.count() > 0) await confirm.first().click()
+    await expect.poll(async () => (await board.get(actor, itemId)).state, { timeout: 20_000 })
+      .toBe('APROBADO')
   }, 120_000)
 
   it('keeps the case usable at 390 px without horizontal overflow', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-mesa-390'))
-    await openCase(TITLE)
+    // The first item is approved by now; the second one keeps the queue usable.
+    await openCase('PF 9005-2026')
     await page.setViewportSize({ width: 390, height: 844 })
     await page.waitForTimeout(500)
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)

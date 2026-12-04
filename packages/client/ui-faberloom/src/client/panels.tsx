@@ -357,7 +357,13 @@ export interface FaberloomPanelInjected {
   /** Approve the exact version and hash. */
   boardApprove: (
     id: string,
-    input: { rowVersion: number; artifactVersion: number; artifactHash: string; confirmations?: readonly string[] },
+    input: {
+      rowVersion: number
+      artifactVersion: number
+      artifactHash: string
+      expectedFingerprint?: string
+      confirmations?: readonly string[]
+    },
   ) => Promise<Result<FaberLoomBoardDetail | undefined>>
   /** Save edits and approve the resulting version atomically. */
   boardApproveWithEdits: (
@@ -8576,7 +8582,7 @@ function ProposalCard(props: {
       </ul>
       {props.canDecide ? null : <p className={styles.mesaProposalBlocked} role="status">{t('mesa.proposal.blocked')}</p>}
       <div className={styles.mesaActions}>
-        <button className={styles.primary} type="button" disabled={!props.canDecide} onClick={props.onApprove}>
+        <button className={styles.primary} type="button" disabled={!props.canDecide} onClick={() => { props.onApprove() }}>
           {t('action.approve')}
         </button>
         <button className={styles.danger} type="button" disabled={!props.canDecide} onClick={props.onReject}>
@@ -8743,6 +8749,10 @@ function ProposalCard(props: {
     const [discardReason, setDiscardReason] = useState<string>('DUPLICADO')
     const [discardNote, setDiscardNote] = useState('')
     const [showApprove, setShowApprove] = useState(false)
+    // Fingerprint of the piece and effects the reader reviewed. The frame hands
+    // it in; the board refuses an approval that names no fingerprint for a
+    // piece that declares effects.
+    const [approvalFingerprint, setApprovalFingerprint] = useState<string | null>(null)
     const [confirmations, setConfirmations] = useState<readonly string[]>([])
     // E15: the effect-state controls. One panel at a time, like Discard, and
     // every one of them comes from the board's own vocabulary.
@@ -8875,6 +8885,7 @@ function ProposalCard(props: {
       setExecutionId('')
       setAcceptance(null)
       setConfirmations([])
+      setApprovalFingerprint(null)
     }
 
     const rows = (overview?.board ?? []).filter(row => includeResolved || row.column !== 'CERRADO')
@@ -9698,7 +9709,8 @@ function ProposalCard(props: {
      * shortcut approves without a panel. Edits the panel already committed are
      * never sent twice (W-73, G9).
      */
-    const approve = (): void => {
+    const approve = (fingerprint?: string | null): void => {
+      const reviewed = fingerprint ?? approvalFingerprint
       if (value === undefined || restricted) return
       const held = acceptance !== null && acceptance.itemId === value.id ? acceptance : null
       const target = held ?? (value.artifactHash === null
@@ -9736,6 +9748,7 @@ function ProposalCard(props: {
           rowVersion: target.rowVersion,
           artifactVersion: target.version,
           artifactHash: target.hash,
+          ...reviewed === null ? {} : { expectedFingerprint: reviewed },
           ...acceptedConfirmations,
         })
       apply(run)
@@ -9749,11 +9762,11 @@ function ProposalCard(props: {
      * approve path the dialog uses; pending confirmations or a delegated effect
      * still open the panel, because those need a choice before the write.
      */
-    const approveFrame = (): void => {
+    const approveFrame = (fingerprint?: string | null): void => {
       if (value === undefined || restricted) return
       if (value.artifactHash === null) { setMessage(t('mesa.error')); return }
-      if (pendingConfirmations.length > 0 || executing) { openApprove(); return }
-      approve()
+      if (pendingConfirmations.length > 0 || executing) { openApprove(fingerprint ?? null); return }
+      approve(fingerprint)
     }
 
     const discard = (): void => {
@@ -9827,9 +9840,10 @@ function ProposalCard(props: {
      * so the panel binds to the saved version instead of the one it replaces
      * (G9); a failed save reports the error and leaves the panel closed.
      */
-    const openApprove = (): void => {
+    const openApprove = (fingerprint: string | null = null): void => {
       if (value === undefined || restricted) return
       if (value.artifactHash === null) { setMessage(t('mesa.error')); return }
+      setApprovalFingerprint(fingerprint)
       setExecutionId(`exec-${writerSession}-${String(Date.now())}`)
       const open = (target: Acceptance): void => {
         setAcceptance(target)
@@ -10322,10 +10336,13 @@ function ProposalCard(props: {
      */
     const openReminder = (row: FaberLoomBoardRow, preset: ReminderPreset): void => {
       setMessage(null)
+      // The preset resolves against the instant the person chose it, not the
+      // instant the detail read answers: a click at 23:59 must keep its day.
+      const chosenAt = new Date()
       void boardDetail(row.id).then((result) => {
         if (!result.ok) { setMessage(result.error.message); return }
         if (result.value === undefined) { setMessage(t('mesa.empty')); return }
-        setReminder(reminderDataOf(result.value, preset))
+        setReminder(reminderDataOf(result.value, preset, chosenAt))
       })
     }
 
@@ -10613,7 +10630,7 @@ function ProposalCard(props: {
       onRemovePiece: () => { setCaseFrameOpen(false) },
       onOpenCertainty: () => { setCaseFrameOpen(false) },
       onOpenDecisionDetail: () => { setCaseFrameOpen(false) },
-      onApprove: approveFrame,
+      onApprove: (fingerprint) => { approveFrame(fingerprint) },
     }
 
     const approveDialog = showApprove ? createPortal((
@@ -10714,7 +10731,7 @@ function ProposalCard(props: {
               className={styles.primary}
               type="button"
               disabled={!confirmedAll || (executing && execDestination.trim().length === 0)}
-              onClick={approve}
+              onClick={() => { approve() }}
             >
               {executing ? t('mesa.approveEffect.confirm') : t('action.confirm')}
             </button>
@@ -11309,7 +11326,7 @@ function ProposalCard(props: {
                         type="button"
                         disabled={!editable || pending !== null || value.stale || value.severity === null
                           || missingChecks.length > 0 || blockingFail !== undefined}
-                        onClick={openApprove}
+                        onClick={() => { openApprove() }}
                       >
                         {t('action.approve')}
                       </button>

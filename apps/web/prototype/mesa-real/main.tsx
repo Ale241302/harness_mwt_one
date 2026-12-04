@@ -126,6 +126,13 @@ const base: Record<string, unknown> = {
   caseP13: ok(params.get('vacia') === '1' ? emptyProjection : projection),
   boardApprove: ok(detail),
   boardIteration: ok(undefined),
+boardReviewTogether: ok({
+  title: 'Revisar juntos',
+  note: 'Cada fila decide una propuesta.',
+  summary: { approved: 0, pending: 0, toReview: 0, blocked: 0 },
+  rows: [],
+  gestures: 0,
+}),
   boardEffectStatus: ok(null),
   boardEffectAlerts: ok([]),
   boardEffectPolicy: ok({ actionTypes: [], reversalWindowMs: {} }),

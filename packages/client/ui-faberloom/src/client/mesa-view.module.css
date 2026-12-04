@@ -29,7 +29,7 @@
 }
 
 .caret {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .popover {
@@ -69,7 +69,7 @@
 
 .legend {
   padding: 0 0 4px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-overline);
   letter-spacing: var(--dsw-font-overline-letter-spacing);
   text-transform: var(--dsw-font-overline-text-transform);
@@ -103,7 +103,7 @@
 }
 
 .hint {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
 }
 

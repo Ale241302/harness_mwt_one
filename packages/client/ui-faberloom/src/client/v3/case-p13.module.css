@@ -498,6 +498,8 @@
 
 .outline:disabled {
   color: var(--dsw-alias-label-secondary);
+  border-style: dashed;
+  background: var(--dsw-alias-bg-layer-2);
   cursor: default;
 }
 

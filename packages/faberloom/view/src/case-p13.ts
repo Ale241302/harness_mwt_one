@@ -876,6 +876,7 @@ function decisionOf(
     blockReason,
     effects,
     actions: state === 'OFFERED' ? [{ id: 'approve', kind: 'approve', effect: null }] : [],
+    fingerprint: restricted ? null : preview.fingerprint,
     detail: { kind: 'item', ref: item.id },
     source: restricted ? 'item.state' : 'content._approvalEffects + item.state',
   }

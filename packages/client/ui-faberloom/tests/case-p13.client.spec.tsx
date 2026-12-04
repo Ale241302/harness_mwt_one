@@ -98,6 +98,7 @@ function caseData(): CaseP13Data {
       what: '1 correo a Calzados Serra Alta. Interno: 1 renglón en el log y 1 tarea.',
       noUndo: 'un correo que salió no se recupera',
       canApprove: true,
+      fingerprint: 'fp-fixture',
     },
   }
 }

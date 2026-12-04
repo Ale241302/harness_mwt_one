@@ -3908,6 +3908,11 @@ export interface CaseP13Decision {
   readonly effects: readonly CaseP13EffectRow[]
   /** Exactly one action while offered; none when blocked or revoked. */
   readonly actions: readonly CaseP13DecisionAction[]
+  /**
+   * Fingerprint over the artifact, document, effects, and reads the reader
+   * reviewed. The board requires it to approve a piece that declares effects.
+   */
+  readonly fingerprint?: string | null
   /** Where the decision detail opens, or null. */
   readonly detail: CaseP13Destination | null
   /** Sources the state was read from. */

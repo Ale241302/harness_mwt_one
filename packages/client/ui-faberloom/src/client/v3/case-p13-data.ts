@@ -213,6 +213,7 @@ export function caseP13DataOf(projection: CaseP13Projection, t: CaseP13Copy): Ca
             : t('case.decide.undoEffect'),
       gap: gapReason('decision.what'),
       canApprove,
+      fingerprint: projection.decision.fingerprint ?? null,
       blocked: canApprove
         ? null
         : projection.decision.blockReason

@@ -198,9 +198,30 @@ console.log('VISTA POPOVER', await page.evaluate(() => {
     viewport: window.innerWidth,
   }
 }))
+console.log('CONTRAST VISTA', JSON.stringify(await page.evaluate(contrastAudit)))
 await page.keyboard.press('Escape')
 await page.waitForTimeout(300)
 
+// Review together: the sheet over the live projection.
+await page.getByRole('button', { name: 'Vista: Por prioridad' }).first().click()
+await page.waitForSelector('[role="dialog"]', { timeout: 10_000 })
+await page.getByRole('radio', { name: /Revisar juntos/u })
+  .evaluate(node => node.click())
+await page.waitForSelector('[data-zone="summary"], [data-empty="true"]', { timeout: 20_000 })
+await page.waitForTimeout(500)
+await page.screenshot({ path: join(OUT, 'mesa-real-review.png') })
+console.log('CONTRAST REVIEW', JSON.stringify(await page.evaluate(contrastAudit)))
+await page.keyboard.press('Escape')
+await page.waitForTimeout(400)
+
+// Create from an entry: the sheet's fields and its blocked/due notes.
+await page.getByRole('button', { name: 'Nueva tarea' }).first().click()
+await page.waitForSelector('[data-zone="form"]', { timeout: 10_000 })
+await page.waitForTimeout(400)
+await page.screenshot({ path: join(OUT, 'mesa-real-create.png'), fullPage: true })
+console.log('CONTRAST CREATE', JSON.stringify(await page.evaluate(contrastAudit)))
+await page.keyboard.press('Escape')
+await page.waitForTimeout(400)
 await page.getByText('Proforma PF 7512-2026 v2', { exact: false }).first().click()
 await page.waitForSelector('[data-case-frame]', { timeout: 20_000 })
 await page.waitForTimeout(1200)

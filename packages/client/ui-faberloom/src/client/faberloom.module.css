@@ -3244,7 +3244,19 @@
 }
 
 .mesaScopeAlert {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
   color: var(--dsw-alias-label-secondary);
+  font-weight: 600;
+}
+
+.mesaScopeAlert::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-warn-primary);
 }
 
 .mesaFilters select {
@@ -3511,6 +3523,14 @@
 
 .mesaSeverity[data-severity='none'] {
   color: var(--dsw-alias-label-secondary);
+}
+
+/* Unclassified keeps a hollow marker: the shape, not only the word, says so. */
+.mesaSeverity[data-severity='none']::before {
+  background: none;
+  border: 1px solid currentColor;
+  opacity: 0.7;
+  box-sizing: border-box;
 }
 
 .mesaProperties {
