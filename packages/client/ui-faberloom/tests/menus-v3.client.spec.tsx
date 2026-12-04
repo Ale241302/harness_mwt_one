@@ -246,34 +246,30 @@ describe('mail row menu · V3_03', () => {
 })
 
 describe('thread header menu · V3_03', () => {
-  it('keeps the five named rows and blocks Traducir todo with its reason', () => {
+  it('keeps the rows this build can run and advertises no translation', () => {
     const built = threadHeaderMenuEntriesOf(t, threadActions())
     expect(rowsOf(built).map(row => row.label)).toEqual([
       'Reenviar',
       'Asignar a espacio',
       'Crear tarea',
       'Convertir en rutina',
-      'Traducir todo',
     ])
     expect(built.some(entry => entry.kind === 'divider')).toBe(false)
-    expect(rowsOf(built)[4]?.blockedReason).toBe(t('mail.thread.why.translate'))
+    expect(rowsOf(built).every(row => row.blockedReason === undefined)).toBe(true)
   })
 })
 
 describe('Space header menu · V3_04', () => {
-  it('keeps the five named rows and the divider, and runs Conversar aquí', () => {
+  it('keeps the rows this build can run and runs Conversar aquí', () => {
     const actions = spaceActions()
     const built = spaceMenuEntriesOf(t, actions)
     expect(rowsOf(built).map(row => row.label)).toEqual([
       'Conversar aquí',
-      'Nueva tarea en este espacio',
-      'Recordar como regla…',
       'Configurar este espacio',
-      'Archivar espacio…',
     ])
-    expect(rowsOf(built).map(row => row.count)).toEqual([2, 2, 3, 2, 3])
-    expect(built.filter(entry => entry.kind === 'divider')).toHaveLength(1)
-    expect(rowsOf(built)[4]?.blockedReason).toBe(t('spaces.menu.why.archive'))
+    expect(rowsOf(built).map(row => row.count)).toEqual([2, 2])
+    expect(built.some(entry => entry.kind === 'divider')).toBe(false)
+    expect(rowsOf(built).every(row => row.blockedReason === undefined)).toBe(true)
 
     render(<SurfaceMenu label={t('spaces.menu.more')} entries={built} />)
     fireEvent.click(screen.getByRole('button', { name: t('spaces.menu.more') }))
@@ -302,7 +298,7 @@ describe('focus and keyboard', () => {
     const rows = screen.getAllByRole('menuitem')
     expect(document.activeElement).toBe(rows[0])
     fireEvent.keyDown(menu, { key: 'End' })
-    expect(document.activeElement).toBe(rows[4])
+    expect(document.activeElement).toBe(rows[1])
     fireEvent.keyDown(menu, { key: 'Home' })
     expect(document.activeElement).toBe(rows[0])
     fireEvent.keyDown(menu, { key: 'ArrowDown' })

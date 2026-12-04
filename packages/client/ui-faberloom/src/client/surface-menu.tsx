@@ -6,6 +6,7 @@
  * differences above live here.
  */
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { KeyboardEvent, ReactNode } from 'react'
 import clsx from 'clsx'
 import { CheckGlyph, LockGlyph } from './v3/icons.tsx'
@@ -73,6 +74,8 @@ export interface SurfaceMenuProps {
   readonly align?: 'left' | 'right'
   /** Muted line under the rows, as the mail row menu requires. */
   readonly note?: string
+  /** Title of the phone bottom sheet, as V3_10 draws it; hidden on desktop. */
+  readonly sheetTitle?: string
   /** Whether the trigger is painted; false keeps it in the tab order but hidden. */
   readonly revealed?: boolean
   /** Increment to open the menu from outside, as a long press does. */
@@ -122,10 +125,14 @@ function itemsInOrder(
  * @returns the trigger and, when open, the popover.
  */
 export function SurfaceMenu({
-  label, entries, align = 'right', note, revealed = true, openSignal, onOpenChange, onSelect,
+  label, entries, align = 'right', note, sheetTitle, revealed = true, openSignal, onOpenChange, onSelect,
 }: SurfaceMenuProps) {
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
+  // The phone layout draws the menu as a bottom sheet. It is portaled to the
+  // body so a transformed panel ancestor cannot turn `position: fixed` into a
+  // position relative to the card.
+  const [sheet, setSheet] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -141,6 +148,15 @@ export function SurfaceMenu({
       return next
     })
   }
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia('(max-width: 720px)')
+    const update = (): void => { setSheet(query.matches) }
+    update()
+    query.addEventListener('change', update)
+    return () => { query.removeEventListener('change', update) }
+  }, [])
 
   const move = (next: boolean): void => {
     setOpen(next)
@@ -287,6 +303,60 @@ export function SurfaceMenu({
     )
   }
 
+  const menuBody = (
+    <div
+      ref={menuRef}
+      id={menuId}
+      className={clsx(css.menu, align === 'left' ? css.left : css.right)}
+      role="menu"
+      aria-label={label}
+      onKeyDown={onMenuKeyDown}
+    >
+      <span className={css.handle} aria-hidden="true" />
+      {sheetTitle === undefined ? null : <p className={css.sheetTitle}>{sheetTitle}</p>}
+      {(() => {
+        let cursor = 0
+        return entries.map((entry) => {
+          if (entry.kind === 'divider') return <div key={entry.id} className={css.divider} role="separator" />
+          if (entry.kind === 'group') {
+            return (
+              <div key={entry.id} className={css.group} role="group" aria-label={entry.label}>
+                <p className={css.groupLabel}>{entry.label}</p>
+                {entry.rows.map((child) => {
+                  if (child.kind === 'disclosure') {
+                    const at = cursor
+                    cursor += 1
+                    const body = expanded.has(child.id)
+                      ? child.rows.map((row) => {
+                        const rowAt = cursor
+                        cursor += 1
+                        return rowNode(row, rowAt)
+                      })
+                      : null
+                    return (
+                      <div key={child.id} className={css.disclosure}>
+                        {disclosureNode(child, at)}
+                        {body}
+                      </div>
+                    )
+                  }
+                  const at = cursor
+                  cursor += 1
+                  return rowNode(child, at)
+                })}
+                {entry.note === undefined ? null : <p className={css.groupNote}>{entry.note}</p>}
+              </div>
+            )
+          }
+          const at = cursor
+          cursor += 1
+          return rowNode(entry, at)
+        })
+      })()}
+      {note === undefined ? null : <p className={css.note}>{note}</p>}
+    </div>
+  )
+
   return (
     <div className={css.wrap}>
       <button
@@ -303,57 +373,15 @@ export function SurfaceMenu({
       >
         <span aria-hidden="true">⋯</span>
       </button>
-      {!open ? null : (
-        <div
-          ref={menuRef}
-          id={menuId}
-          className={clsx(css.menu, align === 'left' ? css.left : css.right)}
-          role="menu"
-          aria-label={label}
-          onKeyDown={onMenuKeyDown}
-        >
-          {(() => {
-            let cursor = 0
-            return entries.map((entry) => {
-              if (entry.kind === 'divider') return <div key={entry.id} className={css.divider} role="separator" />
-              if (entry.kind === 'group') {
-                return (
-                  <div key={entry.id} className={css.group} role="group" aria-label={entry.label}>
-                    <p className={css.groupLabel}>{entry.label}</p>
-                    {entry.rows.map((child) => {
-                      if (child.kind === 'disclosure') {
-                        const at = cursor
-                        cursor += 1
-                        const body = expanded.has(child.id)
-                          ? child.rows.map((row) => {
-                            const rowAt = cursor
-                            cursor += 1
-                            return rowNode(row, rowAt)
-                          })
-                          : null
-                        return (
-                          <div key={child.id} className={css.disclosure}>
-                            {disclosureNode(child, at)}
-                            {body}
-                          </div>
-                        )
-                      }
-                      const at = cursor
-                      cursor += 1
-                      return rowNode(child, at)
-                    })}
-                    {entry.note === undefined ? null : <p className={css.groupNote}>{entry.note}</p>}
-                  </div>
-                )
-              }
-              const at = cursor
-              cursor += 1
-              return rowNode(entry, at)
-            })
-          })()}
-          {note === undefined ? null : <p className={css.note}>{note}</p>}
-        </div>
-      )}
+      {!open ? null : sheet
+        ? createPortal(
+          <>
+            <div className={css.sheetBackdrop} aria-hidden="true" onClick={() => { close() }} />
+            {menuBody}
+          </>,
+          document.body,
+        )
+        : menuBody}
     </div>
   )
 }

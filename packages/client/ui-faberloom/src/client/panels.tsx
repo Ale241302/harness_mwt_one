@@ -1620,8 +1620,8 @@ export interface ThreadMenuActions {
 }
 
 /**
- * The five rows V3_03 names for the open thread's "⋯". Traducir todo keeps its
- * place blocked: this build declares no translation capability.
+ * The rows V3_03 names for the open thread's "⋯" that this build can run.
+ * Traducir todo is not advertised: no translation capability exists yet.
  * @param t - the panel translator.
  * @param actions - what the available rows do.
  * @returns rows in render order.
@@ -1635,7 +1635,6 @@ export function threadHeaderMenuEntriesOf(
     { id: 'space', label: t('mail.thread.space'), onSelect: actions.assignSpace },
     { id: 'task', label: t('mail.thread.task'), onSelect: actions.createTask },
     { id: 'routine', label: t('mail.thread.routine'), onSelect: actions.toRoutine },
-    heldMenuRow('translate', t('mail.thread.translate'), undefined, t('mail.thread.why.translate')),
   ]
 }
 
@@ -1648,12 +1647,12 @@ export interface SpaceMenuActions {
 }
 
 /**
- * The five rows and one divider V3_04 names for a Space header's "⋯". Creating
- * a task belongs to the Mesa, a rule to Memoria, and archiving passes through
- * Decidir, so those three rows say so in place.
+ * The rows V3_04 names for a Space header's "⋯" that this build can run. A task
+ * belongs to the Mesa, a rule to Memoria and archiving to Decidir, so those
+ * three are not advertised until each has its own gesture.
  * @param t - the panel translator.
  * @param actions - what the available rows do.
- * @returns rows and the divider, in render order.
+ * @returns rows in render order.
  */
 export function spaceMenuEntriesOf(
   t: TableroTranslate,
@@ -1661,11 +1660,7 @@ export function spaceMenuEntriesOf(
 ): readonly SurfaceMenuEntry[] {
   return [
     { id: 'chat', label: t('spaces.menu.chat'), count: 2, onSelect: actions.chat },
-    heldMenuRow('task', t('spaces.menu.task'), 2, t('spaces.menu.why.task')),
-    heldMenuRow('rule', t('spaces.menu.rule'), 3, t('spaces.menu.why.rule')),
     { id: 'configure', label: t('spaces.menu.configure'), count: 2, onSelect: actions.configure },
-    { kind: 'divider', id: 'space-d1' },
-    heldMenuRow('archive', t('spaces.menu.archive'), 3, t('spaces.menu.why.archive')),
   ]
 }
 
@@ -10536,6 +10531,7 @@ function ProposalCard(props: {
             <SurfaceMenu
               label={t('mesa.card.more')}
               entries={cardMenuEntries(row)}
+              sheetTitle={row.title}
               onOpenChange={(open) => { if (open) loadReassignMenu(row) }}
             />
           )}

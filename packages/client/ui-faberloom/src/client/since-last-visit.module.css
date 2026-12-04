@@ -32,7 +32,9 @@
   padding: 0 4px;
   border: 0;
   background: transparent;
-  color: var(--dsw-alias-link);
+  /* The band sits on layer-1: the link token measured 3.53:1 there. Primary ink
+     with the underline keeps the link affordance and passes the contrast gate. */
+  color: var(--dsw-alias-label-primary);
   font: var(--dsw-font-control);
   font-variant-numeric: tabular-nums;
   text-align: start;

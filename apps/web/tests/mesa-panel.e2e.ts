@@ -310,6 +310,131 @@ describe('web e2e: WorkLoom Mesa', () => {
     await page.waitForTimeout(300)
   }, 120_000)
 
+/** WCAG contrast over the text the product panel paints (the shell logotype is a mark). */
+async function panelContrast(): Promise<{ read: number; failures: string[] }> {
+  return page.evaluate(() => {
+    const parse = (value: string) => {
+      const match = (value ?? '').match(/rgba?\(([^)]+)\)/u)
+      if (match === null) return null
+      const parts = (match[1] ?? '').split(/[ ,/]+/u).filter(Boolean).map(Number)
+      if (parts.length < 3 || parts.some(Number.isNaN)) return null
+      const [r = 0, g = 0, b = 0, a = 1] = parts
+      return { r, g, b, a }
+    }
+    const luminance = ({ r, g, b }: { r: number; g: number; b: number }) => {
+      const channel = (value: number) => {
+        const c = value / 255
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+      }
+      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    }
+    const blend = (front: { r: number; g: number; b: number; a: number }, back: { r: number; g: number; b: number; a: number }) => ({
+      r: front.r * front.a + back.r * (1 - front.a),
+      g: front.g * front.a + back.g * (1 - front.a),
+      b: front.b * front.a + back.b * (1 - front.a),
+      a: 1,
+    })
+    const backgroundOf = (element: Element) => {
+      let node: Element | null = element
+      const stack: { r: number; g: number; b: number; a: number }[] = []
+      while (node instanceof Element) {
+        const color = parse(getComputedStyle(node).backgroundColor)
+        if (color !== null && color.a > 0) {
+          stack.push(color)
+          if (color.a >= 0.999) break
+        }
+        node = node.parentElement
+      }
+      let base = { r: 255, g: 255, b: 255, a: 1 }
+      for (const layer of stack.reverse()) base = blend(layer, base)
+      return base
+    }
+    const ratio = (a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }) => {
+      const values = [luminance(a), luminance(b)].sort((x, y) => y - x)
+      return ((values[0] ?? 0) + 0.05) / ((values[1] ?? 0) + 0.05)
+    }
+    const root = document.querySelector('main') ?? document.body
+    const failures: string[] = []
+    let read = 0
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    const seen = new Set<Element>()
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const text = node.textContent?.trim() ?? ''
+      if (text.length === 0) continue
+      const element = node.parentElement
+      if (element === null || seen.has(element)) continue
+      seen.add(element)
+      const style = getComputedStyle(element)
+      if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) continue
+      const color = parse(style.color)
+      if (color === null) continue
+      const rect = element.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) continue
+      const back = backgroundOf(element)
+      const value = ratio(blend(color, back), back)
+      read += 1
+      const size = Number.parseFloat(style.fontSize)
+      const weight = Number(style.fontWeight) || 400
+      const large = size >= 24 || (size >= 18.66 && weight >= 700)
+      if (value < (large ? 3 : 4.5)) failures.push(`${text.slice(0, 40)} ${value.toFixed(2)}`)
+    }
+    return { read, failures: failures.slice(0, 10) }
+  })
+}
+
+  it('measures contrast and 200 % zoom on the assembled panel', async () => {
+    onTestFailed(() => saveFailureShot(page, 'web-e2e-mesa-measure'))
+    await openQueue()
+    const audit = await panelContrast()
+    expect(audit.read).toBeGreaterThan(20)
+    expect(audit.failures).toEqual([])
+
+    // 200 % of a 1440-wide window is the 720-wide layout.
+    await page.setViewportSize({ width: 720, height: 1000 })
+    await page.waitForTimeout(400)
+    const zoom = await page.evaluate(() => {
+      const main = document.querySelector('main') ?? document.body
+      return {
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+        outside: [...main.querySelectorAll('button, a, input, select')].filter((node) => {
+          const rect = node.getBoundingClientRect()
+          return rect.width > 0 && (rect.right > window.innerWidth + 1 || rect.left < -1)
+        }).length,
+      }
+    })
+    expect(zoom.overflow).toBe(false)
+    expect(zoom.outside).toBe(0)
+
+    // 390: the card menu is the phone bottom sheet V3_10 draws.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.waitForTimeout(400)
+    await page.locator('main button[aria-haspopup="menu"]').first().click()
+    await page.waitForTimeout(300)
+    const sheet = await page.evaluate(() => {
+      const menu = document.querySelector('[role="menu"]')
+      if (menu === null) return null
+      const rect = menu.getBoundingClientRect()
+      return {
+        fixedBottom: Math.abs(window.innerHeight - rect.bottom) < 2,
+        fullWidth: Math.abs(rect.width - document.documentElement.clientWidth) < 2,
+        title: menu.querySelector('p')?.textContent ?? '',
+        overflow: document.documentElement.scrollWidth > window.innerWidth,
+      }
+    })
+    await page.screenshot({ path: join(CAPTURES, 'app-real-390-menu.png') })
+    // Restore the viewport before asserting, so a failure never leaves the next
+    // scenario at 390 with the sheet open.
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 1600, height: 1000 })
+    await page.waitForTimeout(300)
+    expect(sheet).not.toBeNull()
+    expect(sheet?.fixedBottom).toBe(true)
+    expect(sheet?.fullWidth).toBe(true)
+    expect((sheet?.title ?? '').trim().length).toBeGreaterThan(0)
+    expect(sheet?.overflow).toBe(false)
+    expect(tripwire.pageErrors).toEqual([])
+  }, 120_000)
+
   it('reaches Review together from the Vista over the real projection', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-mesa-review'))
     await openQueue()

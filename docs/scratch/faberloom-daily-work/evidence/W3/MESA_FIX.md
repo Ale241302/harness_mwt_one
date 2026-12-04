@@ -99,6 +99,14 @@ Medido en el arnés: `FIRST READ { busy: true, emptyClaim: false, label: true }`
 
 Captura nueva: `captures/mesa-real-loading.png`.
 
+## Séptima iteración: los menús sin candados y la app medida
+
+La regla de la sexta iteración se aplicó a los otros dos menús. El de Espacio ya no ofrece “Crear tarea”, “Recordar como regla” ni “Archivar” —viven en la Mesa, Memoria y Decidir— y conserva “Conversar aquí” y “Configurar este espacio”. El del hilo de correo ya no anuncia “Traducir todo”: la capacidad no existe.
+
+- **Teléfono.** El menú de la tarjeta es ahora una hoja inferior: asa, título del pedido, filas de 52 px, velo sobre la Mesa y ancho exacto del viewport. Se portalea al `body` para que un ancestro transformado no convierta `fixed` en una posición relativa a la tarjeta; el ancho se corrigió con `box-sizing: border-box` (medía 416 px en un viewport de 390).
+- **Contraste en la app ensamblada.** El 3,53:1 de los enlaces de “Desde tu última visita” se corrigió con tinta primaria y subrayado. Los títulos de grupo de la barra lateral (“Trabajo”, “Herramientas”, “Emails”, “Workspaces”) y sus conteos pasaron de tinta terciaria a secundaria. Queda fuera el logotipo “FaberLoom”, que es una marca.
+- **Medición automatizada.** `mesa-panel.e2e.ts` suma un escenario que audita el contraste del panel, el zoom al 200 % (720 px) y la hoja inferior a 390 px en la app ensamblada; antes eso solo se medía en el arnés.
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.
