@@ -452,10 +452,11 @@ describe('reasignar agente · B11', () => {
 
   it('checks the current agent in neutral, prints "(actual)" and costs no gesture', () => {
     const choose = vi.fn()
-    const group = reassignGroupOf({ menu: MENU, choose })
+    const group = reassignGroupOf({ menu: MENU, choose }, t)
     const current = group.rows[0]
-    expect(current?.check).toBe('neutral')
-    expect(current?.blockedReason).toBeUndefined()
+    if (current === undefined || current.kind === 'disclosure') throw new Error('expected the current agent row')
+    expect(current.check).toBe('neutral')
+    expect(current.blockedReason).toBeUndefined()
     render(<SurfaceMenu label={t('mesa.card.more')} entries={entriesWithReassign(choose)} />)
     fireEvent.click(screen.getByRole('button', { name: t('mesa.card.more') }))
     const row = screen.getByRole('menuitem', { name: /\(actual\)/u })
@@ -485,6 +486,8 @@ describe('reasignar agente · B11', () => {
     const choose = vi.fn()
     render(<SurfaceMenu label={t('mesa.card.more')} entries={entriesWithReassign(choose)} />)
     fireEvent.click(screen.getByRole('button', { name: t('mesa.card.more') }))
+    // The agents the reader cannot pick wait behind their own disclosure.
+    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(t('mesa.reassign.unavailable'), 'u') }))
     const revoked = screen.getByRole('menuitem', { name: /Agente viejo de Calzados Serra Alta/u })
     expect(revoked.getAttribute('aria-disabled')).toBe('true')
     expect(revoked.querySelector('svg')).toBeTruthy()
@@ -492,6 +495,40 @@ describe('reasignar agente · B11', () => {
     fireEvent.click(revoked)
     expect(choose).not.toHaveBeenCalled()
     expect(screen.getByRole('menu')).toBeTruthy()
+  })
+
+  it('folds the long tail and the unavailable agents into disclosures', () => {
+    const available = Array.from({ length: 8 }, (_, index) => ({
+      agentId: `agent-${String(index)}`,
+      label: `Agente ${String(index)}`,
+      current: index === 0,
+      check: null,
+      gestures: 2,
+      blocked: null,
+    }))
+    const menu: FaberLoomReassignMenu = {
+      ...MENU,
+      rows: [
+        ...available,
+        {
+          agentId: 'agent-revoked',
+          label: 'Agente revocado',
+          current: false,
+          check: null,
+          gestures: 2,
+          blocked: { code: 'AGENT_REVOKED', lock: true, reason: 'El agente fue revocado; no se puede asignar.' },
+        },
+      ],
+    }
+    const group = reassignGroupOf({ menu, choose: vi.fn() }, t)
+    render(<SurfaceMenu label={t('mesa.card.more')} entries={[group]} />)
+    fireEvent.click(screen.getByRole('button', { name: t('mesa.card.more') }))
+    // Current plus three common choices plus the two disclosures.
+    expect(screen.getAllByRole('menuitem')).toHaveLength(6)
+    expect(screen.queryByRole('menuitem', { name: /Agente 7/u })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(t('mesa.reassign.more'), 'u') }))
+    expect(screen.getByRole('menuitem', { name: /Agente 7/u })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: new RegExp(t('mesa.reassign.unavailable'), 'u') })).toBeTruthy()
   })
 
   it('records one change per row version, even when the gesture repeats', () => {

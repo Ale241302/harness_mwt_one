@@ -76,6 +76,14 @@ Captura nueva: `mesa-real-menu.png`.
 
 Capturas nuevas: `mesa-real-vista.png` y las del caso regeneradas.
 
+## Quinta iteración: el menú de agentes y los contadores
+
+- **Los contadores de alcance ahora filtran.** “Sin prioridad”, “Críticos” y “vencidos” son botones con `aria-pressed`; el mismo control aplica y quita su filtro. El filtro se guarda con la vista, aparece como etiqueta removible y sobrevive al remontaje. Medido en la app ensamblada: con un crítico sembrado, el chip deja una tarjeta y al volver a tocarlo restaura las tres.
+- **Reasignar agente dejó de ser una lista plana de ~50 filas.** El agente actual y tres opciones comunes quedan a la vista; el resto vive en “Otros agentes” y los agentes revocados o de otro espacio en “No disponibles”, cada uno con su candado y su motivo. Las dos divulgaciones tienen flecha y `aria-expanded`, y el teclado las recorre con las flechas como al resto del menú. El `›` falso de la etiqueta del grupo se retiró.
+- Medido en el arnés: el menú entra en pantalla (right 1500 / viewport 1600), alto 574 con scroll propio, 2 divulgaciones y 0 fallos de contraste en 64 textos.
+
+Captura nueva: `captures/mesa-real-menu-agents.png`.
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.

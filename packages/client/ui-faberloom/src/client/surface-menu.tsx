@@ -32,9 +32,9 @@ export interface SurfaceMenuDivider {
 }
 
 /**
- * A flat group such as the reassign submenu: one label, its rows in the same
- * popover, and a muted note under them. There is no nested menu, so a row costs
- * the two gestures the brief prints.
+ * A flat group such as the reassign submenu: one label and its rows in the same
+ * popover. A group row may be a disclosure that hides a long catalogue until
+ * the reader opens it.
  */
 export interface SurfaceMenuGroup {
   readonly kind: 'group'
@@ -42,11 +42,26 @@ export interface SurfaceMenuGroup {
   readonly label: string
   /** Muted line under the group's rows, as B11 requires. */
   readonly note?: string
+  readonly rows: readonly (SurfaceMenuRow | SurfaceMenuDisclosure)[]
+}
+
+/** A row that reveals its rows in place, collapsed until the reader opens it. */
+export interface SurfaceMenuDisclosure {
+  readonly kind: 'disclosure'
+  readonly id: string
+  readonly label: string
+  /** Count printed on the right; defaults to the number of rows. */
+  readonly count?: number | string
   readonly rows: readonly SurfaceMenuRow[]
 }
 
 /** Everything the menu can contain. */
 export type SurfaceMenuEntry = SurfaceMenuRow | SurfaceMenuDivider | SurfaceMenuGroup
+
+/** One visible keyboard stop, in render order. */
+type MenuItem =
+  | { readonly kind: 'row'; readonly row: SurfaceMenuRow }
+  | { readonly kind: 'disclosure'; readonly disclosure: SurfaceMenuDisclosure }
 
 /** Props of the menu. */
 export interface SurfaceMenuProps {
@@ -68,14 +83,30 @@ export interface SurfaceMenuProps {
   readonly onSelect?: (id: string) => void
 }
 
-/** Narrow one entry to a selectable row. */
-function isRow(entry: SurfaceMenuEntry): entry is SurfaceMenuRow {
-  return entry.kind === undefined || entry.kind === 'row'
-}
-
-/** The rows of the menu in keyboard order: group rows follow their label. */
-function rowsInOrder(entries: readonly SurfaceMenuEntry[]): readonly SurfaceMenuRow[] {
-  return entries.flatMap(entry => (entry.kind === 'group' ? entry.rows : isRow(entry) ? [entry] : []))
+/** The visible stops in keyboard order: a disclosure's rows follow it when open. */
+function itemsInOrder(
+  entries: readonly SurfaceMenuEntry[],
+  expanded: ReadonlySet<string>,
+): readonly MenuItem[] {
+  const items: MenuItem[] = []
+  for (const entry of entries) {
+    if (entry.kind === 'divider') continue
+    if (entry.kind === 'group') {
+      for (const child of entry.rows) {
+        if (child.kind === 'disclosure') {
+          items.push({ kind: 'disclosure', disclosure: child })
+          if (expanded.has(child.id)) {
+            for (const row of child.rows) items.push({ kind: 'row', row })
+          }
+        } else {
+          items.push({ kind: 'row', row: child })
+        }
+      }
+      continue
+    }
+    items.push({ kind: 'row', row: entry })
+  }
+  return items
 }
 
 /**
@@ -94,12 +125,22 @@ export function SurfaceMenu({
   label, entries, align = 'right', note, revealed = true, openSignal, onOpenChange, onSelect,
 }: SurfaceMenuProps) {
   const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set())
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([])
   const menuId = useId()
 
-  const rows = rowsInOrder(entries)
+  const items = itemsInOrder(entries, expanded)
+
+  const toggleDisclosure = (id: string): void => {
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   const move = (next: boolean): void => {
     setOpen(next)
@@ -109,8 +150,8 @@ export function SurfaceMenu({
   const close = (): void => { move(false) }
 
   const focusRow = (position: number): void => {
-    if (rows.length === 0) return
-    const wrapped = (position + rows.length) % rows.length
+    if (items.length === 0) return
+    const wrapped = (position + items.length) % items.length
     rowRefs.current[wrapped]?.focus()
   }
 
@@ -122,7 +163,7 @@ export function SurfaceMenu({
 
   useEffect(() => {
     if (!open) return
-    if (rows.length === 0) return
+    if (items.length === 0) return
     rowRefs.current[0]?.focus()
   }, [open])
 
@@ -170,7 +211,7 @@ export function SurfaceMenu({
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault()
-      focusRow(current <= 0 ? rows.length - 1 : current - 1)
+      focusRow(current <= 0 ? items.length - 1 : current - 1)
       return
     }
     if (event.key === 'Home') {
@@ -180,7 +221,7 @@ export function SurfaceMenu({
     }
     if (event.key === 'End') {
       event.preventDefault()
-      focusRow(rows.length - 1)
+      focusRow(items.length - 1)
       return
     }
     if (event.key === 'Enter' || event.key === ' ') {
@@ -191,12 +232,9 @@ export function SurfaceMenu({
     }
   }
 
-  // Rows are numbered in render order, so a group's rows share one roving
-  // focus with the rows around it and every arrow lands on the next visible row.
-  let rowCursor = 0
-  const rowNode = (row: SurfaceMenuRow): ReactNode => {
-    const at = rowCursor
-    rowCursor += 1
+  // Stops are numbered in render order, so disclosures and rows share one
+  // roving focus and every arrow lands on the next visible stop.
+  const rowNode = (row: SurfaceMenuRow, at: number): ReactNode => {
     const blocked = row.blockedReason !== undefined
     return (
       <button
@@ -228,6 +266,27 @@ export function SurfaceMenu({
     )
   }
 
+  const disclosureNode = (entry: SurfaceMenuDisclosure, at: number): ReactNode => {
+    const isOpen = expanded.has(entry.id)
+    return (
+      <button
+        key={entry.id}
+        ref={(node) => { rowRefs.current[at] = node }}
+        type="button"
+        role="menuitem"
+        className={css.row}
+        aria-expanded={isOpen}
+        onClick={() => { toggleDisclosure(entry.id) }}
+      >
+        <span className={css.label}>
+          {entry.label}
+          <span className={clsx(css.caret, isOpen && css.caretOpen)} aria-hidden="true">›</span>
+        </span>
+        <span className={css.count}>{entry.count ?? entry.rows.length}</span>
+      </button>
+    )
+  }
+
   return (
     <div className={css.wrap}>
       <button
@@ -253,22 +312,45 @@ export function SurfaceMenu({
           aria-label={label}
           onKeyDown={onMenuKeyDown}
         >
-          {entries.map((entry) => {
-            if (entry.kind === 'divider') return <div key={entry.id} className={css.divider} role="separator" />
-            if (entry.kind === 'group') {
-              return (
-                <div key={entry.id} className={css.group} role="group" aria-label={entry.label}>
-                  <p className={css.groupLabel} aria-hidden="true">
-                    {entry.label}
-                    <span> ›</span>
-                  </p>
-                  {entry.rows.map(row => rowNode(row))}
-                  {entry.note === undefined ? null : <p className={css.groupNote}>{entry.note}</p>}
-                </div>
-              )
-            }
-            return rowNode(entry)
-          })}
+          {(() => {
+            let cursor = 0
+            return entries.map((entry) => {
+              if (entry.kind === 'divider') return <div key={entry.id} className={css.divider} role="separator" />
+              if (entry.kind === 'group') {
+                return (
+                  <div key={entry.id} className={css.group} role="group" aria-label={entry.label}>
+                    <p className={css.groupLabel}>{entry.label}</p>
+                    {entry.rows.map((child) => {
+                      if (child.kind === 'disclosure') {
+                        const at = cursor
+                        cursor += 1
+                        const body = expanded.has(child.id)
+                          ? child.rows.map((row) => {
+                            const rowAt = cursor
+                            cursor += 1
+                            return rowNode(row, rowAt)
+                          })
+                          : null
+                        return (
+                          <div key={child.id} className={css.disclosure}>
+                            {disclosureNode(child, at)}
+                            {body}
+                          </div>
+                        )
+                      }
+                      const at = cursor
+                      cursor += 1
+                      return rowNode(child, at)
+                    })}
+                    {entry.note === undefined ? null : <p className={css.groupNote}>{entry.note}</p>}
+                  </div>
+                )
+              }
+              const at = cursor
+              cursor += 1
+              return rowNode(entry, at)
+            })
+          })()}
           {note === undefined ? null : <p className={css.note}>{note}</p>}
         </div>
       )}

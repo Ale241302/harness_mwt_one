@@ -181,6 +181,30 @@ console.log('MENU FIT', await page.evaluate(() => {
     scrollable: menu.scrollHeight > menu.clientHeight,
   }
 }))
+// The reassign catalogue folds its long tail and the agents the reader cannot
+// pick; open both disclosures to capture and measure the expanded menu.
+const moreAgents = page.getByRole('menuitem', { name: /Otros agentes/u })
+await moreAgents.first().waitFor({ timeout: 10_000 }).catch(() => undefined)
+if (await moreAgents.count() > 0) {
+  await moreAgents.first().click()
+  const unavailable = page.getByRole('menuitem', { name: /No disponibles/u })
+  if (await unavailable.count() > 0) await unavailable.first().click()
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: join(OUT, 'mesa-real-menu-agents.png'), fullPage: true })
+  console.log('MENU REASSIGN', await page.evaluate(() => {
+    const menu = document.querySelector('[role="menu"]')
+    if (menu === null) return null
+    const rect = menu.getBoundingClientRect()
+    return {
+      right: Math.round(rect.right),
+      viewport: window.innerWidth,
+      height: Math.round(rect.height),
+      scrollable: menu.scrollHeight > menu.clientHeight,
+      disclosures: [...menu.querySelectorAll('[aria-expanded]')].length,
+    }
+  }))
+  console.log('CONTRAST MENU', JSON.stringify(await page.evaluate(contrastAudit)))
+}
 await page.keyboard.press('Escape')
 await page.waitForTimeout(300)
 

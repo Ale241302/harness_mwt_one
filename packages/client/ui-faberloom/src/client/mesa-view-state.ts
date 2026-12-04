@@ -15,8 +15,8 @@ export const MESA_VIEWS: readonly MesaView[] = [
   'foco', 'prioridad', 'espacio', 'kanban', 'lista', 'revisar', 'archivados',
 ]
 
-/** The three selectors of the filter group. */
-export type MesaFilterId = 'space' | 'account' | 'severity'
+/** The three selectors of the filter group, plus the scope chips. */
+export type MesaFilterId = 'space' | 'account' | 'severity' | 'unclassified' | 'overdue'
 
 /** View plus filters, as the Mesa reads them. */
 export interface MesaViewState {
@@ -25,11 +25,16 @@ export interface MesaViewState {
   readonly space: string
   readonly account: string
   readonly severity: string
+  /** Keep only work with no score, the scope chip's filter. */
+  readonly unclassified: boolean
+  /** Keep only work whose due date already passed. */
+  readonly overdue: boolean
 }
 
 /** What a Mesa shows before the reader changes anything. */
 export const MESA_VIEW_DEFAULT: MesaViewState = {
   view: 'prioridad', includeResolved: false, space: '', account: '', severity: '',
+  unclassified: false, overdue: false,
 }
 
 /** Locale key of each view name. */
@@ -100,6 +105,12 @@ export function parseMesaView(raw: string | null): MesaViewState {
     space: textOf(record['space'], MESA_VIEW_DEFAULT.space),
     account: textOf(record['account'], MESA_VIEW_DEFAULT.account),
     severity: textOf(record['severity'], MESA_VIEW_DEFAULT.severity),
+    unclassified: typeof record['unclassified'] === 'boolean'
+      ? record['unclassified']
+      : MESA_VIEW_DEFAULT.unclassified,
+    overdue: typeof record['overdue'] === 'boolean'
+      ? record['overdue']
+      : MESA_VIEW_DEFAULT.overdue,
   }
 }
 
@@ -124,6 +135,8 @@ export function mesaFilterIds(state: MesaViewState): readonly MesaFilterId[] {
   if (state.space.length > 0) ids.push('space')
   if (state.account.length > 0) ids.push('account')
   if (state.severity.length > 0) ids.push('severity')
+  if (state.unclassified) ids.push('unclassified')
+  if (state.overdue) ids.push('overdue')
   return ids
 }
 
@@ -138,5 +151,7 @@ export function clearMesaFilter(state: MesaViewState, id: MesaFilterId): MesaVie
     case 'space': return { ...state, space: '' }
     case 'account': return { ...state, account: '' }
     case 'severity': return { ...state, severity: '' }
+    case 'unclassified': return { ...state, unclassified: false }
+    case 'overdue': return { ...state, overdue: false }
   }
 }

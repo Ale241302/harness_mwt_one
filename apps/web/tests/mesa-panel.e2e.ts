@@ -96,6 +96,19 @@ describe('web e2e: WorkLoom Mesa', () => {
     })
     await board.setSeverity(actor, longItem.id, 'LOW', 'HUMAN')
 
+    // A critical item so the scope chip has something to narrow to.
+    const criticalItem = await board.submit(actor, {
+      runId: 'run-pf-9007',
+      idempotencyKey: 'pf-9007-2026',
+      businessKey: 'PF 9007-2026',
+      title: 'PF 9007-2026 - Critico',
+      summary: 'Proforma DDP, 5 pares, USD 50,00.',
+      evidence: ['OC 9007', 'PF 9007-2026'],
+      artifactType: 'proforma',
+      accountRef: 'Cuenta Demo',
+    })
+    await board.setSeverity(actor, criticalItem.id, 'CRITICAL', 'HUMAN')
+
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
     tripwire = watchConsole(page)
@@ -163,8 +176,9 @@ describe('web e2e: WorkLoom Mesa', () => {
     // titles instead of counting an empty rail.
     await page.getByText(TITLE, { exact: false }).first().waitFor({ timeout: 45_000 })
     await page.getByText('PF 9005-2026', { exact: false }).first().waitFor({ timeout: 45_000 })
+    await page.getByText('PF 9007-2026', { exact: false }).first().waitFor({ timeout: 45_000 })
     const cards = page.locator('nav[aria-label="Queue"] ol > li, nav[aria-label="Cola"] ol > li')
-    await expect.poll(async () => await cards.count(), { timeout: 20_000 }).toBe(2)
+    await expect.poll(async () => await cards.count(), { timeout: 20_000 }).toBe(3)
     expect(await page.getByText(TITLE, { exact: false }).count()).toBeGreaterThan(0)
     expect(await page.getByText('Cuenta Demo', { exact: false }).count()).toBeGreaterThan(0)
     // The list reads the same store the seed wrote: it is not fixture data.
@@ -172,6 +186,22 @@ describe('web e2e: WorkLoom Mesa', () => {
     expect(stored.title).toBe(TITLE)
     expect(stored.state).toBe('PENDIENTE_CRITERIO')
     await page.screenshot({ path: join(CAPTURES, 'app-real-list.png') })
+  }, 120_000)
+
+  it('filters the queue from the scope chips', async () => {
+    onTestFailed(() => saveFailureShot(page, 'web-e2e-mesa-scope-filter'))
+    await openQueue()
+    const cards = page.locator('nav[aria-label="Queue"] ol > li, nav[aria-label="Cola"] ol > li')
+    const critical = page.getByRole('button', { name: /Critical: |Críticos: /u }).first()
+    await critical.click()
+    await expect.poll(async () => await cards.count(), { timeout: 20_000 }).toBe(1)
+    await expect.poll(async () => await page.getByText('PF 9001-2026', { exact: false }).count())
+      .toBe(0)
+    await expect.poll(async () => await page.getByText('PF 9007-2026', { exact: false }).count())
+      .toBeGreaterThan(0)
+    // The same chip clears the filter it set.
+    await critical.click()
+    await expect.poll(async () => await cards.count(), { timeout: 20_000 }).toBe(3)
   }, 120_000)
 
   it('opens the case as its own screen and returns with the link', async () => {

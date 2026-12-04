@@ -3251,6 +3251,36 @@
   font-weight: 600;
 }
 
+/* Scope counts are quick filters: the same chip toggles its filter and says so. */
+.mesaScopeChip {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--dsw-alias-border-l3);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.mesaScopeChip:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.mesaScopeChip:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+
+.mesaScopeChipOn,
+.mesaScopeChip[aria-pressed='true'] {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+  text-decoration-color: currentColor;
+}
+
 .mesaScopeAlert::before {
   content: '';
   width: 6px;

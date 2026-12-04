@@ -110,13 +110,13 @@
 }
 
 .count {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
   font-variant-numeric: tabular-nums;
 }
 
 .blocked {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   cursor: default;
 }
 
@@ -126,8 +126,24 @@
 
 .reason {
   grid-column: 1 / -1;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
+}
+
+/* A disclosure hides a long catalogue in place; the chevron turns when open. */
+.disclosure {
+  display: flex;
+  flex-direction: column;
+}
+
+.caret {
+  margin-left: 2px;
+  color: var(--dsw-alias-label-secondary);
+  transition: transform 120ms ease;
+}
+
+.caretOpen {
+  transform: rotate(90deg);
 }
 
 .divider {
@@ -163,7 +179,7 @@
 .groupNote {
   margin: 0;
   padding: 4px 10px 2px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
 }
 
@@ -184,6 +200,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .trigger {
+    transition: none;
+  }
+
+  .caret {
     transition: none;
   }
 }

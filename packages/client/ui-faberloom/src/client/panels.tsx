@@ -6,6 +6,7 @@
  * to the harness conversation, which owns the composer.
  */
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import clsx from 'clsx'
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -38,7 +39,9 @@ import { alternateImageHost, emailBaseUrl, emailRemoteImages, resolveEmailImages
 import { EmailBodyEditor } from './email-body-editor.tsx'
 import { PriorityScale } from './PriorityScale.tsx'
 import { SinceLastVisit } from './SinceLastVisit.tsx'
-import { SurfaceMenu, type SurfaceMenuEntry, type SurfaceMenuGroup } from './surface-menu.tsx'
+import {
+  SurfaceMenu, type SurfaceMenuDisclosure, type SurfaceMenuEntry, type SurfaceMenuGroup, type SurfaceMenuRow,
+} from './surface-menu.tsx'
 import { MesaFilterTags, MesaViewControl, type MesaViewOption } from './mesa-view.tsx'
 import { MesaQueue } from './mesa-queue.tsx'
 import { MesaOrderNotice } from './MesaOrderNotice.tsx'
@@ -1451,19 +1454,43 @@ export interface CardReassignMenu {
  * @param reassign - the host menu and what choosing one agent does.
  * @returns the group entry.
  */
-export function reassignGroupOf(reassign: CardReassignMenu): SurfaceMenuGroup {
+export function reassignGroupOf(reassign: CardReassignMenu, t: TableroTranslate): SurfaceMenuGroup {
+  const toRow = (row: FaberLoomReassignMenu['rows'][number]): SurfaceMenuRow => ({
+    id: `reassign-${row.agentId}`,
+    label: row.label,
+    ...row.current ? { check: 'neutral' as const } : { count: row.gestures },
+    ...row.blocked === null ? {} : { blockedReason: row.blocked.reason },
+    onSelect: () => { if (!row.current) reassign.choose(row.agentId) },
+  })
+  const current = reassign.menu.rows.filter(row => row.current)
+  const available = reassign.menu.rows.filter(row => !row.current && row.blocked === null)
+  const unavailable = reassign.menu.rows.filter(row => row.blocked !== null)
+  // The common choice stays at two gestures; the long tail and the agents the
+  // reader cannot pick wait behind their own disclosure instead of a 50-row wall.
+  const shown = available.slice(0, 3)
+  const rest = available.slice(3)
+  const rows: (SurfaceMenuRow | SurfaceMenuDisclosure)[] = [
+    ...current.map(toRow),
+    ...shown.map(toRow),
+    ...rest.length === 0 ? [] : [{
+      kind: 'disclosure' as const,
+      id: 'reassign-more',
+      label: t('mesa.reassign.more'),
+      rows: rest.map(toRow),
+    }],
+    ...unavailable.length === 0 ? [] : [{
+      kind: 'disclosure' as const,
+      id: 'reassign-unavailable',
+      label: t('mesa.reassign.unavailable'),
+      rows: unavailable.map(toRow),
+    }],
+  ]
   return {
     kind: 'group',
     id: 'reassign',
     label: reassign.menu.title,
     note: reassign.menu.note,
-    rows: reassign.menu.rows.map(row => ({
-      id: `reassign-${row.agentId}`,
-      label: row.label,
-      ...row.current ? { check: 'neutral' as const } : { count: row.gestures },
-      ...row.blocked === null ? {} : { blockedReason: row.blocked.reason },
-      onSelect: () => { if (!row.current) reassign.choose(row.agentId) },
-    })),
+    rows,
   }
 }
 
@@ -1506,7 +1533,7 @@ export function cardMenuEntriesOf(
     heldMenuRow('moveSpace', t('mesa.card.moveSpace'), 3, t('mesa.card.why.moveSpace')),
     reassign === undefined
       ? { id: 'reassign', label: t('mesa.card.reassign'), count: 2, onSelect: actions.openAgent }
-      : reassignGroupOf(reassign),
+      : reassignGroupOf(reassign, t),
     { kind: 'divider', id: 'card-d2' },
     { id: 'archive', label: t('mesa.card.archive'), count: 2, onSelect: actions.archive },
     heldMenuRow('save', t('mesa.card.save'), 2, t('mesa.card.why.save')),
@@ -8642,7 +8669,10 @@ function ProposalCard(props: {
     // reopened popover reads what the reader left (CA-27, V3_08).
     const [viewState, setViewState] = useState<MesaViewState>(() =>
       readMesaView(typeof window.sessionStorage === 'undefined' ? undefined : window.sessionStorage))
-    const { view, includeResolved, space: spaceFilter, account: accountFilter, severity: severityFilter } = viewState
+    const {
+      view, includeResolved, space: spaceFilter, account: accountFilter, severity: severityFilter,
+      unclassified, overdue,
+    } = viewState
     useEffect(() => {
       writeMesaView(typeof window.sessionStorage === 'undefined' ? undefined : window.sessionStorage, viewState)
     }, [viewState])
@@ -8894,6 +8924,8 @@ function ProposalCard(props: {
       (spaceFilter.length === 0 || row.spaceId === spaceFilter)
       && (accountFilter.length === 0 || row.accountRef === accountFilter)
       && (severityFilter.length === 0 || row.severity === severityFilter)
+      && (!unclassified || row.severity === null)
+      && (!overdue || (row.dueAt !== null && Date.parse(row.dueAt) < Date.now()))
     const visible = rows.filter(matchesFilters)
     const hidden = rows.filter(row => !matchesFilters(row))
     const queueEmpty = visible.length === 0
@@ -10123,7 +10155,9 @@ function ProposalCard(props: {
     const filterTags = mesaFilterIds(viewState).map((id) => {
       const label = id === 'space' ? spaceName(spaceFilter)
         : id === 'account' ? accountFilter
-          : t(severityKey(severityFilter))
+          : id === 'unclassified' ? t('mesa.unclassified')
+            : id === 'overdue' ? t('mesa.scope.overdue')
+              : t(severityKey(severityFilter))
       return { id, label, removeLabel: t('mesa.view.remove', { filter: label }) }
     })
 
@@ -10212,14 +10246,40 @@ function ProposalCard(props: {
     const scopeBar = (
       <div className={styles.mesaScope}>
         <span>{`${t('mesa.column.tu')}: ${String(visible.filter(row => row.column === 'TU_CRITERIO').length)}`}</span>
-        <span className={unclassifiedCount > 0 ? styles.mesaScopeAlert : undefined}>{`${t('mesa.unclassified')}: ${String(unclassifiedCount)}`}</span>
+        <button
+          type="button"
+          className={clsx(styles.mesaScopeChip, unclassified && styles.mesaScopeChipOn)}
+          aria-pressed={unclassified}
+          onClick={() => {
+            setViewState(state => ({ ...state, unclassified: !state.unclassified }))
+            cardFocusPending.current = true
+          }}
+        >{`${t('mesa.unclassified')}: ${String(unclassifiedCount)}`}</button>
         {unclassifiedCount === 0 ? null : (
           <button className={styles.secondary} type="button" onClick={classifyPending} disabled={classifying}>
             {t('mesa.classify.pending')}
           </button>
         )}
-        <span className={criticalCount > 0 ? styles.mesaScopeAlert : undefined}>{`${t('mesa.scope.critical')}: ${String(criticalCount)}`}</span>
-        {overdueCount === 0 ? null : <span className={styles.mesaScopeAlert}>{`${t('mesa.scope.overdue')}: ${String(overdueCount)}`}</span>}
+        <button
+          type="button"
+          className={clsx(styles.mesaScopeChip, criticalCount > 0 && styles.mesaScopeAlert)}
+          aria-pressed={severityFilter === 'CRITICAL'}
+          onClick={() => {
+            setViewState(state => ({ ...state, severity: state.severity === 'CRITICAL' ? '' : 'CRITICAL' }))
+            cardFocusPending.current = true
+          }}
+        >{`${t('mesa.scope.critical')}: ${String(criticalCount)}`}</button>
+        {overdueCount === 0 ? null : (
+          <button
+            type="button"
+            className={clsx(styles.mesaScopeChip, styles.mesaScopeAlert)}
+            aria-pressed={overdue}
+            onClick={() => {
+              setViewState(state => ({ ...state, overdue: !state.overdue }))
+              cardFocusPending.current = true
+            }}
+          >{`${t('mesa.scope.overdue')}: ${String(overdueCount)}`}</button>
+        )}
         {outsideCount === 0 ? null : <span>{`${t('mesa.scope.outside')}: ${String(outsideCount)}`}</span>}
         {outsideUnclassified === 0 ? null : (
           <span className={styles.mesaScopeAlert}>{`${t('mesa.scope.outsideUnclassified')}: ${String(outsideUnclassified)}`}</span>

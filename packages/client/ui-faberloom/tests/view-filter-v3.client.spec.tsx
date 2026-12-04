@@ -148,7 +148,7 @@ describe('Vista control · V3_08', () => {
 describe('view and filter record', () => {
   it('persists the view and every filter across a remount', () => {
     const storage = memoryStorage()
-    const chosen: MesaViewState = { view: 'kanban', includeResolved: true, space: 'space-1', account: 'UMMIE', severity: 'HIGH' }
+    const chosen: MesaViewState = { view: 'kanban', includeResolved: true, space: 'space-1', account: 'UMMIE', severity: 'HIGH', unclassified: false, overdue: false }
     writeMesaView(storage, chosen)
     expect(readMesaView(storage)).toEqual(chosen)
     expect(readMesaView(memoryStorage())).toEqual(MESA_VIEW_DEFAULT)
@@ -161,12 +161,20 @@ describe('view and filter record', () => {
   })
 
   it('keeps the view and the other filters when one filter is cleared', () => {
-    const before: MesaViewState = { view: 'foco', includeResolved: false, space: 'space-1', account: 'UMMIE', severity: 'HIGH' }
+    const before: MesaViewState = { view: 'foco', includeResolved: false, space: 'space-1', account: 'UMMIE', severity: 'HIGH', unclassified: false, overdue: false }
     expect(clearMesaFilter(before, 'space')).toEqual({
-      view: 'foco', includeResolved: false, space: '', account: 'UMMIE', severity: 'HIGH',
+      view: 'foco', includeResolved: false, space: '', account: 'UMMIE', severity: 'HIGH', unclassified: false, overdue: false,
     })
     expect(mesaFilterIds(before)).toEqual(['space', 'account', 'severity'])
     expect(mesaFilterIds(clearMesaFilter(before, 'space'))).toEqual(['account', 'severity'])
+  })
+
+  it('carries the scope chips as filters and clears each one', () => {
+    const state: MesaViewState = { ...MESA_VIEW_DEFAULT, unclassified: true, overdue: true }
+    expect(mesaFilterIds(state)).toEqual(['unclassified', 'overdue'])
+    expect(clearMesaFilter(state, 'unclassified')).toMatchObject({ unclassified: false, overdue: true })
+    expect(clearMesaFilter(state, 'overdue')).toMatchObject({ unclassified: true, overdue: false })
+    expect(readMesaView({ getItem: () => JSON.stringify(state), setItem: () => undefined })).toEqual(state)
   })
 })
 
@@ -195,7 +203,7 @@ function FilterTags({ initial }: { readonly initial: MesaViewState }): ReactElem
 
 describe('removing a filter', () => {
   it('keeps the view, clears one filter and returns focus to the open card', () => {
-    const initial: MesaViewState = { view: 'foco', includeResolved: false, space: 'space-1', account: 'UMMIE', severity: '' }
+    const initial: MesaViewState = { view: 'foco', includeResolved: false, space: 'space-1', account: 'UMMIE', severity: '', unclassified: false, overdue: false }
     render(<FilterTags initial={initial} />)
     fireEvent.click(screen.getByRole('button', { name: t('mesa.view.remove', { filter: 'Calzados Serra Alta' }) }))
     expect(screen.getByTestId('view').textContent).toBe('foco')
@@ -205,7 +213,7 @@ describe('removing a filter', () => {
   })
 
   it('removing the last filter keeps the view and still lands on the card', () => {
-    const initial: MesaViewState = { view: 'prioridad', includeResolved: false, space: 'space-1', account: '', severity: '' }
+    const initial: MesaViewState = { view: 'prioridad', includeResolved: false, space: 'space-1', account: '', severity: '', unclassified: false, overdue: false }
     render(<FilterTags initial={initial} />)
     fireEvent.click(screen.getByRole('button', { name: t('mesa.view.remove', { filter: 'Calzados Serra Alta' }) }))
     expect(screen.getByTestId('view').textContent).toBe('prioridad')
