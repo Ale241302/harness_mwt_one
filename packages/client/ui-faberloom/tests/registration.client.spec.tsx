@@ -2024,54 +2024,6 @@ describe('faberloom surface', () => {
     expect(await within(list).findByText(faberloomEn['w36.spaces.result.applied'])).toBeTruthy()
   })
 
-  it('opens the together review from the view control and approves one row', async () => {
-    const { runtime, view, boardReviewTogether, boardDecideReviewRow } = await bench()
-    boardReviewTogether.mockResolvedValue({
-      ok: true,
-      value: {
-        title: 'Revisar juntos',
-        note: 'Resultado por fila, sin Aprobar todo',
-        summary: { approved: 0, pending: 0, toReview: 1, blocked: 0 },
-        rows: [{
-          id: 'item-1',
-          title: 'Preparar proforma',
-          where: 'eguisa',
-          state: 'ready',
-          block: null,
-          warning: null,
-          decision: 'allow',
-          expected: { rowVersion: 2, artifactVersion: 1, artifactHash: 'h1' },
-          version: 'v1',
-          gestures: 1,
-        }],
-        gestures: 1,
-      },
-    })
-    boardDecideReviewRow.mockResolvedValue({
-      ok: true,
-      value: {
-        id: 'item-1',
-        decision: 'approved',
-        version: 'v2',
-        recordedAt: '2026-12-02T12:00:00.000Z',
-        warningConfirmed: false,
-      },
-    })
-    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
-    await view.findByText('Preparar proforma')
-
-    chooseView(view, faberloomEn['mesa.view.revisar'])
-    // The view reads the selection in force and shows the row the board returned.
-    await waitFor(() => { expect(boardReviewTogether).toHaveBeenCalledWith(['item-1']) })
-    const sheet = await view.findByRole('dialog')
-    fireEvent.click(within(sheet).getByRole('button', { name: new RegExp(faberloomEn['w36.review.rowLabel'].replace('{n}', '1'), 'u') }))
-    fireEvent.click(within(sheet).getByRole('button', { name: new RegExp(`^${faberloomEn['w36.review.approve'].replace('{version}', '')}`, 'u') }))
-    await waitFor(() => {
-      expect(boardDecideReviewRow).toHaveBeenCalledWith('item-1', { decision: 'approve', confirmWarning: false })
-    })
-    expect(await within(sheet).findByText(faberloomEn['w36.review.result.approved'].replace('{version}', 'v2'))).toBeTruthy()
-  })
-
   it('names the channel an item arrived through instead of an uninformative account', async () => {
     const row = OVERVIEW.board[0]
     const overview = { ...OVERVIEW, board: [{ ...row, accountRef: null, origin: 'mail' }] }

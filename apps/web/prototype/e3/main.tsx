@@ -409,7 +409,7 @@ const surfaceRoute = params.get('surface')
  * It mounts the shipped components over product tokens with fixture rows.
  */
 function SurfaceEvidence({ surface }: { surface: string }): ReactNode {
-  const [view, setView] = useState<'foco' | 'prioridad' | 'espacio' | 'kanban' | 'lista' | 'revisar' | 'archivados'>('prioridad')
+  const [view, setView] = useState<'foco' | 'prioridad' | 'espacio' | 'kanban' | 'lista' | 'archivados'>('prioridad')
   const [resolved, setResolved] = useState(false)
   const viewOptions = MESA_VIEWS.map(id => ({
     id,

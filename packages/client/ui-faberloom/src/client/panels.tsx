@@ -51,10 +51,8 @@ import type { CreateEntryInput, CreateEntryResult } from './v3/create-entry.tsx'
 import { ReminderSheet } from './v3/reminder-sheet.tsx'
 import type { ReminderData, ReminderPreset } from './v3/reminder-sheet.tsx'
 import { ConfirmSpaces } from './v3/confirm-spaces.tsx'
-import { ReviewTogether } from './v3/review-together.tsx'
 import {
-  confirmSpaceDestinationsOf, confirmSpaceRowsOf, reminderDataOf, reminderSaveOf, reviewDecisionActionsOf,
-  reviewRowsOf, spaceBatchApplyOf,
+  confirmSpaceDestinationsOf, confirmSpaceRowsOf, reminderDataOf, reminderSaveOf, spaceBatchApplyOf,
 } from './w36-wiring.ts'
 import { CaseP13 } from './v3/case-p13.tsx'
 import type { CaseP13Actions } from './v3/case-p13.tsx'
@@ -8663,7 +8661,7 @@ function ProposalCard(props: {
       boardEffectRevert, boardEffectRetry, boardEffectReconcile, boardEffectProbe, boardEffectAdminClose,
       mwtWrites, mwtAuthorizeWrite,
       noticeBanners, boardReassignMenu, boardReassignTaskAgent, openSurface,
-      boardSetReminder, boardSpaceLessRows, boardAssignWorkspaceBatch, boardReviewTogether, boardDecideReviewRow,
+      boardSetReminder, boardSpaceLessRows, boardAssignWorkspaceBatch,
     } = props
     const { overview, status, error } = useOverview(props)
     // The view and the filter live in one record, so a remount, a route or a
@@ -8716,12 +8714,9 @@ function ProposalCard(props: {
     const [entryOpen, setEntryOpen] = useState(false)
     const [entryRef, setEntryRef] = useState<string | null>(null)
     // F05: the reminder sheet the card's "⋯" opens, already holding the row the
-    // panel read. F18: the space-less list the notice opens. F09: the review of
-    // the selection in force while its view is open.
+    // panel read. F18: the space-less list the notice opens.
     const [reminder, setReminder] = useState<ReminderData | null>(null)
     const [spaceLess, setSpaceLess] = useState<FaberLoomSpaceLessProjection | null>(null)
-    const [review, setReview] = useState<FaberLoomReviewProjection | null>(null)
-    const [reviewLoading, setReviewLoading] = useState(false)
     const [tick, setTick] = useState(0)
     const [classifying, setClassifying] = useState(false)
     const [catalogAccounts, setCatalogAccounts] = useState<readonly string[]>([])
@@ -8933,25 +8928,6 @@ function ProposalCard(props: {
     // Identity of the visible queue, so a board view notices a row that left it
     // without re-running on every render (W-79).
     const visibleKey = visible.map(row => row.id).join('|')
-    // The "Revisar juntos" view reviews the selection in force: the visible
-    // queue after the filters. It re-reads with the same tick as the detail, so
-    // a decision reaches the list without a reload (F09).
-    useEffect(() => {
-      if (view !== 'revisar') {
-        setReview(null)
-        setReviewLoading(false)
-        return
-      }
-      let live = true
-      setReviewLoading(true)
-      void boardReviewTogether(visibleKey.length === 0 ? [] : visibleKey.split('|')).then((result) => {
-        if (!live) return
-        setReviewLoading(false)
-        if (!result.ok) { setMessage(result.error.message); return }
-        setReview(result.value)
-      })
-      return () => { live = false }
-    }, [view, visibleKey, tick])
     const detail = useLazy<FaberLoomBoardDetail | undefined>(
       () => selected === null ? Promise.resolve({ ok: true, value: undefined }) : boardDetail(selected),
       [selected, tick],
@@ -11856,7 +11832,6 @@ function ProposalCard(props: {
         }}
       />
     )
-    const reviewRows = review === null ? [] : reviewRowsOf(review)
 
     // The view body, painted only once a read answered: the first-load
     // placeholder and the failed-read block never share the screen with it.
@@ -11900,20 +11875,12 @@ function ProposalCard(props: {
           : view === 'kanban'
             ? <div ref={cardRef} className={styles.mesaRail}>{kanban}</div>
             : view === 'lista'
-              ? <div ref={cardRef} className={styles.mesaRail}>{list}</div>
-              : view === 'revisar'
-                ? (
-                  <ReviewTogether
-                    t={t}
-                    rows={reviewRows}
-                    loading={reviewLoading}
-                    actions={{
-                      ...reviewDecisionActionsOf(boardDecideReviewRow, () => { setTick(count => count + 1) }),
-                      close: () => { showView('prioridad') },
-                    }}
-                  />
-                )
-                : <StateBlock kind="empty" title={t('mesa.view.notBuilt')} />
+              ? (
+                <div ref={cardRef} className={`${styles.mesaRail} ${styles.mesaListTable}`}>
+                  {list}
+                </div>
+              )
+              : <StateBlock kind="empty" title={t('mesa.view.notBuilt')} />
 
     return (
       <Screen title={t('panel.board.title')} subtitle={t('panel.board.intro')} trailing={tabs}>

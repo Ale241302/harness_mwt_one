@@ -161,24 +161,52 @@ try {
     console.log('REAL PIECE', JSON.stringify({ opened: false }))
   }
 
-  // Review together over the live selection, and the space-less confirmation
-  // list, both read-only: the dialogs open and close without a decision.
+  // Vista modes under measure, the space groups' width, and the list's
+  // horizontal pan. Read-only: every mode opens and the reader comes back.
   try {
     await page.waitForSelector('nav[aria-label="Cola"] ol > li', { timeout: 30_000 })
     await page.getByRole('button', { name: /^Vista:/u }).first().click()
     const vista = page.getByRole('dialog')
-    await vista.evaluate(node => { node.scrollTop = node.scrollHeight })
-    await vista.getByRole('radio', { name: /Revisar juntos/u }).evaluate(node => node.click())
-    await page.waitForTimeout(1200)
-    await page.screenshot({ path: join(OUT, 'real-board-review.png'), fullPage: false })
-    console.log('REAL REVIEW', await page.evaluate(() => ({
-      rows: document.querySelectorAll('ol[aria-label="Revisar juntos"] > li').length,
-      empty: document.querySelector('[data-empty="true"]')?.textContent?.trim().slice(0, 80) ?? null,
+    const views = await vista.getByRole('radio').evaluateAll(nodes =>
+      nodes.map(node => node.value))
+    console.log('REAL VIEWS', JSON.stringify(views))
+    await vista.getByRole('radio', { name: /Por espacio/u }).evaluate(node => node.click())
+    await page.waitForSelector('nav[aria-label="Sin espacio"], nav[aria-label^="Sin "], section[aria-label]', { timeout: 20_000 })
+    await page.waitForTimeout(800)
+    console.log('REAL SPACE WIDTH', JSON.stringify(await page.evaluate(() => {
+      const group = document.querySelector('section[aria-label]')
+      const parent = group?.parentElement ?? null
+      return {
+        group: group === null ? null : Math.round(group.getBoundingClientRect().width),
+        container: parent === null ? null : Math.round(parent.getBoundingClientRect().width),
+      }
     })))
+    await page.screenshot({ path: join(OUT, 'real-board-space.png'), fullPage: false })
+
+    await page.setViewportSize({ width: 1100, height: 960 })
     await page.getByRole('button', { name: /^Vista:/u }).first().click()
-    const back = page.getByRole('dialog')
-    await back.evaluate(node => { node.scrollTop = node.scrollHeight })
-    await back.getByRole('radio', { name: /Por prioridad/u }).evaluate(node => node.click())
+    await page.getByRole('dialog').getByRole('radio', { name: /^Lista/u }).evaluate(node => node.click())
+    await page.waitForSelector('table', { timeout: 20_000 })
+    await page.waitForTimeout(600)
+    console.log('REAL LIST PAN', JSON.stringify(await page.evaluate(() => {
+      const table = document.querySelector('table')
+      const scroller = table?.parentElement ?? null
+      if (scroller === null) return { found: false }
+      const before = scroller.scrollLeft
+      scroller.scrollLeft = scroller.scrollWidth
+      return {
+        found: true,
+        client: scroller.clientWidth,
+        scroll: scroller.scrollWidth,
+        pans: scroller.scrollWidth > scroller.clientWidth,
+        before,
+        after: scroller.scrollLeft,
+      }
+    })))
+    await page.screenshot({ path: join(OUT, 'real-board-list.png'), fullPage: false })
+    await page.setViewportSize({ width: 1440, height: 960 })
+    await page.getByRole('button', { name: /^Vista:/u }).first().click()
+    await page.getByRole('dialog').getByRole('radio', { name: /Por prioridad/u }).evaluate(node => node.click())
     await page.waitForTimeout(600)
     const confirmSpaces = page.getByRole('button', { name: /Confirmar espacios/u })
     if (await confirmSpaces.count() > 0) {
@@ -189,7 +217,7 @@ try {
       await page.waitForTimeout(400)
     }
   } catch (error) {
-    console.log('REAL REVIEW', JSON.stringify({ error: String(error).slice(0, 140) }))
+    console.log('REAL VIEWS', JSON.stringify({ error: String(error).slice(0, 140) }))
     await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => undefined)
     await page.waitForTimeout(1500)
     await openPanel(page, 'Mesa de trabajo').catch(() => undefined)

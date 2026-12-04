@@ -3333,7 +3333,6 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  max-width: 760px;
 }
 
 .mesaSpaceGroupTitle {
@@ -3423,6 +3422,23 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+
+/* The list lets its columns keep their content width and pans inside the card
+   when the seven of them need more room than the page has. The title wraps at a
+   readable measure so one long subject cannot push the figures off-screen, and
+   the remaining text columns stop at a wider cut than the fitted tables. */
+.mesaListTable .table {
+  min-width: max-content;
+}
+
+.mesaListTable .cellName {
+  display: block;
+  max-width: 520px;
+}
+
+.mesaListTable .cellMuted {
+  max-width: 460px;
 }
 
 /* The card's meta row: space, verb chip and provenance, above the title. */

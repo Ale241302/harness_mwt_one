@@ -7,12 +7,12 @@
  */
 import type { FaberloomKey } from './locales.ts'
 
-/** The seven views the Vista control offers. */
-export type MesaView = 'foco' | 'prioridad' | 'espacio' | 'kanban' | 'lista' | 'revisar' | 'archivados'
+/** The six views the Vista control offers. */
+export type MesaView = 'foco' | 'prioridad' | 'espacio' | 'kanban' | 'lista' | 'archivados'
 
 /** View order of the radio group. */
 export const MESA_VIEWS: readonly MesaView[] = [
-  'foco', 'prioridad', 'espacio', 'kanban', 'lista', 'revisar', 'archivados',
+  'foco', 'prioridad', 'espacio', 'kanban', 'lista', 'archivados',
 ]
 
 /** The three selectors of the filter group, plus the scope chips. */
@@ -44,7 +44,6 @@ export const MESA_VIEW_LABELS: Readonly<Record<MesaView, FaberloomKey>> = {
   espacio: 'mesa.view.espacio',
   kanban: 'mesa.view.kanban',
   lista: 'mesa.view.lista',
-  revisar: 'mesa.view.revisar',
   archivados: 'mesa.view.archivados',
 }
 
@@ -53,7 +52,6 @@ export const MESA_VIEW_HINTS: Readonly<Partial<Record<MesaView, FaberloomKey>>> 
   foco: 'mesa.view.hint.foco',
   prioridad: 'mesa.view.hint.prioridad',
   kanban: 'mesa.view.hint.kanban',
-  revisar: 'mesa.view.hint.revisar',
   archivados: 'mesa.view.hint.archivados',
 }
 

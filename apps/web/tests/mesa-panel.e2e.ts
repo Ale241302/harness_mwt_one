@@ -145,8 +145,8 @@ describe('web e2e: WorkLoom Mesa', () => {
       }
       await board.click()
     }
-    // The Mesa remembers the last view, and Review together does not render the
-    // queue. Force the priority view before asking for the queue rail.
+    // The Mesa remembers the last view; forcing the priority view is what
+    // restores the queue rail after any other view.
     const viewButton = page.locator('button').filter({ hasText: /^(View|Vista):/u }).first()
     await viewButton.waitFor({ timeout: 20_000 })
     const label = (await viewButton.innerText()).trim()
@@ -435,31 +435,34 @@ async function panelContrast(): Promise<{ read: number; failures: string[] }> {
     expect(tripwire.pageErrors).toEqual([])
   }, 120_000)
 
-  it('reaches Review together from the Vista over the real projection', async () => {
-    onTestFailed(() => saveFailureShot(page, 'web-e2e-mesa-review'))
+  it('offers no Review together view and pans the list sideways when its columns need room', async () => {
+    onTestFailed(() => saveFailureShot(page, 'web-e2e-mesa-list-pan'))
     await openQueue()
     await page.getByRole('button', { name: 'View: By priority' }).first().click()
     const dialog = page.getByRole('dialog')
-    // The catalog is longer than the popover: scroll it before choosing the view.
-    await dialog.evaluate(node => { node.scrollTop = node.scrollHeight })
-    // The radio is a controlled input whose selection closes the catalog; a
-    // native click on the input is the gesture that survives the unmount.
-    await dialog.getByRole('radio', { name: /Review together/u })
+    const views = await dialog.getByRole('radio')
+      .evaluateAll(nodes => nodes.map(node => (node as HTMLInputElement).value))
+    expect(views).not.toContain('revisar')
+
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await dialog.getByRole('radio', { name: /^List/u })
       .evaluate(node => (node as HTMLInputElement).click())
-    await expect.poll(async () => (await page.locator('button').filter({ hasText: /^(View|Vista):/u }).first().innerText()), { timeout: 10_000 })
-      .toMatch(/Review together|Revisar juntos/u)
-    // The catalog closed on selection; Escape here would close Review together
-    // itself and return to the queue.
-    await page.waitForSelector('[data-zone="summary"], [data-empty="true"]', { timeout: 20_000 })
-    const rows = page.locator('ol[aria-label="Review together"] > li')
-    const empty = page.locator('[data-empty="true"]').first()
-    if (await empty.isVisible().catch(() => false)) {
-      // Nothing to review yet: the live state says why instead of drawing rows.
-      expect((await empty.innerText()).trim().length).toBeGreaterThan(0)
-    } else {
-      expect(await rows.count()).toBeGreaterThan(0)
-    }
-    await page.screenshot({ path: join(CAPTURES, 'app-real-review.png') })
+    await page.waitForSelector('table', { timeout: 20_000 })
+    await page.waitForTimeout(300)
+    const pan = await page.evaluate(() => {
+      const table = document.querySelector('table')
+      const scroller = table?.parentElement ?? null
+      if (scroller === null) return null
+      scroller.scrollLeft = scroller.scrollWidth
+      return { client: scroller.clientWidth, scroll: scroller.scrollWidth, left: scroller.scrollLeft }
+    })
+    expect(pan).not.toBeNull()
+    // The seven columns keep their content width; the card owns the pan.
+    expect(pan?.scroll ?? 0).toBeGreaterThan(pan?.client ?? 0)
+    expect(pan?.left ?? 0).toBeGreaterThan(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
+    await page.setViewportSize({ width: 1600, height: 1000 })
+    await page.screenshot({ path: join(CAPTURES, 'app-real-list.png') })
   }, 120_000)
 
   it('creates a task from the Mesa entry through the real board', async () => {

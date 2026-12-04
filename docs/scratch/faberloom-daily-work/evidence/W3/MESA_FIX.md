@@ -107,10 +107,19 @@ La regla de la sexta iteración se aplicó a los otros dos menús. El de Espacio
 - **Contraste en la app ensamblada.** El 3,53:1 de los enlaces de “Desde tu última visita” se corrigió con tinta primaria y subrayado. Los títulos de grupo de la barra lateral (“Trabajo”, “Herramientas”, “Emails”, “Workspaces”) y sus conteos pasaron de tinta terciaria a secundaria. Queda fuera el logotipo “FaberLoom”, que es una marca.
 - **Medición automatizada.** `mesa-panel.e2e.ts` suma un escenario que audita el contraste del panel, el zoom al 200 % (720 px) y la hoja inferior a 390 px en la app ensamblada; antes eso solo se medía en el arnés.
 
+## Octava iteración: el menú sin la vista vacía, el ancho y el scroll
+
+- **“Revisar juntos” salió del menú Vista.** La vista abría una hoja que en el tablero real no devuelve filas: el productor de F09 no escribe el modelo de revisión, así que el modo solo mostraba “preparando” y ninguna decisión. La pieza `v3/review-together.tsx` y el puente `w36-wiring.ts` siguen construidos y probados, pero la Mesa no ofrece el modo hasta que el tablero devuelva filas. El menú queda en seis vistas.
+- **Por espacio ocupa el ancho.** El grupo tenía `max-width: 760px` y dejaba media pantalla vacía; ahora la tarjeta y su cola toman el ancho del contenedor.
+- **La lista puede crecer y desplazarse en X.** La tabla del listado usa `min-width: max-content` dentro de su tarjeta: cada columna conserva su ancho de contenido, el título envuelve a 520 px y las columnas de texto se cortan a 460 px en vez de 280. Cuando las siete columnas no entran, el desplazamiento horizontal vive dentro de `.tableScroll` y la página no se ensancha.
+
+Medido: `mesa-panel.e2e.ts` 10/10 con el escenario nuevo que comprueba que Vista no ofrece `revisar`, que a 1024 px la tabla se desplaza de verdad (`scrollWidth > clientWidth`, `scrollLeft > 0`) y que el documento no gana scroll horizontal.
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.
 - `reminder-v3.client.spec.tsx` falla por una fecha calculada también en HEAD limpio (comprobado con `git stash`).
+- “Archivados”, la sexta vista, sigue en el menú y su cuerpo dice “Esta vista se construye en W3.6”. Cae bajo la misma regla que sacó a “Revisar juntos”: o se construye con su productor o se retira del menú.
 - A 390 px el bloque Decidir de P13, que es fijo, se superpone a la lista en la captura de página completa. Es comportamiento previo de P13, no de esta corrección.
 
 ## Segunda iteración: alineación con `prototipo_v3.html`

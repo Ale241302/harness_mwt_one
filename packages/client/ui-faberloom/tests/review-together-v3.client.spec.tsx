@@ -14,7 +14,6 @@ import type { FaberLoomReviewProjection } from '@deepseek-ai/dsh-faberloom-view/
 import * as reviewModule from '../src/client/v3/review-together.tsx'
 import { ReviewTogether, reviewSummaryLine, reviewSummaryOf } from '../src/client/v3/review-together.tsx'
 import type { ReviewActions, ReviewCopy, ReviewResult, ReviewRow } from '../src/client/v3/review-together.tsx'
-import { MesaViewControl } from '../src/client/mesa-view.tsx'
 import { reviewDecisionActionsOf, reviewRowsOf } from '../src/client/w36-wiring.ts'
 import { es } from '../src/client/locales.ts'
 
@@ -282,8 +281,7 @@ describe('F09 · integración con el puente', () => {
     gestures: 3,
   }
 
-  it('opens the review from the view control and approves one row, leaving the others', async () => {
-    const boardReviewTogether = vi.fn(async () => ({ ok: true as const, value: projection }))
+  it('shows one row per selected item from the board model and approves one row, leaving the others', async () => {
     const boardDecideReviewRow = vi.fn(async (id: string) => ({
       ok: true as const,
       value: {
@@ -295,49 +293,24 @@ describe('F09 · integración con el puente', () => {
       },
     }))
 
-    /** The view switch and the list, wired as the Mesa wires them. */
+    // The bridge the Mesa used to mount: the board projection mapped to rows,
+    // with approve and skip naming one row per gesture.
     function Bridge(): ReactNode {
-      const [rows, setRows] = useState<readonly ReviewRow[] | null>(null)
+      const [rows] = useState<readonly ReviewRow[]>(() => reviewRowsOf(projection))
       return (
-        <>
-          <MesaViewControl
-            label="Vista: Por prioridad"
-            view="prioridad"
-            options={[{ id: 'revisar', label: 'Revisar juntos' }]}
-            onView={(next) => {
-              if (next !== 'revisar') return
-              void boardReviewTogether().then((result) => {
-                if (result.ok) setRows(reviewRowsOf(result.value))
-              })
-            }}
-            includeResolved={false}
-            includeLabel="Incluir resueltas"
-            onIncludeResolved={vi.fn()}
-            groupLabel="Vista"
-            filtersLabel="Filtros"
-            fields={[]}
-          />
-          {rows === null
-            ? null
-            : (
-              <ReviewTogether
-                t={t}
-                rows={rows}
-                actions={{ ...reviewDecisionActionsOf(boardDecideReviewRow), close: vi.fn() }}
-              />
-            )}
-        </>
+        <ReviewTogether
+          t={t}
+          rows={rows}
+          actions={{ ...reviewDecisionActionsOf(boardDecideReviewRow), close: vi.fn() }}
+        />
       )
     }
 
     render(<Bridge />)
-    fireEvent.click(screen.getByRole('button', { name: 'Vista: Por prioridad' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Revisar juntos' }))
 
     // The list opened with the rows the board returned, one per selected item.
     expect(await screen.findByText('Embarque 1 · propuesta v1')).toBeTruthy()
     expect(screen.getAllByRole('listitem')).toHaveLength(3)
-    expect(boardReviewTogether).toHaveBeenCalledTimes(1)
 
     // Approving names one row and only that row answers.
     fireEvent.click(screen.getByRole('button', { name: /Embarque 1/u }))
@@ -351,6 +324,5 @@ describe('F09 · integración con el puente', () => {
     const second = within(screen.getAllByRole('listitem')[1] as HTMLElement)
     expect(second.getByText('lista')).toBeTruthy()
     expect(second.queryByText(/aprobado/u)).toBeNull()
-    expect(boardReviewTogether).toHaveBeenCalledTimes(1)
   })
 })

@@ -91,7 +91,7 @@ function Control({
 }
 
 describe('Vista control · V3_08', () => {
-  it('is one button that opens the seven named views with their hints, the checkbox and the three selects', () => {
+  it('is one button that opens the six named views with their hints, the checkbox and the three selects', () => {
     render(<Control />)
     const trigger = screen.getByRole('button', { name: t('mesa.view.button', { view: 'Por prioridad' }) })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
@@ -100,7 +100,7 @@ describe('Vista control · V3_08', () => {
     const popover = screen.getByRole('dialog', { name: t('mesa.view.button', { view: 'Por prioridad' }) })
     const radios = within(popover).getAllByRole('radio')
     expect(radios.map(radio => (radio as HTMLInputElement).value)).toEqual([
-      'foco', 'prioridad', 'espacio', 'kanban', 'lista', 'revisar', 'archivados',
+      'foco', 'prioridad', 'espacio', 'kanban', 'lista', 'archivados',
     ])
     expect((radios[1] as HTMLInputElement).checked).toBe(true)
     expect(within(popover).getByText('la de siempre')).toBeTruthy()
