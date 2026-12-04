@@ -48,6 +48,12 @@
   align-self: stretch;
 }
 
+/* The one filled action centres itself in the space the "⋯" leaves, so it reads
+   aligned with the card's content instead of hanging off the bottom edge. */
+.actionSlot {
+  margin-block: auto;
+}
+
 .card:hover {
   background: var(--dsw-alias-interactive-bg-hover);
 }

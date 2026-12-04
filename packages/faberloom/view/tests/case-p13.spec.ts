@@ -16,6 +16,7 @@ import type { CaseP13PieceKind, CaseP13Projection } from '../src/types.ts'
 
 const OWNER = 'compras2@sondelsa.com'
 const ITEM_ID = 'pf-7512'
+const ARTIFACT_HASH = 'e6fbbe5fa0ba39755f2293f5a0e7dc4b42457e8fd50081be100d54824433139e'
 
 /** The content a prepared P13 case carries, as the producer writes it. */
 function caseContent(): Record<string, unknown> {
@@ -330,6 +331,42 @@ describe('the six zones and their sources', () => {
 
     for (const row of sourcedRows(projection)) {
       expect(row.source.length, `${row.path} has no source`).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('references', () => {
+  it('excludes artifact hashes from declared and derived reference lines', async () => {
+    const content = caseContent()
+    const frame = content[CASE_P13_FRAME_KEY] as Record<string, unknown>
+    frame['references'] = [
+      { id: 'artifact', value: ARTIFACT_HASH },
+      { id: 'expediente', value: 'Expediente 7412-2026' },
+      { id: 'pf', value: 'PF 7512-2026 v2' },
+      { id: 'oc', value: 'OC 900412' },
+      { id: 'sap', value: 'SAP 208300' },
+    ]
+    const declared = await harness({ item: boardItem({ content }) }).view.caseP13(ITEM_ID)
+    expect(declared?.header.references.map(row => row.value)).toEqual([
+      'Expediente 7412-2026',
+      'PF 7512-2026 v2',
+      'OC 900412',
+      'SAP 208300',
+    ])
+
+    const derivedItem = boardItem({
+      content: liveContent(),
+      overrides: {
+        sourceRef: ARTIFACT_HASH,
+        revisions: [
+          { version: 2, summary: 'Propuesta v2', evidence: [], content: null, documentRef: ARTIFACT_HASH, at: '2026-11-25T13:22:00.000Z' },
+        ],
+      },
+    })
+    const derived = await harness({ item: derivedItem }).view.caseP13(ITEM_ID)
+    expect(derived?.header.references.map(row => row.value)).toEqual(['PF 7512-2026', 'OC 900412'])
+    for (const projection of [declared, derived]) {
+      expect(projection?.header.references.every(row => !/^[0-9a-f]{64}$/iu.test(row.value))).toBe(true)
     }
   })
 })

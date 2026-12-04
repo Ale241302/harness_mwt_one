@@ -158,8 +158,8 @@ export interface CaseP13Decision {
   readonly noUndo: string | null
   /** Why a line is missing, when it is. */
   readonly gap?: string | null
-  /** False when the record offers no approval (blocked or revoked). */
-  readonly disabled?: boolean
+  /** True only when a live decision carries an approve action. */
+  readonly canApprove: boolean
   /** Why the approval is unavailable, when it is. */
   readonly blocked?: string | null
 }
@@ -261,6 +261,16 @@ export function CaseP13({ t, data, actions, heading }: CaseP13Props) {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const breakdownId = `${uid}-breakdown`
   const buildingId = `${uid}-building`
+  // A piece with only an attachment is still content: the file name and the
+  // piece actions stay visible, so an attachment never reads as an empty zone.
+  const pieceEmpty = data.piece.title === null && data.piece.facts.length === 0 && data.piece.attachment === null
+  const pieceEmptyReason = data.piece.gap ?? data.piece.empty
+  const quantityEmpty = data.quantity.total === null
+    && data.quantity.parts === null
+    && data.quantity.rows.length === 0
+    && data.quantity.context === null
+    && data.quantity.lessons === null
+  const quantityEmptyReason = data.quantity.gap ?? data.quantity.noteGap
 
   const headerEntries: readonly V3MenuEntry[] = data.chain.map(row => ({
     id: row.id,
@@ -337,107 +347,123 @@ export function CaseP13({ t, data, actions, heading }: CaseP13Props) {
               {data.summary === null ? <Missing t={t} /> : data.summary}
             </p>
             <article className={css.piece} data-piece={data.piece.kind ?? 'none'}>
-              <div className={css.pieceHead}>
-                <h2 className={css.pieceTitle}>
-                  {data.piece.title === null ? <Missing t={t} gap={data.piece.gap} /> : data.piece.title}
-                </h2>
-                <V3Menu label={t('case.piece.moreActions')} entries={pieceEntries} />
-              </div>
-              <dl className={css.facts}>
-                {data.piece.facts.map(fact => (
-                  <div className={css.fact} key={fact.id}>
-                    <dt>{fact.label === undefined ? fact.id : t(fact.label)}</dt>
-                    <dd>
-                      {fact.reference === true
-                        ? <V3Reference>{fact.value}</V3Reference>
-                        : fact.quoted === true ? t('case.piece.subjectValue', { value: fact.value }) : fact.value}
-                    </dd>
+              {pieceEmpty ? (
+                <p className={css.gapLine}>
+                  {pieceEmptyReason === null || pieceEmptyReason === undefined ? <Missing t={t} /> : pieceEmptyReason}
+                </p>
+              ) : (
+                <>
+                  <div className={css.pieceHead}>
+                    <h2 className={css.pieceTitle}>
+                      {data.piece.title === null ? <Missing t={t} gap={data.piece.gap} /> : data.piece.title}
+                    </h2>
+                    <V3Menu label={t('case.piece.moreActions')} entries={pieceEntries} />
                   </div>
-                ))}
-                {data.piece.attachment === null ? null : (
-                  <div className={css.fact}>
-                    <dt>{t('case.piece.attachment')}</dt>
-                    <dd>
-                      <V3Reference>{data.piece.attachment.name}</V3Reference>
-                      {data.piece.attachment.size === null
-                        ? <> <Missing t={t} /></>
-                        : ` ${data.piece.attachment.size}`}
-                    </dd>
+                  <dl className={css.facts}>
+                    {data.piece.facts.map(fact => (
+                      <div className={css.fact} key={fact.id}>
+                        <dt>{fact.label === undefined ? fact.id : t(fact.label)}</dt>
+                        <dd>
+                          {fact.reference === true
+                            ? <V3Reference>{fact.value}</V3Reference>
+                            : fact.quoted === true ? t('case.piece.subjectValue', { value: fact.value }) : fact.value}
+                        </dd>
+                      </div>
+                    ))}
+                    {data.piece.attachment === null ? null : (
+                      <div className={css.fact}>
+                        <dt>{t('case.piece.attachment')}</dt>
+                        <dd>
+                          <V3Reference>{data.piece.attachment.name}</V3Reference>
+                          {data.piece.attachment.size === null
+                            ? <> <Missing t={t} /></>
+                            : ` ${data.piece.attachment.size}`}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  {data.piece.empty === null || data.piece.empty === undefined ? null : (
+                    <p className={css.gapLine}>{data.piece.empty}</p>
+                  )}
+                  <div className={css.pieceLinks}>
+                    <button type="button" className={css.link} data-variant="link" onClick={actions.onOpenFull}>
+                      {t('case.piece.seeFull')}
+                    </button>
+                    <button type="button" className={css.link} data-variant="link" onClick={actions.onAskChanges}>
+                      {t('case.piece.askChanges')}
+                    </button>
                   </div>
-                )}
-              </dl>
-              {data.piece.empty === null || data.piece.empty === undefined ? null : (
-                <p className={css.gapLine}>{data.piece.empty}</p>
+                </>
               )}
-              <div className={css.pieceLinks}>
-                <button type="button" className={css.link} data-variant="link" onClick={actions.onOpenFull}>
-                  {t('case.piece.seeFull')}
-                </button>
-                <button type="button" className={css.link} data-variant="link" onClick={actions.onAskChanges}>
-                  {t('case.piece.askChanges')}
-                </button>
-              </div>
             </article>
 
             <div className={css.quantity}>
-              <button
-                type="button"
-                className={css.quantityToggle}
-                aria-expanded={breakdown}
-                aria-controls={breakdownId}
-                onClick={() => { setBreakdown(value => !value) }}
-              >
-                {data.quantity.total === null
-                  ? <V3Status kind="pending">{t('case.quantity.missing')}</V3Status>
-                  : <V3Status kind="confirmed">{t('case.quantity.label', { total: data.quantity.total })}</V3Status>}
-              </button>
-              <div id={breakdownId} className={css.breakdown} hidden={!breakdown}>
-                {data.quantity.gap === null || data.quantity.gap === undefined ? null : (
-                  <p className={css.gapLine}>
-                    <Missing t={t} gap={data.quantity.gap} />
-                  </p>
-                )}
-                {data.quantity.total === null || data.quantity.parts === null ? null : (
-                  <p className={css.breakdownLine}>
-                    {t('case.quantity.parts', { total: data.quantity.total, parts: data.quantity.parts })}
-                  </p>
-                )}
-                <ul className={css.sources}>
-                  {data.quantity.rows.map(row => (
-                    <li key={row.id}>
-                      <button type="button" className={css.sourceRow} onClick={() => { actions.onOpenSource(row.id) }}>
-                        <span className={css.amount}>
-                          {row.amount === null ? <Missing t={t} gap={row.amountGap} /> : row.amount}
-                        </span>
-                        <span className={css.sep} aria-hidden="true">{t('case.quantity.separator')}</span>
-                        {row.reference === null
-                          ? <Missing t={t} gap={row.referenceGap} />
-                          : <V3Reference>{row.reference}</V3Reference>}
-                        <span className={css.sep} aria-hidden="true">{t('case.quantity.separator')}</span>
-                        {row.source === null
-                          ? <Missing t={t} gap={row.sourceGap} />
-                          : <span className={css.source}>{row.source}</span>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {data.quantity.version === null && data.quantity.context === null && data.quantity.lessons === null
-                  ? null
-                  : (
-                    <p className={css.note}>
-                      {[
-                        ...data.quantity.version === null ? [] : [t('case.quantity.noteVersion', { version: data.quantity.version })],
-                        ...data.quantity.context === null ? [] : [t('case.quantity.noteContext', { context: data.quantity.context })],
-                        ...data.quantity.lessons === null ? [] : [t('case.quantity.noteLessons', { count: data.quantity.lessons })],
-                      ].join(t('case.quantity.separator'))}
-                    </p>
-                  )}
-                {data.quantity.noteGap === null || data.quantity.noteGap === undefined ? null : (
-                  <p className={css.gapLine}>
-                    <Missing t={t} gap={data.quantity.noteGap} />
-                  </p>
-                )}
-              </div>
+              {quantityEmpty ? (
+                <p className={css.gapLine}>
+                  {quantityEmptyReason === null || quantityEmptyReason === undefined ? <Missing t={t} /> : quantityEmptyReason}
+                </p>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={css.quantityToggle}
+                    aria-expanded={breakdown}
+                    aria-controls={breakdownId}
+                    onClick={() => { setBreakdown(value => !value) }}
+                  >
+                    {data.quantity.total === null
+                      ? <V3Status kind="pending">{t('case.quantity.missing')}</V3Status>
+                      : <V3Status kind="confirmed">{t('case.quantity.label', { total: data.quantity.total })}</V3Status>}
+                  </button>
+                  <div id={breakdownId} className={css.breakdown} hidden={!breakdown}>
+                    {data.quantity.gap === null || data.quantity.gap === undefined ? null : (
+                      <p className={css.gapLine}>
+                        <Missing t={t} gap={data.quantity.gap} />
+                      </p>
+                    )}
+                    {data.quantity.total === null || data.quantity.parts === null ? null : (
+                      <p className={css.breakdownLine}>
+                        {t('case.quantity.parts', { total: data.quantity.total, parts: data.quantity.parts })}
+                      </p>
+                    )}
+                    <ul className={css.sources}>
+                      {data.quantity.rows.map(row => (
+                        <li key={row.id}>
+                          <button type="button" className={css.sourceRow} onClick={() => { actions.onOpenSource(row.id) }}>
+                            <span className={css.amount}>
+                              {row.amount === null ? <Missing t={t} gap={row.amountGap} /> : row.amount}
+                            </span>
+                            <span className={css.sep} aria-hidden="true">{t('case.quantity.separator')}</span>
+                            {row.reference === null
+                              ? <Missing t={t} gap={row.referenceGap} />
+                              : <V3Reference>{row.reference}</V3Reference>}
+                            <span className={css.sep} aria-hidden="true">{t('case.quantity.separator')}</span>
+                            {row.source === null
+                              ? <Missing t={t} gap={row.sourceGap} />
+                              : <span className={css.source}>{row.source}</span>}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {data.quantity.version === null && data.quantity.context === null && data.quantity.lessons === null
+                      ? null
+                      : (
+                        <p className={css.note}>
+                          {[
+                            ...data.quantity.version === null ? [] : [t('case.quantity.noteVersion', { version: data.quantity.version })],
+                            ...data.quantity.context === null ? [] : [t('case.quantity.noteContext', { context: data.quantity.context })],
+                            ...data.quantity.lessons === null ? [] : [t('case.quantity.noteLessons', { count: data.quantity.lessons })],
+                          ].join(t('case.quantity.separator'))}
+                        </p>
+                      )}
+                    {data.quantity.noteGap === null || data.quantity.noteGap === undefined ? null : (
+                      <p className={css.gapLine}>
+                        <Missing t={t} gap={data.quantity.noteGap} />
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </section>
 
@@ -551,31 +577,37 @@ export function CaseP13({ t, data, actions, heading }: CaseP13Props) {
           </section>
 
           <div className={css.decide} data-zone="decide" data-case-decide role="group" tabIndex={-1} aria-label={t('case.decide.label')}>
-            <p className={css.decideLine}>
-              <strong>{t('case.decide.what')}</strong>
-              {': '}
-              {data.decision.what === null ? <Missing t={t} gap={data.decision.gap} /> : data.decision.what}
-            </p>
-            <p className={css.decideLine}>
-              <strong>{t('case.decide.noUndo')}</strong>
-              {': '}
-              {data.decision.noUndo === null ? <Missing t={t} gap={data.decision.gap} /> : data.decision.noUndo}
-            </p>
-            {data.decision.blocked === null || data.decision.blocked === undefined ? null : (
-              <p className={css.gapLine}>{data.decision.blocked}</p>
+            {data.decision.canApprove ? (
+              <>
+                <p className={css.decideLine}>
+                  <strong>{t('case.decide.what')}</strong>
+                  {': '}
+                  {data.decision.what === null ? <Missing t={t} gap={data.decision.gap} /> : data.decision.what}
+                </p>
+                <p className={css.decideLine}>
+                  <strong>{t('case.decide.noUndo')}</strong>
+                  {': '}
+                  {data.decision.noUndo === null ? <Missing t={t} gap={data.decision.gap} /> : data.decision.noUndo}
+                </p>
+                <button
+                  type="button"
+                  className={css.approve}
+                  data-variant="primary"
+                  onClick={actions.onApprove}
+                >
+                  {t('case.decide.approve', { n: data.currentStage })}
+                </button>
+                <button type="button" className={css.link} data-variant="link" onClick={actions.onOpenDecisionDetail}>
+                  {t('case.decide.detail')}
+                </button>
+              </>
+            ) : (
+              <p className={css.gapLine}>
+                {data.decision.blocked === null || data.decision.blocked === undefined
+                  ? <Missing t={t} gap={data.decision.gap} />
+                  : data.decision.blocked}
+              </p>
             )}
-            <button
-              type="button"
-              className={css.approve}
-              data-variant="primary"
-              disabled={data.decision.disabled === true}
-              onClick={actions.onApprove}
-            >
-              {t('case.decide.approve', { n: data.currentStage })}
-            </button>
-            <button type="button" className={css.link} data-variant="link" onClick={actions.onOpenDecisionDetail}>
-              {t('case.decide.detail')}
-            </button>
           </div>
         </aside>
       </div>

@@ -14,7 +14,8 @@ import '../../../../packages/client/ui-theme/src/styles/design-platform.css'
 import '../../../../packages/client/ui-theme/src/styles/app-type-scale.css'
 import '../../../../packages/client/ui-theme/src/styles/base.css'
 
-const palette = paletteById(new URLSearchParams(window.location.search).get('theme') === 'dark' ? 'dark' : 'light') ?? paletteById('light')
+const params = new URLSearchParams(window.location.search)
+const palette = paletteById(params.get('theme') === 'dark' ? 'dark' : 'light') ?? paletteById('light')
 if (palette !== undefined) {
   for (const [name, value] of Object.entries(palette.tokens)) document.body.style.setProperty(name, value)
   document.body.style.backgroundColor = palette.ground
@@ -73,6 +74,20 @@ const overview = {
   ],
 }
 
+const emptyProjection = {
+  ...projection,
+  piece: { kind: null, title: null, facts: [], attachment: null, empty: { reason: 'sin-pieza' }, source: 'content._caseP13.piece' },
+  quantity: { ...projection.quantity, total: null, parts: null, rows: [], context: null, lessons: null },
+  certainty: { ...projection.certainty, percent: null, reasons: null },
+  decision: {
+    ...projection.decision,
+    state: 'REVOKED',
+    actions: [],
+    what: null,
+    blockReason: 'La etapa se descartó: la decisión ya no existe.',
+  },
+}
+
 const detail = {
   id: 'item-1', ownerId: 'owner@example.com', title: 'Proforma PF 7512-2026 v2', status: 'waiting_approval',
   state: 'PENDIENTE_CRITERIO', column: 'TU_CRITERIO', version: 1, rowVersion: 2, summary: 'Borrador',
@@ -100,12 +115,15 @@ const base: Record<string, unknown> = {
   boardLastVisit: ok(visited),
   boardMarkVisit: ok(visited),
   boardDetail: ok(detail),
-  caseP13: ok(projection),
+  // ?vacia=1 draws the case of an item whose decision no longer exists: the
+  // state the user reported as unreadable, with no live approval to offer.
+  caseP13: ok(params.get('vacia') === '1' ? emptyProjection : projection),
   boardApprove: ok(detail),
   boardIteration: ok(undefined),
   boardEffectStatus: ok(null),
   boardEffectAlerts: ok([]),
   boardEffectPolicy: ok({ actionTypes: [], reversalWindowMs: {} }),
+  boardReassignMenu: async () => ({ ok: false, error: { message: 'sin menú de reasignación en la evidencia' } }),
   goToWorkspace: () => undefined,
   openEmail: () => undefined,
   openSurface: () => undefined,

@@ -97,6 +97,7 @@ function caseData(): CaseP13Data {
     decision: {
       what: '1 correo a Calzados Serra Alta. Interno: 1 renglón en el log y 1 tarea.',
       noUndo: 'un correo que salió no se recupera',
+      canApprove: true,
     },
   }
 }
@@ -133,6 +134,17 @@ describe('P13 · decisión', () => {
     // Nothing else opened: the single control is the decision.
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('keeps an attachment-only piece visible instead of declaring it empty', () => {
+    const data = caseData()
+    mount({
+      ...data,
+      piece: { ...data.piece, title: null, facts: [], attachment: { name: 'PF_7512-2026_v2.pdf', size: '212 KB' } },
+    })
+    // A piece with only a file is still content: the file and its actions stay.
+    expect(screen.getByText('PF_7512-2026_v2.pdf')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ver completo' })).toBeTruthy()
   })
 
   it('carries exactly one filled control in Decidir and none elsewhere', () => {
@@ -543,6 +555,92 @@ describe('P13 · pantalla real', () => {
     }))
     // One filled control before and after; no second send.
     expect(within(frame).getAllByRole('button').filter(button => button.dataset.variant === 'primary')).toHaveLength(1)
+  })
+
+  it.each(['REVOKED', 'BLOCKED'] as const)('shows only the state line for a %s decision', async (state) => {
+    const projection = projectionFixture()
+    const blockReason = state === 'REVOKED'
+      ? 'La etapa se descartó: la decisión ya no existe.'
+      : 'La pieza no puede aprobarse.'
+    const { container, boardApprove } = await mountMesa({
+      projection: {
+        ...projection,
+        decision: {
+          ...projection.decision,
+          state,
+          what: null,
+          undoable: null,
+          blockReason,
+          effects: [],
+          actions: [],
+        },
+      },
+    })
+    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
+    const decide = within(frameOf(container) as HTMLElement).getByRole('group', { name: 'Decidir' })
+
+    expect(decide.textContent).toBe(blockReason)
+    expect(within(decide).queryAllByRole('button')).toHaveLength(0)
+    expect(decide.querySelectorAll('[data-variant="primary"]')).toHaveLength(0)
+    expect(decide.textContent).not.toContain('no disponible')
+    expect(boardApprove).not.toHaveBeenCalled()
+  })
+
+  it('does not invent approval when an OFFERED projection carries no approve action', async () => {
+    const projection = projectionFixture()
+    const { container } = await mountMesa({
+      projection: {
+        ...projection,
+        decision: { ...projection.decision, actions: [], blockReason: 'La aprobación no está disponible.' },
+      },
+    })
+    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
+    const decide = within(frameOf(container) as HTMLElement).getByRole('group', { name: 'Decidir' })
+
+    expect(decide.textContent).toBe('La aprobación no está disponible.')
+    expect(within(decide).queryAllByRole('button')).toHaveLength(0)
+  })
+
+  it('prints one reason per empty zone instead of repeated missing markers', async () => {
+    const projection = projectionFixture()
+    const pieceReason = 'el contenido no declara la pieza de la etapa'
+    const quantityReason = 'la pieza no declara líneas con cantidad'
+    const certaintyReason = 'no hay registro de certeza para esta propuesta'
+    const decisionReason = 'La pieza no declara sus efectos: no hay nada que aprobar.'
+    const { container } = await mountMesa({
+      projection: {
+        ...projection,
+        piece: { kind: null, title: null, facts: [], attachment: null, empty: { reason: 'sin-pieza' }, source: 'content._caseP13.piece' },
+        quantity: { total: null, unit: null, parts: null, rows: [], version: 'v2', context: null, lessons: null, source: 'content.lines' },
+        certainty: { ...projection.certainty, percent: null, reasons: null },
+        decision: { ...projection.decision, state: 'BLOCKED', what: null, undoable: null, blockReason: decisionReason, effects: [], actions: [] },
+        coverage: [
+          { path: 'piece', source: 'content._caseP13.piece', reason: pieceReason },
+          { path: 'quantity.rows', source: 'content.lines', reason: quantityReason },
+          { path: 'quantity.context', source: 'content._caseP13.quantity.context', reason: 'ninguna fuente declara el contexto que leyó la propuesta' },
+          { path: 'quantity.lessons', source: 'content._caseP13.quantity.lessons', reason: 'ninguna fuente declara cuántas lecciones usó la propuesta' },
+          { path: 'certainty.percent', source: 'content._caseP13Certainty.percent', reason: certaintyReason },
+          { path: 'decision.what', source: 'content._caseP13.decision.what', reason: 'ninguna fuente declara qué va a pasar' },
+        ],
+      },
+    })
+    await waitFor(() => { expect(frameOf(container)).not.toBeNull() })
+    const frame = frameOf(container) as HTMLElement
+    const current = frame.querySelector('[data-zone="current"]') as HTMLElement
+    const piece = current.querySelector('[data-piece]') as HTMLElement
+    const quantity = current.lastElementChild as HTMLElement
+    const support = within(frame).getByRole('tabpanel')
+    const decide = within(frame).getByRole('group', { name: 'Decidir' })
+
+    expect(piece.textContent).toBe(pieceReason)
+    expect(quantity.textContent).toBe(quantityReason)
+    expect(current.querySelectorAll('[data-missing="true"]')).toHaveLength(0)
+    expect(current.textContent).not.toContain('no disponible')
+    expect(support.querySelectorAll('[data-missing="true"]')).toHaveLength(1)
+    expect(support.textContent).toContain(certaintyReason)
+    expect(decide.textContent).toBe(decisionReason)
+    expect(decide.querySelectorAll('[data-missing="true"]')).toHaveLength(0)
+    expect(within(decide).queryAllByRole('button')).toHaveLength(0)
   })
 
   it('prints a missing certainty and a missing quantity as not available, never as zero', async () => {

@@ -58,6 +58,16 @@ La primera versión de esta segunda iteración quedó bloqueada por el revisor. 
 | El foco podía caer detrás de un diálogo | Guarda `layerOpen` que cubre aprobar, descartar, revertir, reconciliar, reintentar, cerrar, salir de iteración, recordatorio, confirmar espacios, lista de visita y entrada nueva |
 | Volver dejaba el foco en el `body` | `closeCase()` restaura la vista de origen y activa el retorno de foco. La fila de Lista seleccionada tiene `tabIndex={-1}` y la tarjeta Kanban seleccionada lleva `aria-current` |
 
+## Tercera iteración: menú alcanzable, acción alineada y caso funcional
+
+Sobre capturas de producción posteriores al despliegue:
+
+- **El menú de la tarjeta no se veía completo.** `.menu` no tenía límite de alto. Ahora `max-height: min(70vh, 560px)` con `overflow-y: auto` y `overscroll-behavior: contain`. Medido en navegador: borde derecho 1500 sobre 1600 de viewport, las doce filas visibles con sus motivos.
+- **«Revisar» colgaba del borde inferior.** La acción queda envuelta en `.actionSlot` con `margin-block: auto`: se centra en el espacio que deja el «⋯», que sigue arriba a la derecha como pide V3_01.
+- **El caso ofrecía aprobar una decisión descartada y mostraba un hash crudo como referencia.** Trabajo funcional en `v3/case-p13.tsx` y en la proyección del view: aprobar solo se ofrece cuando la decisión está viva y trae una acción de aprobación; el hash del artefacto no es una referencia. Además, una zona sin datos muestra un solo estado vacío con su motivo, no un «no disponible» por campo.
+
+Captura nueva: `mesa-real-menu.png`.
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.

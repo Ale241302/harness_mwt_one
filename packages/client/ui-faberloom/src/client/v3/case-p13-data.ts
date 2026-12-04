@@ -161,6 +161,8 @@ export function caseP13DataOf(projection: CaseP13Projection, t: CaseP13Copy): Ca
     ({ id: row.id, label: row.label, detail: row.detail })
   const writtenRow = (row: CaseP13SectionRow): CaseP13WrittenRow =>
     ({ id: row.id, label: row.label, pending: row.pending === true })
+  const canApprove = projection.decision.state === 'OFFERED'
+    && projection.decision.actions.some(action => action.kind === 'approve')
   return {
     title: projection.header.title,
     references: projection.header.references.map(row => row.value),
@@ -210,8 +212,8 @@ export function caseP13DataOf(projection: CaseP13Projection, t: CaseP13Copy): Ca
             ? irreversible.join(t('case.quantity.separator'))
             : t('case.decide.undoEffect'),
       gap: gapReason('decision.what'),
-      disabled: projection.decision.state !== 'OFFERED',
-      blocked: projection.decision.state === 'OFFERED'
+      canApprove,
+      blocked: canApprove
         ? null
         : projection.decision.blockReason
           ?? t(projection.decision.state === 'REVOKED' ? 'case.decide.revoked' : 'case.decide.blocked'),

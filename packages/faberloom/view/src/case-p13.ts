@@ -206,9 +206,19 @@ function bodyOf(item: FaberLoomBoardItem): CaseBody {
 }
 
 /**
+ * Whether a value is an artifact digest instead of a business reference.
+ * @param value - declared or derived reference text.
+ * @returns true for one raw SHA-256-sized hexadecimal value.
+ */
+function isArtifactHash(value: string): boolean {
+  return /^[0-9a-f]{64}$/iu.test(value.trim())
+}
+
+/**
  * Read the reference lines. The declared list is the producer's statement of
  * the case identity; without it the identifiers the item and its content carry
- * are used, and the expediente is named as missing instead of guessed.
+ * are used, and the expediente is named as missing instead of guessed. Artifact
+ * hashes stay in their detail fields and never join these business identifiers.
  * @param item - board item.
  * @param content - readable revision content.
  * @param body - content the derived references read.
@@ -239,20 +249,21 @@ function referencesOf(
         gap(`header.references[${String(index)}].value`, `${source}[${String(index)}].value`, 'la referencia declarada no trae texto')
         return
       }
+      if (isArtifactHash(value)) return
       rows.push({ id, value, source: `${source}[${String(index)}].value` })
     })
     return rows
   }
   const rows: CaseP13ReferenceRow[] = []
   const pf = textOf(item.businessKey)
-  if (pf !== null) rows.push({ id: 'pf', value: pf, source: 'item.businessKey' })
+  if (pf !== null && !isArtifactHash(pf)) rows.push({ id: 'pf', value: pf, source: 'item.businessKey' })
   const oc = textOf(body.content['orderRef'])
-  if (oc !== null) rows.push({ id: 'oc', value: oc, source: `${body.source}.orderRef` })
+  if (oc !== null && !isArtifactHash(oc)) rows.push({ id: 'oc', value: oc, source: `${body.source}.orderRef` })
   const sourceRef = textOf(item.sourceRef)
-  if (sourceRef !== null && sourceRef !== pf) rows.push({ id: 'source', value: sourceRef, source: 'item.sourceRef' })
+  if (sourceRef !== null && sourceRef !== pf && !isArtifactHash(sourceRef)) rows.push({ id: 'source', value: sourceRef, source: 'item.sourceRef' })
   const lastIndex = item.revisions.length - 1
   const documentRef = lastIndex < 0 ? null : textOf(item.revisions[lastIndex]?.documentRef)
-  if (documentRef !== null) rows.push({ id: 'document', value: documentRef, source: `item.revisions[${String(lastIndex)}].documentRef` })
+  if (documentRef !== null && !isArtifactHash(documentRef)) rows.push({ id: 'document', value: documentRef, source: `item.revisions[${String(lastIndex)}].documentRef` })
   gap('header.references.expediente', source, 'ninguna fuente declara el expediente del caso')
   return rows
 }

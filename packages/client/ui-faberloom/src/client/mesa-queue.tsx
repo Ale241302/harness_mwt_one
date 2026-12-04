@@ -70,7 +70,7 @@ export function MesaQueue<Row>({
                   {body(row, active)}
                 </button>
                 <div className={css.acts}>
-                  {action === undefined ? null : action(row)}
+                  {action === undefined ? null : <div className={css.actionSlot}>{action(row)}</div>}
                   <div className={css.menuSlot}>{menu(row)}</div>
                 </div>
               </div>

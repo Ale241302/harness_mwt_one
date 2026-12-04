@@ -51,6 +51,11 @@
   flex-direction: column;
   width: 320px;
   max-width: min(320px, calc(100vw - 24px));
+  /* A long catalogue scrolls inside the popover instead of running past the
+     viewport, where its last rows could not be reached. */
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 12px;

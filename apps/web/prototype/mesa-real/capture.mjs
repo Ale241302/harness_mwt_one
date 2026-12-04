@@ -70,6 +70,25 @@ const structure = await page.evaluate(() => {
 })
 console.log('STRUCTURE', JSON.stringify(structure))
 
+await page.getByRole('button', { name: 'Más acciones de la tarea' }).first().click()
+await page.waitForSelector('[role="menu"]', { timeout: 10_000 })
+await page.waitForTimeout(400)
+await page.screenshot({ path: join(OUT, 'mesa-real-menu.png'), fullPage: true })
+console.log('MENU FIT', await page.evaluate(() => {
+  const menu = document.querySelector('[role="menu"]')
+  if (menu === null) return null
+  const rect = menu.getBoundingClientRect()
+  return {
+    right: Math.round(rect.right),
+    viewport: window.innerWidth,
+    fitsHorizontally: rect.right <= window.innerWidth,
+    height: Math.round(rect.height),
+    scrollable: menu.scrollHeight > menu.clientHeight,
+  }
+}))
+await page.keyboard.press('Escape')
+await page.waitForTimeout(300)
+
 await page.getByText('Proforma PF 7512-2026 v2', { exact: false }).first().click()
 await page.waitForSelector('[data-case-frame]', { timeout: 20_000 })
 await page.waitForTimeout(1200)
@@ -91,6 +110,17 @@ await page.setViewportSize({ width: 390, height: 844 })
 await page.waitForTimeout(800)
 await page.screenshot({ path: join(OUT, 'mesa-real-390.png'), fullPage: true })
 console.log('MOBILE OVERFLOW', await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth))
+
+await page.goto(`${base}?vacia=1`, { waitUntil: 'load' })
+await page.waitForSelector('nav[aria-label="Cola"]', { timeout: 20_000 })
+await page.getByText('Proforma PF 7512-2026 v2', { exact: false }).first().click()
+await page.waitForSelector('[data-case-frame]', { timeout: 20_000 })
+await page.waitForTimeout(1000)
+await page.screenshot({ path: join(OUT, 'mesa-real-case-empty.png'), fullPage: true })
+console.log('EMPTY CASE', await page.evaluate(() => ({
+  missingMarkers: (document.body.innerText.match(/no disponible/g) ?? []).length,
+  approveButtons: [...document.querySelectorAll('button')].filter(button => button.textContent?.startsWith('Aprobar la etapa')).length,
+})))
 
 await browser.close()
 server.close()
