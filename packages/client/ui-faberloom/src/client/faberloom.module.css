@@ -5155,6 +5155,13 @@ tr:hover .spaceOpenHint {
   max-width: 1120px;
   width: 100%;
   margin: 0 auto;
+  /* The tablero paints its own dark ground: its cream ink, warm cards and
+     notices were drawn on it, and the light themes left its title and crumb
+     painted over the page's cream. The ground travels with the surface. */
+  box-sizing: border-box;
+  padding: 24px;
+  border-radius: 16px;
+  background: #1b1a17;
   color: #ede7dd;
   line-height: 1.45;
 }
@@ -5280,7 +5287,7 @@ tr:hover .spaceOpenHint {
 
 .tableroMailDate {
   font-size: 11.5px;
-  color: #8f877b;
+  color: #9c9488;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -5304,7 +5311,7 @@ tr:hover .spaceOpenHint {
 
 .tableroMailMeta {
   font-size: 11.5px;
-  color: #8f877b;
+  color: #9c9488;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5329,7 +5336,7 @@ tr:hover .spaceOpenHint {
 
 .tableroWhy {
   font-size: 12px;
-  color: #8f877b;
+  color: #9c9488;
 }
 
 .tableroCard {
@@ -5574,9 +5581,9 @@ tr:hover .spaceOpenHint {
   min-height: 40px;
   padding: 0 14px;
   border-radius: 8px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 1px solid #4a443c;
   background: transparent;
-  color: var(--dsw-alias-label-primary);
+  color: #ede7dd;
   font-size: 14px;
   cursor: pointer;
   display: inline-flex;
@@ -5594,8 +5601,8 @@ tr:hover .spaceOpenHint {
 }
 
 .tableroBtn:disabled {
-  border-color: var(--dsw-alias-border-l1);
-  color: var(--dsw-alias-label-secondary);
+  border-color: #3a352f;
+  color: #7d766b;
   cursor: not-allowed;
 }
 
@@ -5783,7 +5790,7 @@ tr:hover .spaceOpenHint {
 
 .tableroNoticeMore {
   font-size: 11px;
-  color: #8f877b;
+  color: #9c9488;
 }
 
 .tableroDetails {
@@ -5830,7 +5837,7 @@ tr:hover .spaceOpenHint {
   flex-wrap: wrap;
   gap: 18px;
   font-size: 12px;
-  color: #8f877b;
+  color: #9c9488;
   padding-top: 4px;
 }
 
