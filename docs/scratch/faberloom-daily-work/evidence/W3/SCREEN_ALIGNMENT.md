@@ -22,7 +22,7 @@ Lo que ya cumple: el encabezado con el nombre, las acciones de conversación y M
 
 Lo que falta: la página actual es un tablero de atención (Necesita tu atención, Rutinas, Permisos, Avisos, Correos, Borradores), no la página de configuración de nueve tarjetas del brief. Faltan las tarjetas Documentos, Controles antes de aprobar, Conexiones, Agente y skills, Lo que aprendí y Cómo trabaja, los chips de fabricante e idioma, los dos botones de contorno “Mesa del espacio · 4” y “Correo del espacio · 12”, y la línea “Nunca comparte condiciones con Botas Andina”. Rehacerla es la W5.1 (E5), no un ajuste de copy.
 
-Medido en la app real: el tablero pintaba su tinta crema sobre el fondo claro de la página (título a 1,01:1, breadcrumb a 2,46:1, intro a 1,88:1) y los botones de contorno dentro de sus tarjetas oscuras quedaban a 1,17:1. La página declara ahora su propio fondo oscuro —el que su diseño asume— y sube la tinta apagada de 4,02–4,49 a 5,3:1. La adaptación completa del Espacio a los temas claros sigue siendo W5.1 (E5).
+Medido en la app real: el tablero pintaba su tinta crema sobre el fondo claro de la página (título a 1,01:1, breadcrumb a 2,46:1, intro a 1,88:1) y los botones de contorno dentro de sus tarjetas oscuras quedaban a 1,17:1. La página declara ahora su propio fondo oscuro —el que su diseño asume— y resuelve sobre él las alias de tinta, superficie, borde, enlace y error. La última medición deja 3 fallos: el logotipo “Faber” (3,73:1, es una marca) y “Recordar” y “Buscar”, que están deshabilitados (3,53:1, exentos por WCAG). La adaptación completa del Espacio a los temas claros sigue siendo W5.1 (E5).
 
 ### Configurar · V3_05
 

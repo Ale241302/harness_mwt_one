@@ -113,7 +113,7 @@ La regla de la sexta iteración se aplicó a los otros dos menús. El de Espacio
 - **Por espacio ocupa el ancho.** El grupo tenía `max-width: 760px` y dejaba media pantalla vacía; ahora la tarjeta y su cola toman el ancho del contenedor.
 - **La lista puede crecer y desplazarse en X.** La tabla del listado usa `min-width: max-content` dentro de su tarjeta: cada columna conserva su ancho de contenido, el título envuelve a 520 px y las columnas de texto se cortan a 460 px en vez de 280. Cuando las siete columnas no entran, el desplazamiento horizontal vive dentro de `.tableScroll` y la página no se ensancha.
 
-Medido: `mesa-panel.e2e.ts` 10/10 con el escenario nuevo que comprueba que Vista no ofrece `revisar`, que a 1024 px la tabla se desplaza de verdad (`scrollWidth > clientWidth`, `scrollLeft > 0`) y que el documento no gana scroll horizontal.
+Medido: `mesa-panel.e2e.ts` 10/10 con el escenario nuevo que comprueba que Vista no ofrece `revisar`, que a 1024 px la tabla se desplaza de verdad (`scrollWidth > clientWidth`, `scrollLeft > 0`) y que el documento no gana scroll horizontal. En la app real, el grupo por espacio mide 1156 px dentro de un contenedor de 1156 (100 %), la lista pasa de 814 a 1498 px de contenido y se desplaza a 684, y Vista ofrece seis modos sin `revisar`.
 
 ## Deuda encontrada, no introducida por este cambio
 

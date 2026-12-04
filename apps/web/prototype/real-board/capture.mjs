@@ -174,11 +174,13 @@ try {
     await page.waitForSelector('nav[aria-label="Sin espacio"], nav[aria-label^="Sin "], section[aria-label]', { timeout: 20_000 })
     await page.waitForTimeout(800)
     console.log('REAL SPACE WIDTH', JSON.stringify(await page.evaluate(() => {
-      const group = document.querySelector('section[aria-label]')
-      const parent = group?.parentElement ?? null
+      const queue = document.querySelector('nav[aria-label="Sin espacio"]')
+        ?? document.querySelector('section[aria-label] nav[aria-label]')
+      const group = queue?.closest('section') ?? null
+      const container = group?.parentElement ?? null
       return {
         group: group === null ? null : Math.round(group.getBoundingClientRect().width),
-        container: parent === null ? null : Math.round(parent.getBoundingClientRect().width),
+        container: container === null ? null : Math.round(container.getBoundingClientRect().width),
       }
     })))
     await page.screenshot({ path: join(OUT, 'real-board-space.png'), fullPage: false })
