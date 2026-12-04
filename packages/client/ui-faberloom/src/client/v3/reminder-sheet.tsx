@@ -49,6 +49,12 @@ export interface ReminderData {
   readonly locale?: string
   /** Preset the card menu already chose. */
   readonly preset?: ReminderPreset | null
+  /**
+   * Instant the preset row resolved to when the menu was opened. The sheet
+   * writes exactly this, so a sheet left open past midnight cannot move the day
+   * the person chose.
+   */
+  readonly presetAt?: string | null
 }
 
 /** What the write committed. */
@@ -206,9 +212,9 @@ export function ReminderSheet({ t, data, actions }: ReminderSheetProps) {
   const locale = data.locale ?? 'es-CR'
   const preset = data.preset ?? null
   const blocked = blockReasonOf(data, t)
-  const presetInstant = preset === 'tomorrow' || preset === 'three-days'
+  const presetInstant = data.presetAt ?? (preset === 'tomorrow' || preset === 'three-days'
     ? reminderPresetInstant(preset, now)
-    : data.reminder?.at ?? null
+    : data.reminder?.at ?? null)
 
   const [choice, setChoice] = useState<string | null>(() => {
     if (presetInstant !== null) return presetInstant

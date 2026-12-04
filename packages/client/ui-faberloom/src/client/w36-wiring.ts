@@ -17,6 +17,7 @@ import type {
   ConfirmSpaceDestination, ConfirmSpaceResult, ConfirmSpaceRequest, ConfirmSpaceRow,
 } from './v3/confirm-spaces.tsx'
 import type { ReminderData, ReminderPreset, ReminderSave } from './v3/reminder-sheet.tsx'
+import { reminderPresetInstant } from './v3/reminder-sheet.tsx'
 import type { ReviewRow } from './v3/review-together.tsx'
 
 /** One Remote answer as the generated client returns it. */
@@ -30,9 +31,14 @@ type BridgeResult<T> =
  * with the reason the locale owns, and no other state is invented.
  * @param detail - the item the panel just read.
  * @param preset - the row the card menu already chose, or null.
+ * @param now - the instant the preset resolves against; the caller passes the same clock it showed.
  * @returns the sheet data.
  */
-export function reminderDataOf(detail: FaberLoomBoardDetail, preset: ReminderPreset | null): ReminderData {
+export function reminderDataOf(
+  detail: FaberLoomBoardDetail,
+  preset: ReminderPreset | null,
+  now: Date = new Date(),
+): ReminderData {
   const at = detail.reminderAt ?? null
   return {
     itemId: detail.id,
@@ -44,6 +50,9 @@ export function reminderDataOf(detail: FaberLoomBoardDetail, preset: ReminderPre
     block: null,
     state: detail.state === 'SUSPENDIDO' ? 'suspended' : 'open',
     preset,
+    presetAt: preset === 'tomorrow' || preset === 'three-days'
+      ? reminderPresetInstant(preset, now)
+      : null,
   }
 }
 

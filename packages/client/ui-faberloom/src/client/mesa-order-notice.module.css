@@ -1,5 +1,5 @@
 .notice {
   margin: 0 0 10px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
 }

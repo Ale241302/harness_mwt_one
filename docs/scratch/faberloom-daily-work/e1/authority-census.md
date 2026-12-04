@@ -66,6 +66,8 @@ Estado: **O3-02A** (custodia), **O3-02B** (montaje y arranque condicionado), **O
 
 Queda abierto del gate O3: nada en E1. T10-E1 y la revisión de seguridad están en `t10-surfaces.md` y `gate-security-review.md`; lo que resta pertenece a E2 (aprobación del mensaje exacto, habilitar el adaptador y probar un subagente con modelo real) y al CEO (rotación de credenciales y copias).
 
+**Actualización E2 (2026-12-04).** W2.1 agregó el descubrimiento del catálogo: `connections.listCatalog` consulta el servicio de autoridad montado (`connections.discover`) y niega por defecto cuando no está. Es la única consulta a `faberloomAccess` dentro de `connections`, vive en la compuerta del catálogo y no en el camino de envío; el transporte sigue sin dependencia estática del paquete de autoridad. `effect-census.spec.ts` fija esas tres condiciones: `sendMail` no consulta la autoridad, no hay import de `@deepseek-ai/dsh-faberloom-access`, y toda mención de `faberloomAccess` queda dentro de `mayDiscover` con la salida que falla cerrada.
+
 ## 5. Control negativo
 
 El censo se hizo buscando **quién puede escribir**, no quién dice que controla. Un archivo con la palabra `approval` y sin `access.check` en el camino de envío se clasificó como sin control. Eso es lo que convierte esto en un censo y no en un inventario de intenciones.

@@ -87,7 +87,7 @@
 }
 
 .stageIndex {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
   font-variant-numeric: tabular-nums;
 }
@@ -126,7 +126,7 @@
 
 .overline {
   margin: 0;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-overline);
   letter-spacing: var(--dsw-font-overline-letter-spacing);
   text-transform: var(--dsw-font-overline-text-transform);
@@ -181,7 +181,7 @@
 
 .fact dt {
   flex: none;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
 }
 
@@ -204,7 +204,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--dsw-alias-link);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-ui-body);
   text-align: left;
   text-decoration: underline;
@@ -294,7 +294,7 @@
 }
 
 .sep {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   white-space: pre;
 }
 
@@ -305,7 +305,7 @@
 
 .note {
   margin: 0;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
   overflow-wrap: anywhere;
 }
@@ -323,7 +323,7 @@
 }
 
 .gapReason {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
   font-style: normal;
   overflow-wrap: anywhere;
@@ -331,7 +331,7 @@
 
 .gapLine {
   margin: 0;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
   overflow-wrap: anywhere;
 }
@@ -352,7 +352,7 @@
 
 .sectionTitle {
   margin: 0;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-overline);
   letter-spacing: var(--dsw-font-overline-letter-spacing);
   text-transform: var(--dsw-font-overline-text-transform);
@@ -473,7 +473,7 @@
 }
 
 .certaintyLabel {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-overline);
   letter-spacing: var(--dsw-font-overline-letter-spacing);
   text-transform: var(--dsw-font-overline-text-transform);
@@ -497,12 +497,12 @@
 }
 
 .outline:disabled {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   cursor: default;
 }
 
 .building {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
 }
 
@@ -544,7 +544,7 @@
 }
 
 .historyAt {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

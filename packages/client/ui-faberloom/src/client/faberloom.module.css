@@ -3244,7 +3244,7 @@
 }
 
 .mesaScopeAlert {
-  color: var(--dsw-alias-state-warn-primary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .mesaFilters select {
@@ -3389,7 +3389,7 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
 }
 
@@ -3420,7 +3420,7 @@
   border: 0;
   border-radius: 4px;
   background: none;
-  color: var(--dsw-alias-link, var(--dsw-alias-brand-primary));
+  color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-control);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -3510,7 +3510,7 @@
 }
 
 .mesaSeverity[data-severity='none'] {
-  color: var(--dsw-alias-state-warn-primary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .mesaProperties {
@@ -3558,7 +3558,7 @@
 }
 
 .mesaProperty select[data-severity='none'] {
-  color: var(--dsw-alias-state-warn-primary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .mesaChecksZone {

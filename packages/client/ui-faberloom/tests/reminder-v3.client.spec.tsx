@@ -229,7 +229,7 @@ describe('F05 · integración con el puente', () => {
         openAgent: vi.fn(),
         archive: vi.fn(),
         pauseRoutine: vi.fn(),
-        remind: (preset) => { setData(reminderDataOf(detail, preset)) },
+        remind: (preset) => { setData(reminderDataOf(detail, preset, new Date(NOW))) },
       }
       return (
         <>

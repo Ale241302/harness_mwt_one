@@ -382,9 +382,10 @@ export function CaseP13({ t, data, actions, heading }: CaseP13Props) {
                       </div>
                     )}
                   </dl>
-                  {data.piece.empty === null || data.piece.empty === undefined ? null : (
-                    <p className={css.gapLine}>{data.piece.empty}</p>
-                  )}
+                  {data.piece.empty === null || data.piece.empty === undefined
+                    || data.piece.title !== null || data.piece.attachment !== null
+                    ? null
+                    : <p className={css.gapLine}>{data.piece.empty}</p>}
                   <div className={css.pieceLinks}>
                     <button type="button" className={css.link} data-variant="link" onClick={actions.onOpenFull}>
                       {t('case.piece.seeFull')}

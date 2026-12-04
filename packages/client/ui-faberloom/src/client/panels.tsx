@@ -2714,7 +2714,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const spaceTitle = self?.title ?? t('spaces.detail')
   const crumbText = breadcrumb.length > 1
     ? breadcrumb.map(space => space.title).join(' > ')
-    : `Muito Work > ${spaceTitle}`
+    : t('spaces.home.crumbRoot', { space: spaceTitle })
   const activeRoutineCount = scopedRoutines.filter(routine => routine.status === 'active').length
   // The permission lives on the Space, not on the catalog agent: the same agent
   // can be Propone here and Supervisado in another Space.
@@ -2848,7 +2848,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   else startSpaceSession(spaceId)
                 }}
               >
-                Abrir la Mesa
+                {t('spaces.home.openBoardCta')}
               </button>
               <SurfaceMenu
                 label={t('spaces.menu.more')}
@@ -2864,7 +2864,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
           <div className={styles.tableroHeaderInfo}>
             <h1 className={styles.tableroTitle}>{spaceTitle}</h1>
             <div className={styles.tableroSub}>
-              Aquí se ajusta el sistema; las tareas viven en la Mesa · {boardSubtitle}
+              {t('spaces.home.headerSubtitle', { board: boardSubtitle })}
             </div>
           </div>
         </header>
@@ -2922,7 +2922,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                 }
               }}
             >
-              Ver e iterar en el dibujo →
+              {t('spaces.home.seeFlowDrawing')}
             </button>
           </div>
 
@@ -2930,19 +2930,19 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
             ? (
               <div className={styles.tableroRow}>
                 <div className={styles.tableroRLeft}>
-                  <div className={styles.tableroGauge} title="Sin corridas medidas">
+                  <div className={styles.tableroGauge} title={t('spaces.home.gaugeNoRunsTitle')}>
                     <svg width="56" height="30" viewBox="0 0 56 30" aria-hidden="true">
                       <path d="M 5 26 A 23 23 0 0 1 51 26" fill="none" stroke="#3a352f" strokeWidth="5" strokeLinecap="round" />
                     </svg>
-                    <span>sin corridas</span>
+                    <span>{t('spaces.home.gaugeNoRuns')}</span>
                   </div>
                   <div className={styles.tableroRInfo}>
                     <div className={styles.tableroRTitle}>
                       <strong>{t('spaces.home.noRoutines')}</strong>
-                      <span className={`${styles.tableroChip} ${styles.tableroChipMute}`}>Sin rutina</span>
+                      <span className={`${styles.tableroChip} ${styles.tableroChipMute}`}>{t('spaces.home.workflowNoRoutine')}</span>
                     </div>
                     <div className={styles.tableroSub}>
-                      Al activar una rutina en este espacio, solo propone: nada sale sin tu aprobación en la Mesa.
+                      {t('spaces.home.routineIdleLong')}
                     </div>
                   </div>
                 </div>
@@ -2956,7 +2956,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                         else chat(spaceId, null)
                       }}
                     >
-                      Configurar rutina
+                      {t('spaces.home.attentionConfigureRoutine')}
                     </button>
                   </div>
                 </div>
@@ -2988,14 +2988,14 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
               return (
                 <div className={styles.tableroRow} key={routine.id}>
                   <div className={styles.tableroRLeft}>
-                    <div className={styles.tableroGauge} title="Certeza en la Mesa">
+                    <div className={styles.tableroGauge} title={t('spaces.home.certaintyCol')}>
                       <svg width="56" height="30" viewBox="0 0 56 30" aria-hidden="true">
                         <path d="M 5 26 A 23 23 0 0 1 51 26" fill="none" stroke="#3a352f" strokeWidth="5" strokeLinecap="round" />
                         {runCount > 0 && (
                           <path d={`M 5 26 A 23 23 0 0 1 ${gaugeX.toFixed(2)} ${gaugeY.toFixed(2)}`} fill="none" stroke="#5aa9e6" strokeWidth="5" strokeLinecap="round" />
                         )}
                       </svg>
-                      <span>{runCount > 0 ? `${String(Math.min(runCount, 10))}/10` : active ? 'sin historia' : 'sin corridas'}</span>
+                      <span>{runCount > 0 ? `${String(Math.min(runCount, 10))}/10` : active ? t('spaces.home.gaugeNoHistory') : t('spaces.home.gaugeNoRuns')}</span>
                     </div>
                     <div className={styles.tableroRInfo}>
                       <div className={styles.tableroRTitle}>
@@ -3006,7 +3006,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                           {owner.length === 0 ? '' : ` · ${owner}`}
                         </span>
                         <span className={`${styles.tableroChip} ${active ? styles.tableroChipOk : styles.tableroChipMute}`}>
-                          {active ? 'Activa' : routine.status}
+                          {active ? t('spaces.home.routineActive') : routine.status}
                         </span>
                       </div>
                       <div className={styles.tableroSub}>
@@ -3047,7 +3047,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
             previous={t('spaces.home.previous')} next={t('spaces.home.next')} of={t('spaces.home.routines')} />
 
           <details className={styles.tableroDetails}>
-            <summary>¿Cómo se lee el reloj de certeza?</summary>
+            <summary>{t('spaces.home.gaugeHelp')}</summary>
             <div className={styles.tableroDetailsBody}>
               <div className={styles.tableroGaugeSample}>
                 <svg width="72" height="38" viewBox="0 0 72 38" aria-hidden="true">
@@ -3056,13 +3056,13 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   <path d="M 45 6 A 30 30 0 0 1 58 16" fill="none" stroke="#c9a24a" strokeWidth="6" strokeLinecap="round" />
                   <path d="M 58 16 A 30 30 0 0 1 64 26" fill="none" stroke="#7d766b" strokeWidth="6" strokeLinecap="round" />
                 </svg>
-                <div className={styles.tableroSub}>Ejemplo con 10 corridas medidas</div>
+                <div className={styles.tableroSub}>{t('spaces.home.gaugeSample')}</div>
               </div>
               <div className={styles.tableroSub}>
-                <div><strong className={styles.tableroInkBlue}>Azul</strong>: aceptadas sin cambios en la Mesa.</div>
-                <div><strong className={styles.tableroInkAmber}>Ámbar</strong>: aceptadas después de que corregiste algo.</div>
-                <div><strong className={styles.tableroInkMuted}>Gris</strong>: descartadas.</div>
-                <div className={styles.tableroWhy}>Con 10 corridas y 70 % en azul se habilita subir el permiso.</div>
+                <div><strong className={styles.tableroInkBlue}>{t('spaces.home.gaugeBlue')}</strong>{t('spaces.home.gaugeBlueText')}</div>
+                <div><strong className={styles.tableroInkAmber}>{t('spaces.home.gaugeAmber')}</strong>{t('spaces.home.gaugeAmberText')}</div>
+                <div><strong className={styles.tableroInkMuted}>{t('spaces.home.gaugeMuted')}</strong>{t('spaces.home.gaugeMutedText')}</div>
+                <div className={styles.tableroWhy}>{t('spaces.home.gaugeRule')}</div>
               </div>
             </div>
           </details>
@@ -3074,9 +3074,9 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
             <section id="proceso" className={styles.tableroCard}>
               <div className={styles.tableroCardHead}>
                 <div>
-                  <h2>Cómo trabaja {spaceTitle}</h2>
+                  <h2>{t('spaces.home.flowTitleSpace', { space: spaceTitle })}</h2>
                   <div className={styles.tableroSub}>
-                    Un renglón por rutina: qué la dispara, qué agente hace cada paso y dónde termina.
+                    {t('spaces.home.flowIntro')}
                   </div>
                 </div>
                 <span className={styles.tableroWhy}>{t('spaces.home.flowReadOnly')}</span>
@@ -3100,14 +3100,14 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                         <div className={styles.harnessRoutineHead}>
                           <span className={styles.harnessRoutineName}>{routine.name}</span>
                           <span className={styles.harnessRoutineState}>
-                            {isActive ? 'Activa' : 'Borrador'} · {String(steps.length)} {t('spaces.home.steps')}
+                            {isActive ? t('spaces.home.routineActive') : t('spaces.home.routineDraft')} · {String(steps.length)} {t('spaces.home.steps')}
                           </span>
                         </div>
                         <div className={styles.harnessChain}>
                           <div className={`${styles.harnessBox} ${styles.harnessBoxTrigger}`}>
                             <div className={styles.harnessRole}>{t('spaces.home.flowTrigger')}</div>
                             <div className={styles.harnessName}>{trig}</div>
-                            <div className={styles.harnessTask}>{isActive ? 'disparo activo' : 'declarado'}</div>
+                            <div className={styles.harnessTask}>{isActive ? t('spaces.home.triggerActive') : t('spaces.home.triggerDeclared')}</div>
                           </div>
                           {steps.length === 0
                             ? (
@@ -3118,7 +3118,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                                 <div className={styles.harnessBox}>
                                   <div className={styles.harnessRole}>{t('spaces.home.flowStep')}</div>
                                   <div className={styles.harnessName}>{t('spaces.home.flowNoSteps')}</div>
-                                  <div className={styles.harnessTask}>pendiente de definir</div>
+                                  <div className={styles.harnessTask}>{t('spaces.home.stepPending')}</div>
                                 </div>
                               </>
                             )
@@ -3139,8 +3139,8 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                           </svg>
                           <div className={`${styles.harnessBox} ${styles.harnessBoxOut}`}>
                             <div className={styles.harnessRole}>{t('spaces.home.flowOutput')}</div>
-                            <div className={styles.harnessName}>Mesa</div>
-                            <div className={styles.harnessTask}>espera tu aprobación</div>
+                            <div className={styles.harnessName}>{t('spaces.home.boardShort')}</div>
+                            <div className={styles.harnessTask}>{t('spaces.home.flowOutputWaiting')}</div>
                           </div>
                         </div>
                       </div>
@@ -3151,7 +3151,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   <strong>{t('spaces.home.flowLegendTitle')}</strong>
                   <div><i className={styles.harnessSwatchTrigger} aria-hidden="true" /> {t('spaces.home.flowLegendTrigger')}</div>
                   <div><i className={styles.harnessSwatchOut} aria-hidden="true" /> {t('spaces.home.flowLegendOutput')}</div>
-                  <div><i className={styles.harnessSwatchFail} aria-hidden="true" /> Borde rojo: falla activa</div>
+                  <div><i className={styles.harnessSwatchFail} aria-hidden="true" /> {t('spaces.home.flowLegendFail')}</div>
                   <div><i className={styles.harnessSwatchStep} aria-hidden="true" /> {t('spaces.home.flowLegendStep')}</div>
                   <div className={styles.harnessLegendNote}>{t('spaces.home.flowLegendNote')}</div>
                 </aside>
@@ -3469,7 +3469,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                                   </span>
                                 )}
                                 <span className={`${styles.tableroChip} ${styles.tableroChipProp}`}>
-                                  {draft.aiText !== null ? 'IA' : 'Borrador'}
+                                  {draft.aiText !== null ? t('spaces.home.draftBadgeAi') : t('spaces.home.draftBadgeDraft')}
                                 </span>
                                 <span className={styles.tableroMailDate}>{new Date(draft.updatedAt).toLocaleString()}</span>
                               </span>
@@ -3514,7 +3514,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
 
           <section id="archivos" className={styles.tableroCard}>
             <div className={styles.tableroCardHead}>
-              <h2>Documentos del espacio</h2>
+              <h2>{t('spaces.home.docsCardTitle')}</h2>
               <span className={styles.tableroWhy}>
                 {files.length} {t('spaces.home.filesCount')} · {members.length} {t('spaces.home.spacesCount')}
               </span>
@@ -3522,11 +3522,11 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
 
             <div className={styles.tableroRow}>
               <div>
-                <strong>Archivos disponibles</strong>
+                <strong>{t('spaces.home.filesAvailable')}</strong>
                 <div className={styles.tableroSub}>
                   {files.length === 0
                     ? t('spaces.home.noFiles')
-                    : `${String(files.length)} ${t('spaces.home.filesCount')} para el agente y tus revisiones`}
+                    : `${String(files.length)} ${t('spaces.home.filesCount')} ${t('spaces.home.filesForAgent')}`}
                 </div>
               </div>
               <div className={styles.homeFileBar}>
@@ -3596,15 +3596,15 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
 
             <div className={styles.tableroWhy}>
               {inherit && inheritedFrom !== null
-                ? `Recibe el contexto de ${inheritedFrom}.`
-                : 'Usa el contexto propio de este espacio.'}{' '}
-              Los espacios independientes no comparten condiciones comerciales a menos que los conectes.
+                ? t('spaces.home.inheritFrom', { space: inheritedFrom })
+                : t('spaces.home.ownContext')}{' '}
+              {t('spaces.home.independentContext')}
             </div>
           </section>
 
           <section id="memoria" className={styles.tableroCard}>
             <div className={styles.tableroCardHead}>
-              <h2>Reglas aprendidas</h2>
+              <h2>{t('spaces.home.rulesTitle')}</h2>
               <span className={styles.tableroWhy}>{memoryRows.length} · {t('spaces.home.memoryBlockMeta')}</span>
             </div>
 
@@ -3663,8 +3663,8 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
 
             <div className={styles.tableroRow}>
               <div>
-                <strong>Propuestas del agente</strong>
-                <div className={styles.tableroSub}>Lecciones sugeridas y memoria verificable en el panel de Memoria</div>
+                <strong>{t('spaces.home.agentProposals')}</strong>
+                <div className={styles.tableroSub}>{t('spaces.home.agentProposalsHint')}</div>
               </div>
               <button
                 type="button"
@@ -3674,7 +3674,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   else chat(spaceId, null)
                 }}
               >
-                Revisar propuestas
+                {t('spaces.home.reviewProposals')}
               </button>
             </div>
           </section>
@@ -3893,7 +3893,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     {sessionPageRows.map(row => (
                       <div className={`${styles.tableroRow} ${styles.tableroRowCol}`} key={row.space.id}>
                         <div className={styles.tableroWhy}>
-                          {row.space.id === spaceId ? 'En este espacio' : row.space.title} · {row.count}
+                          {row.space.id === spaceId ? t('spaces.home.inThisSpace') : row.space.title} · {row.count}
                         </div>
                         {row.recent.length === 0
                           ? <div className={styles.tableroSub}>{t('spaces.home.noRecent')}</div>
@@ -4108,9 +4108,9 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
         </section>
 
         <footer className={styles.tableroLegend}>
-          <span><i className={`${styles.tableroSwatch} ${styles.tableroSwatchDir}`} aria-hidden="true" /> se ejecuta al tocar</span>
-          <span><i className={`${styles.tableroSwatch} ${styles.tableroSwatchApr}`} aria-hidden="true" /> › muestra qué cambia antes de aprobar</span>
-          <span>🔒 bloqueado: dice abajo qué falta</span>
+          <span><i className={`${styles.tableroSwatch} ${styles.tableroSwatchDir}`} aria-hidden="true" /> {t('spaces.home.legendDirect')}</span>
+          <span><i className={`${styles.tableroSwatch} ${styles.tableroSwatchApr}`} aria-hidden="true" /> {t('spaces.home.legendApprove')}</span>
+          <span>{t('spaces.home.legendBlocked')}</span>
         </footer>
       </div>
 
@@ -4170,7 +4170,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
             )}
             {openEmail !== undefined && (
               <button className={styles.secondary} type="button" onClick={() => { setPreviewMail(null); openEmail() }}>
-                Abrir en Correo
+                {t('spaces.home.openInMail')}
               </button>
             )}
             {previewMail !== null && (
@@ -4214,7 +4214,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
             </button>
             {openEmail !== undefined && (
               <button className={styles.secondary} type="button" onClick={() => { setPreviewDraft(null); openEmail() }}>
-                Editar y enviar en Correo
+                {t('spaces.home.editSendInMail')}
               </button>
             )}
             {previewDraft !== null && (

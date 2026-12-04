@@ -11,6 +11,12 @@
 
     - id: faberloom-board
       name: '@deepseek-ai/dsh-faberloom-board'
+      # Explicit config wins over the environment (board README). Without it, a
+      # machine exporting FABERLOOM_BOARD_REMOTE=on routes the scenario's seed
+      # writes to the deployment instead of this process's storage.
+      config:
+        remote:
+          mode: off
 
     - id: faberloom-learning
       name: '@deepseek-ai/dsh-faberloom-learning'

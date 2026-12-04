@@ -47,10 +47,27 @@ describe('effect census', () => {
     expect(unmentioned).toEqual([])
   })
 
-  it('keeps the transport out of the decision layer', () => {
-    // `connections` may send; it may not decide. A policy or approval check that
-    // lives in the transport hides from every other caller.
+  it('keeps the send path out of the decision layer', () => {
     const transport = readFileSync(`${ROOT}packages/faberloom/connections/src/index.ts`, 'utf8')
-    expect(/faberloomAccess/.test(transport)).toBe(false)
+
+    // The transport executes a decision taken above; it must not consult the
+    // authority service on the way to the wire.
+    const sendStart = transport.indexOf('async sendMail(')
+    const sendEnd = transport.indexOf('\n  /**', sendStart)
+    expect(sendStart).toBeGreaterThan(-1)
+    expect(sendEnd).toBeGreaterThan(sendStart)
+    expect(transport.slice(sendStart, sendEnd)).not.toContain('faberloomAccess')
+
+    // The transport may not depend on the authority package at compile time:
+    // discovering the catalog consults the mounted service, and fails closed
+    // when it is absent (W2.1), which is the only sanctioned use.
+    expect(transport).not.toContain('@deepseek-ai/dsh-faberloom-access')
+    const gateStart = transport.indexOf('private async mayDiscover(')
+    const gateEnd = transport.indexOf('async recordConnectionEvent(')
+    expect(gateStart).toBeGreaterThan(-1)
+    expect(gateEnd).toBeGreaterThan(gateStart)
+    const outsideGate = transport.slice(0, gateStart) + transport.slice(gateEnd)
+    expect(outsideGate).not.toContain('faberloomAccess')
+    expect(transport.slice(gateStart, gateEnd)).toContain('if (access?.check === undefined) return false')
   })
 })
