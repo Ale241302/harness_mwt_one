@@ -110,7 +110,13 @@ const base: Record<string, unknown> = {
   useStore: (selector: (value: typeof state) => unknown) => selector(state),
   usePanelInfo: (selector: (info: { activePanelId: string }) => unknown) => selector({ activePanelId: 'faberloom-board' }),
   load: async () => undefined,
-  boardAccounts: ok([]),
+  // Long real-shaped account names: the Vista selects must ellipsize, never
+  // open a horizontal scrollbar in the popover.
+  boardAccounts: ok([
+    'eguisa',
+    'Importaciones y Compras S. de R.L. (IMPORCOMP) · Honduras',
+    'Jorge Alejandro Casierra Casanova — alejandro@muitowork.com (comprador del pedido de tienda MWT-0028-2025)',
+  ]),
   noticeBanners: ok([]),
   boardLastVisit: ok(visited),
   boardMarkVisit: ok(visited),

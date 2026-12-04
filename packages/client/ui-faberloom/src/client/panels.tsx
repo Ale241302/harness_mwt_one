@@ -11741,8 +11741,8 @@ function ProposalCard(props: {
     return (
       <Screen title={t('panel.board.title')} subtitle={t('panel.board.intro')} trailing={tabs}>
         <Feedback t={t} message={error ?? message} />
-        {scopeBar}
-        {visit === null ? null : (
+        {view === 'foco' ? null : scopeBar}
+        {view === 'foco' || visit === null ? null : (
           <SinceLastVisit
             at={visit.at}
             counts={visit.counts}
@@ -11759,8 +11759,8 @@ function ProposalCard(props: {
             </span>
           </div>
         ) : null}
-        {alertBlock}
-        {noticeStrip}
+        {view === 'foco' ? null : alertBlock}
+        {view === 'foco' ? null : noticeStrip}
         {reminder === null ? null : (
           <ReminderSheet
             t={t}
@@ -11796,7 +11796,7 @@ function ProposalCard(props: {
               : (
                 <div className={styles.mesaFocoSingle} ref={cardRef} tabIndex={-1} data-card-focus>
                   <div className={styles.mesaBackRow}>
-                    <button className={styles.secondary} type="button" onClick={closeCase}>
+                    <button className={styles.mesaBackLink} type="button" onClick={closeCase}>
                       {t('mesa.backToQueue')}
                     </button>
                   </div>

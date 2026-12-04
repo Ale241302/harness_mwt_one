@@ -68,6 +68,14 @@ Sobre capturas de producción posteriores al despliegue:
 
 Captura nueva: `mesa-real-menu.png`.
 
+## Cuarta iteración: la pantalla del caso
+
+- **La Vista abría scroll horizontal.** El popover tiene `overflow-x: clip` y los selectores de filtro elipsan con `min-width: 0` y `max-width: 100%`. Medido con nombres de cuenta de más de 100 caracteres: `horizontalOverflow: false`.
+- **El caso quedaba envuelto en el marco de la Mesa.** Con un caso abierto ya no se dibujan el contador, «Desde tu última visita» ni las bandas de aviso: la pantalla es la del caso. El regreso es un enlace («← Lo mío»), no un botón en caja.
+- **Densidad del prototipo en P13**: radio 4 px en paneles y etapas, cuerpo con contenido más una columna de decisión de 340 px, y etapas separadas por 6 px.
+
+Capturas nuevas: `mesa-real-vista.png` y las del caso regeneradas.
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.

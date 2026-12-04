@@ -47,6 +47,9 @@
   max-width: min(420px, calc(100vw - 24px));
   max-height: min(560px, calc(100vh - 96px));
   overflow-y: auto;
+  /* A long account name must never open a horizontal scrollbar: the popover
+     keeps its 420 px and the selects ellipsize instead of widening it. */
+  overflow-x: clip;
   padding: 14px 16px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
@@ -121,6 +124,7 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 44px;
+  min-width: 0;
 }
 
 .selectLabel {
@@ -129,6 +133,9 @@
 }
 
 .select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
   min-height: 36px;
   padding: 4px 8px;
   border: 1px solid var(--dsw-alias-border-l2);
@@ -136,6 +143,9 @@
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
   font: var(--dsw-font-control);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .select:focus-visible {

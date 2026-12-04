@@ -89,6 +89,23 @@ console.log('MENU FIT', await page.evaluate(() => {
 await page.keyboard.press('Escape')
 await page.waitForTimeout(300)
 
+await page.getByRole('button', { name: 'Vista: Por prioridad' }).first().click()
+await page.waitForSelector('[role="dialog"]', { timeout: 10_000 })
+await page.waitForTimeout(300)
+await page.screenshot({ path: join(OUT, 'mesa-real-vista.png'), fullPage: true })
+console.log('VISTA POPOVER', await page.evaluate(() => {
+  const pop = document.querySelector('[role="dialog"]')
+  if (pop === null) return null
+  return {
+    horizontalOverflow: pop.scrollWidth > pop.clientWidth,
+    width: Math.round(pop.getBoundingClientRect().width),
+    right: Math.round(pop.getBoundingClientRect().right),
+    viewport: window.innerWidth,
+  }
+}))
+await page.keyboard.press('Escape')
+await page.waitForTimeout(300)
+
 await page.getByText('Proforma PF 7512-2026 v2', { exact: false }).first().click()
 await page.waitForSelector('[data-case-frame]', { timeout: 20_000 })
 await page.waitForTimeout(1200)

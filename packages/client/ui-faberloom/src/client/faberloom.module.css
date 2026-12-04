@@ -3411,6 +3411,27 @@
   justify-content: flex-start;
 }
 
+/* Back is a link, not a boxed button: it belongs to the case's reading line. */
+.mesaBackLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--dsw-alias-link, var(--dsw-alias-brand-primary));
+  font: var(--dsw-font-control);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.mesaBackLink:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
 .mesaMain {
   display: flex;
   flex-direction: column;
