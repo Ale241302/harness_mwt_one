@@ -138,6 +138,60 @@ try {
   await page.getByRole('button', { name: /Lo mío|Volver/u }).first().click().catch(() => undefined)
   await page.waitForTimeout(600)
 
+  // Real pieces: open the first cards and read the piece variant the projection
+  // declares, plus the certainty line when it exists.
+  const pieces = []
+  for (let index = 0; index < 6; index += 1) {
+    await page.waitForSelector('nav[aria-label="Cola"] ol > li', { timeout: 30_000 })
+    const cards = page.locator('nav[aria-label="Cola"] ol > li')
+    if (await cards.count() <= index) break
+    await cards.nth(index).getByRole('button', { name: /^Revisar$/u }).click()
+    await page.waitForSelector('[data-case-frame]', { timeout: 30_000 })
+    await page.waitForTimeout(500)
+    const piece = await page.evaluate(() => {
+      const node = document.querySelector('[data-piece]')
+      const text = node?.innerText ?? ''
+      const certainty = document.body.innerText.match(/Certeza[^\n]*\n[^\n]*/u)
+      return {
+        variant: node?.getAttribute('data-piece') ?? null,
+        title: text.split('\n').find((line) => line.trim().length > 0) ?? null,
+        empty: /no trae datos|no disponible/iu.test(text),
+        certainty: certainty?.[0]?.replace(/\n/u, ' · ') ?? null,
+      }
+    })
+    pieces.push(piece)
+    await page.getByRole('button', { name: /Lo mío|Volver/u }).first().click().catch(() => undefined)
+    await page.waitForTimeout(400)
+  }
+  console.log('REAL PIECES', JSON.stringify(pieces))
+
+  // Review together over the live selection, and the space-less confirmation
+  // list, both read-only: the dialogs open and close without a decision.
+  await page.waitForSelector('nav[aria-label="Cola"] ol > li', { timeout: 30_000 })
+  await page.getByRole('button', { name: /^Vista:/u }).first().click()
+  const vista = page.getByRole('dialog')
+  await vista.evaluate(node => { node.scrollTop = node.scrollHeight })
+  await vista.getByRole('radio', { name: /Revisar juntos/u }).evaluate(node => node.click())
+  await page.waitForTimeout(1200)
+  await page.screenshot({ path: join(OUT, 'real-board-review.png'), fullPage: false })
+  console.log('REAL REVIEW', await page.evaluate(() => ({
+    rows: document.querySelectorAll('ol[aria-label="Revisar juntos"] > li').length,
+    empty: document.querySelector('[data-empty="true"]')?.textContent?.trim().slice(0, 80) ?? null,
+  })))
+  await page.getByRole('button', { name: /^Vista:/u }).first().click()
+  const back = page.getByRole('dialog')
+  await back.evaluate(node => { node.scrollTop = node.scrollHeight })
+  await back.getByRole('radio', { name: /Por prioridad/u }).evaluate(node => node.click())
+  await page.waitForTimeout(600)
+  const confirmSpaces = page.getByRole('button', { name: /Confirmar espacios/u })
+  if (await confirmSpaces.count() > 0) {
+    await confirmSpaces.first().click()
+    await page.waitForTimeout(800)
+    await page.screenshot({ path: join(OUT, 'real-board-batch.png'), fullPage: false })
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(400)
+  }
+
   // 4. Zoom 200 % and phone, on the assembled app.
   await page.setViewportSize({ width: 720, height: 1000 })
   await page.waitForTimeout(400)
@@ -188,7 +242,7 @@ try {
   // 6. Espacio.
   await openPanel(page, 'Espacios')
   await page.waitForTimeout(800)
-  await page.getByRole('button', { name: /^Muito Work$/u }).first().click()
+  await page.locator('main').getByRole('button', { name: /^Muito Work$/u }).first().click()
   await page.waitForTimeout(1500)
   await page.screenshot({ path: join(OUT, 'real-board-espacio.png'), fullPage: false })
   console.log('CONTRAST APP ESPACIO', JSON.stringify(await page.evaluate(contrastAudit)))
