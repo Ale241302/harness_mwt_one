@@ -132,7 +132,7 @@ function paletteTokens(palette: Palette): Readonly<Record<string, string>> {
 const WARM: Palette = {
   canvas: '#1B1A17', surface: '#232120', raised: '#2A2824', hover: '#2F2C27', sunken: '#151311',
   scrim: 'rgba(0, 0, 0, 0.55)',
-  textPrimary: '#F4F1ED', textSecondary: '#B8B0A4', textMuted: '#8A8278', textFaint: '#645E55',
+  textPrimary: '#F4F1ED', textSecondary: '#B8B0A4', textMuted: '#A69D90', textFaint: '#645E55',
   borderSubtle: '#302C26', borderDefault: '#3D3A34', borderStrong: '#514B42',
   coral: '#CD6B4A', coralSurface: '#CD6B4A', coralSurfaceHover: '#D97757', coralSoft: 'rgba(205, 107, 74, 0.14)',
   sage: '#6FBE92', sageDeep: '#2F6B49', sageSoft: 'rgba(111, 190, 146, 0.14)',
@@ -145,7 +145,7 @@ const WARM: Palette = {
 const SLATE: Palette = {
   canvas: '#16181B', surface: '#1E2125', raised: '#272B30', hover: '#23272C', sunken: '#111316',
   scrim: 'rgba(0, 0, 0, 0.55)',
-  textPrimary: '#EEF1F4', textSecondary: '#C2C8CF', textMuted: '#8B939C', textFaint: '#5C636B',
+  textPrimary: '#EEF1F4', textSecondary: '#C2C8CF', textMuted: '#A6AEB8', textFaint: '#5C636B',
   borderSubtle: '#262A2F', borderDefault: '#383D44', borderStrong: '#4A5058',
   coral: '#CD6B4A', coralSurface: '#CD6B4A', coralSurfaceHover: '#D97757', coralSoft: 'rgba(205, 107, 74, 0.14)',
   sage: '#6FBE92', sageDeep: '#2F6B49', sageSoft: 'rgba(111, 190, 146, 0.14)',
@@ -158,7 +158,7 @@ const SLATE: Palette = {
 const MONO: Palette = {
   canvas: '#0E0D0C', surface: '#161513', raised: '#1E1C1A', hover: '#1B1917', sunken: '#070706',
   scrim: 'rgba(0, 0, 0, 0.7)',
-  textPrimary: '#F7F5F2', textSecondary: '#CAC4BA', textMuted: '#857E73', textFaint: '#565047',
+  textPrimary: '#F7F5F2', textSecondary: '#CAC4BA', textMuted: '#A69F94', textFaint: '#565047',
   borderSubtle: '#221F1B', borderDefault: '#37332D', borderStrong: '#4A453D',
   coral: '#D6724E', coralSurface: '#D6724E', coralSurfaceHover: '#E08760', coralSoft: 'rgba(214, 114, 78, 0.15)',
   sage: '#6FBE92', sageDeep: '#2F6B49', sageSoft: 'rgba(111, 190, 146, 0.14)',
@@ -171,7 +171,7 @@ const MONO: Palette = {
 const PAPER: Palette = {
   canvas: '#EDE8DF', surface: '#F7F3EC', raised: '#FFFFFF', hover: '#EFE9DF', sunken: '#E7E0D2',
   scrim: 'rgba(40, 34, 28, 0.35)',
-  textPrimary: '#1F1E1C', textSecondary: '#5A544C', textMuted: '#8A8278', textFaint: '#A99F8E',
+  textPrimary: '#1F1E1C', textSecondary: '#5A544C', textMuted: '#6B655C', textFaint: '#A99F8E',
   borderSubtle: '#E4DCCD', borderDefault: '#D8D0C0', borderStrong: '#BEB29B',
   coral: '#C96442', coralSurface: '#A24E2C', coralSurfaceHover: '#94472A', coralSoft: 'rgba(201, 100, 66, 0.12)',
   sage: '#2F8F5E', sageDeep: '#245F40', sageSoft: 'rgba(47, 143, 94, 0.13)',
@@ -184,7 +184,7 @@ const PAPER: Palette = {
 const CLOUD: Palette = {
   canvas: '#F4F1ED', surface: '#FBFAF7', raised: '#FFFFFF', hover: '#F1EEE8', sunken: '#EDE8DF',
   scrim: 'rgba(40, 34, 28, 0.3)',
-  textPrimary: '#1F1E1C', textSecondary: '#5A544C', textMuted: '#8A8278', textFaint: '#ABA191',
+  textPrimary: '#1F1E1C', textSecondary: '#5A544C', textMuted: '#6B655C', textFaint: '#ABA191',
   borderSubtle: '#EDE7DC', borderDefault: '#D8D0C0', borderStrong: '#C2B8A6',
   coral: '#C96442', coralSurface: '#A24E2C', coralSurfaceHover: '#94472A', coralSoft: 'rgba(201, 100, 66, 0.12)',
   sage: '#2F8F5E', sageDeep: '#245F40', sageSoft: 'rgba(47, 143, 94, 0.13)',

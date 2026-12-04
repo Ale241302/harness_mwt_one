@@ -34,7 +34,7 @@ describe('theme bootstrap row', () => {
     expect(head.text.startsWith(':root{color-scheme:dark}body{background-color:#1B1A17;--dsh-boot-bg:#1B1A17;')).toBe(true)
     // The palette's aliases ride the same rule, so the interval before the theme
     // presenter runs already paints this palette and not the base sheet.
-    expect(head.text).toContain('--dsw-alias-label-tertiary:#8A8278')
+    expect(head.text).toContain('--dsw-alias-label-tertiary:#A69D90')
     expect(head.text).toContain('--dsw-alias-brand-primary:#CD6B4A')
     expect(document.body.hasAttribute(DARK_ATTRIBUTE)).toBe(false)
     if (body?.kind !== 'script') throw new Error('theme body bootstrap row is not a script')
