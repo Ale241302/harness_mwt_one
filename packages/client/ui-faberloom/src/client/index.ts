@@ -49,6 +49,7 @@ import { MailSuggestionBanner } from './mail-suggestion-banner.tsx'
 import type { FloatSuggestionPayload, MailSpaceOffer } from './mail-suggestion-banner.tsx'
 import type { DraftSuggestionPayload, MailChatInput, MailSuggestionPayload } from './panels.tsx'
 import { runTaskChat } from './task-chat.ts'
+import { clearFloatSuggestion } from './float-suggestion.ts'
 import { createWorkspaceStore } from './store.ts'
 import { en, es, zh, type FaberloomKey } from './locales.ts'
 import { FABERLOOM_THEME_SOURCE, faberloomTokens } from './theme.ts'
@@ -330,15 +331,6 @@ function registerSurface(ctx: ClientContext): void {
   }
 
   /** Drop the published card after the owner accepted it. */
-  function clearFloatSuggestion(): void {
-    try {
-      localStorage.removeItem('faberloom.mail.suggestion')
-    } catch {
-      // A blocked storage only leaves the card data behind.
-    }
-    window.dispatchEvent(new Event('faberloom:mail-suggestion'))
-  }
-
   /**
    * Link a draft to its confirmed Space and keep the conversation in the float.
    * The revision is read again at click time, so an agent edit made meanwhile

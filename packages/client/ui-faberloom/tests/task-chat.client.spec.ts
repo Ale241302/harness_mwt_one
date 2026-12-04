@@ -7,6 +7,7 @@ import { runTaskChat, taskChatOriginKey } from '../src/client/task-chat.ts'
 /** A ctx whose session/layout seats record what the gesture did. */
 function fakeCtx() {
   const prompt = vi.fn(async () => {})
+  const rename = vi.fn(async () => {})
   const live = new Set<string>()
   let count = 0
   const create = vi.fn(async () => {
@@ -15,7 +16,7 @@ function fakeCtx() {
     live.add(id)
     return id
   })
-  const binding = vi.fn((id: string) => live.has(id) ? { session: { prompt } } : undefined)
+  const binding = vi.fn((id: string) => live.has(id) ? { session: { prompt, rename } } : undefined)
   const open = vi.fn()
   const refresh = vi.fn(async () => {})
   const selectPanel = vi.fn()
@@ -27,7 +28,7 @@ function fakeCtx() {
     remote: { faberloomView: { boardAttachIterationChat: attach } },
     get: (name: string) => (name === 'remote.faberloomView' ? ctx.remote.faberloomView : undefined),
   } as unknown as Context
-  return { ctx, create, prompt, open, selectPanel, openFloatConversation, attach, live }
+  return { ctx, create, prompt, rename, open, selectPanel, openFloatConversation, attach, live }
 }
 
 beforeEach(() => { window.localStorage.clear() })
@@ -51,7 +52,8 @@ describe('runTaskChat', () => {
   })
 
   it('opens the conversation in the floating dock when the case asks for it', async () => {
-    const { ctx, open, selectPanel, openFloatConversation, prompt } = fakeCtx()
+    const { ctx, open, selectPanel, openFloatConversation, prompt, rename } = fakeCtx()
+    window.localStorage.setItem('faberloom.mail.suggestion', '{"uid":"m1"}')
     runTaskChat(ctx, { setError: vi.fn() }, {
       kind: 'board',
       title: 'Cobranza sin conciliar',
@@ -63,7 +65,10 @@ describe('runTaskChat', () => {
     expect(open).toHaveBeenCalledWith('session-1')
     expect(selectPanel).not.toHaveBeenCalled()
     expect(prompt).toHaveBeenCalledOnce()
+    expect(rename).toHaveBeenCalledWith('Cobranza sin conciliar')
     expect(window.localStorage.getItem('faberloom.chat.binding.board.item-1')).toBe('session-1')
+    // The card a previous mail chat left over the float does not survive here.
+    expect(window.localStorage.getItem('faberloom.mail.suggestion')).toBeNull()
   })
 
   it('names the agent the owner assigned to the task', async () => {

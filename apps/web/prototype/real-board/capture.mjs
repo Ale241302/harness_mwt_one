@@ -294,6 +294,8 @@ try {
   // 8. The case's floating chat: it opens over the case with the item's
   // declared context. Last step, so a float that stays open cannot disturb the
   // earlier captures.
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(400)
   await openPanel(page, 'Mesa de trabajo')
   await page.waitForSelector('nav[aria-label="Cola"] ol > li', { timeout: 30_000 })
   await page.getByRole('button', { name: /^Revisar$/u }).first().click()

@@ -13,6 +13,7 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 // Type-only: pulls ctx.layout.selectPanel.
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import { viewRemoteOf } from './view-remote.ts'
+import { clearFloatSuggestion } from './float-suggestion.ts'
 
 /** The one write the seed performs on the shared store: publish a failure. */
 export interface TaskChatBound {
@@ -170,8 +171,12 @@ export function runTaskChat(ctx: ClientContext, bound: TaskChatBound, input: Tas
   // The same conversation can be asked for in the floating dock (a task read
   // over the Mesa) or in the main workspace; only where it lands changes.
   const reveal = (): void => {
-    if (input.float === true) ctx.layout.openFloatConversation()
-    else ctx.layout.selectPanel(null)
+    if (input.float === true) {
+      // A mail or draft chat leaves its Space card over the float; a task chat
+      // does not speak for that mail.
+      clearFloatSuggestion()
+      ctx.layout.openFloatConversation()
+    } else ctx.layout.selectPanel(null)
   }
   void (async () => {
     // One conversation per origin: reopening the same task or attempt opens
@@ -203,6 +208,9 @@ export function runTaskChat(ctx: ClientContext, bound: TaskChatBound, input: Tas
     }
     const session = ctx.sessions.binding(sessionId)?.session
     if (session !== undefined) {
+      // The float headers a conversation by its title; a task chat names the
+      // task, not an opaque session id.
+      await session.rename(input.title).catch(() => undefined)
       await session.prompt([{ type: 'text', text: promptFor(input) }], 'queue')
     }
     ctx.sessions.open(sessionId)
