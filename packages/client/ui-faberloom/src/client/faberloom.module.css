@@ -3595,7 +3595,8 @@
   align-items: flex-start;
   gap: 4px;
   min-width: 0;
-  color: var(--dsw-alias-label-tertiary);
+  /* A field caption, not a hint: the tertiary token fails AA at this size. */
+  color: var(--dsw-alias-label-secondary);
 }
 
 /* The score block explains one field and carries its own actions; it takes a
