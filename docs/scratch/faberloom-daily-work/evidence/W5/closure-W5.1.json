@@ -1,0 +1,13 @@
+{
+  "ola": "W5.1",
+  "estado": "READY_FOR_CEO",
+  "sha": "e098f3ec7d41e3a353145a50c0557c8d26fe9a18",
+  "autor": "faberloom-ui + faberloom-learning (sesión de trabajo)",
+  "revisor": "Code Reviewer (sesión independiente)",
+  "veredicto": "PASS",
+  "observacion": "La página muestra las nueve tarjetas en orden, Documentos es la novena con abrir/renombrar/mover/archivar recuperable, Permisos es resumen con enlace a Configurar y la página no tiene botón relleno. Un fallo de lectura se pinta como No data y oculta el estado vacío.",
+  "controlPositivo": "registration.client.spec.tsx: nueve data-space-section, nueve data-card-source, sin botones primary, ida y vuelta a Configurar, archivar y restaurar; space-archive.spec.ts conserva bytes y rechaza destino ocupado.",
+  "controlNegativo": "spaceLinks falla y la tarjeta muestra No data: links offline sin el texto not connected; archivar .FABERLOOM, .faberloom y ../ se rechaza.",
+  "limitaciones": "CA-25 abre el panel/sección, no siempre el control concreto. Las capturas son anteriores a e098f3e.",
+  "retroceso": "Revertir e098f3e y desplegar 4f1523b5d1; no hay migración de datos."
+}

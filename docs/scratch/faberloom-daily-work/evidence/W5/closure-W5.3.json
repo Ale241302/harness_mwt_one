@@ -1,0 +1,13 @@
+{
+  "ola": "W5.3",
+  "estado": "READY_FOR_CEO",
+  "sha": "e098f3ec7d41e3a353145a50c0557c8d26fe9a18",
+  "autor": "faberloom-learning (sesión de trabajo)",
+  "revisor": "Code Reviewer (sesión independiente)",
+  "veredicto": "PASS",
+  "observacion": "Editar una rutina activa guarda un borrador con hash y no cambia la versión que corre; testRoutineDraft no llama handlers; una corrida shadow no llama ningún handler, no escribe el ledger, no cuenta en countExecutionsAtVersion ni en health().runs; activar crea la versión siguiente, limpia el borrador y no hereda grants.",
+  "controlPositivo": "candidate-shadow.spec.ts: seis pruebas de borrador, hash, simulación sin efectos, sombra inerte, activación y descarte; liveness.spec.ts: health.runs 0 con sombra y 1 con corrida real.",
+  "controlNegativo": "El handler de efecto lanza si se llama en simulación o sombra y nunca se llama; el MCP no declarado como efecto tampoco se ejecuta en sombra.",
+  "limitaciones": "La sombra no evalúa gates ni compara input; el correo no tiene prueba dedicada.",
+  "retroceso": "Revertir e098f3e y desplegar 4f1523b5d1; las corridas y el ledger existentes se conservan."
+}

@@ -1,0 +1,13 @@
+{
+  "ola": "W5.2",
+  "estado": "READY_FOR_CEO",
+  "sha": "e098f3ec7d41e3a353145a50c0557c8d26fe9a18",
+  "autor": "faberloom-learning + faberloom-ui (sesión de trabajo)",
+  "revisor": "Code Reviewer (sesión independiente)",
+  "veredicto": "PASS",
+  "observacion": "routineDrawing es una función pura de la definición y la versión: mismo input, mismo dibujo; cambio de definición, dibujo nuevo; una corrida de otra versión no se superpone; cada paso conserva handler, espera y efecto; una llamada observada no declarada se marca.",
+  "controlPositivo": "routine-drawing.client.spec.ts: identidad, cambio, pasos/efecto/espera, superposición de la misma versión y ausencia declarada.",
+  "controlNegativo": "Una corrida de routineVersion 1 no se pinta sobre la definición v2 y el dibujo declara hasRun false.",
+  "limitaciones": "El dibujo es de escritorio; la captura a 390 px queda para la aceptación de teléfono de W7.",
+  "retroceso": "Revertir e098f3e y desplegar 4f1523b5d1; no hay migración de datos."
+}

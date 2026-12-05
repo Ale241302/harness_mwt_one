@@ -1,0 +1,13 @@
+{
+  "ola": "W5.4",
+  "estado": "READY_FOR_CEO",
+  "sha": "e098f3ec7d41e3a353145a50c0557c8d26fe9a18",
+  "autor": "faberloom-mail + faberloom-ui (sesión de trabajo)",
+  "revisor": "Code Reviewer (sesión independiente)",
+  "veredicto": "PASS",
+  "observacion": "Convertir desde el trabajo o el correo crea solo un borrador inactivo que conserva tablero:<id> · <título> o correo:<uid> · <intent>; el buzón conserva lectura, papelera con Deshacer, restaurar y mover; Documentos archiva y restaura; ¿Dónde quedó? sirve las 239 filas V1 con ancla o motivo.",
+  "controlPositivo": "donde-quedo-e1.spec.ts: 239 ids comparados con el CSV V1 y toda fila con ancla o motivo; space-archive.spec.ts: archivar/restaurar y destino ocupado; registration.client.spec.tsx: archivar y restaurar desde la página.",
+  "controlNegativo": "Un archivo existente en el destino de restaurar se rechaza; .faberloom, .FABERLOOM y ../ se rechazan; convertir no llama activateRoutine.",
+  "limitaciones": "CA-25 abre el panel o la sección, no siempre el control concreto. La restauración durable de lotes después de recargar no tiene listado; se restaura mientras el aviso está en pantalla.",
+  "retroceso": "Revertir e098f3e y desplegar 4f1523b5d1; los archivos archivados quedan en .faberloom/archive y no se borran."
+}
