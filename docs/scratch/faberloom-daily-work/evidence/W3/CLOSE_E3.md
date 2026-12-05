@@ -2,7 +2,7 @@
 
 - Entrega: E3.
 - Olas: W3.1, W3.2, W3.3, W3.4, W3.5 y W3.6.
-- Commit medido: `6a9b136468da3e2cb5b2cd71d6598688bcce1d55`.
+- Commit medido: `b6a66f39ceea00551967f8bd12448a20aa10d289`.
 - Fecha: 2-dic-2026.
 - Autor: sesión principal de FaberLoom, con los contratos `contracts/W3.1.md` a `W3.6.md`.
 - Revisor: sesión Code Reviewer independiente, una por ola; todas empezaron en `NEEDS_WORK` y cerraron en `PASS` después de corregir.
