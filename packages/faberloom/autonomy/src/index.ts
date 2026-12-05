@@ -12,7 +12,7 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { z } from 'zod'
-import { autonomyDomainSpec, type AuditRecord, type SampleReviewRecord, type UnitRecord } from './spec.ts'
+import { autonomyDomainSpec, type AuditRecord, type SampleReviewRecord, type UnitRecord, type UsageRecord } from './spec.ts'
 import { FaberLoomAutonomyRefusal } from './refusal.ts'
 import type { Domain, KvTable } from '@deepseek-ai/dsh-storage-domain'
 import type {
@@ -21,14 +21,25 @@ import type {
   AutonomyAuditEventKind,
   AutonomyDelegationSuspensionNumbers,
   AutonomyDelegationWindow,
+  AutonomyBudget,
+  AutonomyBudgetDecision,
   AutonomyEligibility,
+  AutonomyIncidentSuspensionNumbers,
   AutonomyOutcome,
+  AutonomyOutcomeCoverage,
   AutonomyOutcomeKind,
   AutonomyOutcomePort,
   AutonomyOutcomeQuery,
   AutonomyPeriod,
   AutonomyPromotion,
+  AutonomyRateWindowPolicy,
   AutonomyReportOptions,
+  AutonomyRoutineResult,
+  AutonomyUsageEntry,
+  AutonomyUsageGroup,
+  AutonomyUsageInput,
+  AutonomyUsageQuery,
+  AutonomyUsageSummary,
   AutonomySamplePlan,
   AutonomySampleReview,
   AutonomySampleSummary,
@@ -115,6 +126,14 @@ export interface Config {
    * `null` keeps the period unsigned, and an explicit `period` wins over it.
    */
   readonly periodDays?: number | null
+  /**
+   * How the delegation window decides whether it may evaluate a rate. `available`
+   * evaluates whatever it has; `from-window` (I1-11 B) evaluates only from the
+   * configured window, so a five-run streak never suspends by rate.
+   */
+  readonly rateWindowPolicy?: AutonomyRateWindowPolicy
+  /** Configured monetary limit, or `null` when the deployment has none. */
+  readonly budget?: AutonomyBudget | null
 }
 
 /** Validated autonomy configuration. */
@@ -133,6 +152,8 @@ export const Config = z.object({
     .nullable()
     .default(null),
   periodDays: z.number().int().positive().nullable().default(null),
+  rateWindowPolicy: z.enum(['available', 'from-window']).default('from-window'),
+  budget: z.object({ amount: z.number().nonnegative(), currency: z.string().min(1) }).nullable().default(null),
 })
 
 /** Configuration after validation, with every default resolved. */
@@ -150,8 +171,12 @@ interface OutcomeTally {
   discarded: number
   /** Technical failures, excluded from every denominator. */
   technicalFailures: number
+  /** Outcomes discarded because the item was already counted. */
+  duplicates: number
   /** One entry per delegation, technical failures excluded. */
   delegations: AutonomyOutcome[]
+  /** One group per routine and version, plus the unit total. */
+  routines: AutonomyRoutineResult[]
 }
 
 /** One audit entry as the service writes it. */
@@ -179,7 +204,16 @@ interface AuditInput {
  * @returns the branded key the store and the consumers share.
  */
 export function autonomyUnitId(ref: AutonomyUnitRef): FaberLoomAutonomyUnitId {
-  return brandString<FaberLoomAutonomyUnitId>([ref.tenantId, ref.spaceId, ref.agentId, ref.actionType].join('\u0000'))
+  const routine = ref.routineId ?? ''
+  const version = ref.routineVersion === undefined || ref.routineVersion === null ? '' : String(ref.routineVersion)
+  // A unit written before E4 has no routine or version; keep its four-field key
+  // so an upgrade reads the existing level instead of inventing a new unit.
+  if (routine.length === 0 && version.length === 0) {
+    return brandString<FaberLoomAutonomyUnitId>([ref.tenantId, ref.spaceId, ref.agentId, ref.actionType].join('\u0000'))
+  }
+  return brandString<FaberLoomAutonomyUnitId>(
+    [ref.tenantId, ref.spaceId, ref.agentId, ref.actionType, routine, version].join('\u0000'),
+  )
 }
 
 /** Key of one sample review: unit, period, and item. */
@@ -211,6 +245,12 @@ function validateRef(ref: AutonomyUnitRef): void {
   if (fields.some(value => value.trim().length === 0)) {
     throw new FaberLoomAutonomyRefusal('UNIT_REFERENCE_INVALID', 'a unit names its tenant, space, agent, and action type')
   }
+  if ((ref.routineId ?? '').trim().length === 0 && ref.routineVersion !== undefined && ref.routineVersion !== null) {
+    throw new FaberLoomAutonomyRefusal('UNIT_REFERENCE_INVALID', 'a routine version needs its routine id')
+  }
+  if (ref.routineVersion !== undefined && ref.routineVersion !== null && (!Number.isInteger(ref.routineVersion) || ref.routineVersion <= 0)) {
+    throw new FaberLoomAutonomyRefusal('UNIT_REFERENCE_INVALID', 'a routine version is a positive integer')
+  }
 }
 
 /** Refuse a period whose bounds are inverted; ISO-8601 instants compare as strings. */
@@ -222,7 +262,10 @@ function validatePeriod(period: AutonomyPeriod): void {
 
 /** Whether one outcome is a delegation rather than a human decision. */
 function isDelegation(kind: AutonomyOutcomeKind): boolean {
-  return kind === 'delegated-confirmed' || kind === 'delegated-reversed' || kind === 'delegated-failed'
+  return kind === 'delegated-confirmed'
+    || kind === 'delegated-reversed'
+    || kind === 'delegated-failed'
+    || kind === 'delegated-claimed'
 }
 
 /** Order outcomes by instant, then by item, so a window is reproducible. */
@@ -237,6 +280,10 @@ function byInstant(left: AutonomyOutcome, right: AutonomyOutcome): number {
  * @param outcomes - every outcome the port reported for the unit.
  * @returns the denominators and the delegations the monitoring window needs.
  */
+function routineKeyOf(outcome: AutonomyOutcome): string {
+  return `${outcome.routineId ?? ''}\u0000${outcome.routineVersion === undefined || outcome.routineVersion === null ? '' : String(outcome.routineVersion)}`
+}
+
 function tallyOutcomes(outcomes: readonly AutonomyOutcome[]): OutcomeTally {
   const tally: OutcomeTally = {
     realRuns: 0,
@@ -244,9 +291,47 @@ function tallyOutcomes(outcomes: readonly AutonomyOutcome[]): OutcomeTally {
     approvedWithIntervention: 0,
     discarded: 0,
     technicalFailures: 0,
+    duplicates: 0,
     delegations: [],
+    routines: [],
+  }
+  const seen = new Set<string>()
+  interface MutableRoutineResult {
+    routineId: string | null
+    routineVersion: number | null
+    realRuns: number
+    approvedWithoutIntervention: number
+    approvedWithIntervention: number
+    discarded: number
+    approvalShare: number | undefined
+    technicalFailures: number
+  }
+  const routines = new Map<string, MutableRoutineResult>()
+  const groupOf = (outcome: AutonomyOutcome): MutableRoutineResult => {
+    const key = routineKeyOf(outcome)
+    const existing = routines.get(key)
+    if (existing !== undefined) return existing
+    const created: MutableRoutineResult = {
+      routineId: outcome.routineId ?? null,
+      routineVersion: outcome.routineVersion ?? null,
+      realRuns: 0,
+      approvedWithoutIntervention: 0,
+      approvedWithIntervention: 0,
+      discarded: 0,
+      approvalShare: undefined,
+      technicalFailures: 0,
+    }
+    routines.set(key, created)
+    return created
   }
   for (const outcome of outcomes) {
+    // The same closed item is one run even when two events report it.
+    if (seen.has(outcome.itemId)) {
+      tally.duplicates += 1
+      continue
+    }
+    seen.add(outcome.itemId)
+    const group = groupOf(outcome)
     if (outcome.kind === 'technical-failure') {
       if (outcome.reason === undefined || outcome.reason.trim().length === 0) {
         throw new FaberLoomAutonomyRefusal(
@@ -255,6 +340,7 @@ function tallyOutcomes(outcomes: readonly AutonomyOutcome[]): OutcomeTally {
         )
       }
       tally.technicalFailures += 1
+      group.technicalFailures += 1
       continue
     }
     if (isDelegation(outcome.kind)) {
@@ -262,10 +348,28 @@ function tallyOutcomes(outcomes: readonly AutonomyOutcome[]): OutcomeTally {
       continue
     }
     tally.realRuns += 1
-    if (outcome.kind === 'approved') tally.approved += 1
-    else if (outcome.kind === 'approved-with-intervention') tally.approvedWithIntervention += 1
-    else tally.discarded += 1
+    group.realRuns += 1
+    if (outcome.kind === 'approved') {
+      tally.approved += 1
+      group.approvedWithoutIntervention += 1
+    } else if (outcome.kind === 'approved-with-intervention') {
+      tally.approvedWithIntervention += 1
+      group.approvedWithIntervention += 1
+    } else {
+      tally.discarded += 1
+      group.discarded += 1
+    }
   }
+  tally.routines = [...routines.values()]
+    .map(group => ({
+      ...group,
+      approvalShare: group.realRuns === 0 ? undefined : group.approvedWithoutIntervention / group.realRuns,
+    }))
+    .sort((left, right) => {
+      const routine = (left.routineId ?? '').localeCompare(right.routineId ?? '')
+      if (routine !== 0) return routine
+      return (left.routineVersion ?? 0) - (right.routineVersion ?? 0)
+    })
   return tally
 }
 
@@ -275,7 +379,11 @@ function tallyOutcomes(outcomes: readonly AutonomyOutcome[]): OutcomeTally {
  * @param size - how many delegations the window keeps.
  * @returns the window and its rate; the rate is `undefined` when empty.
  */
-function delegationWindow(delegations: readonly AutonomyOutcome[], size: number): AutonomyDelegationWindow {
+function delegationWindow(
+  delegations: readonly AutonomyOutcome[],
+  size: number,
+  policy: AutonomyRateWindowPolicy,
+): AutonomyDelegationWindow {
   const ordered = [...delegations].sort(byInstant)
   const window = ordered.slice(Math.max(0, ordered.length - size))
   let confirmed = 0
@@ -286,8 +394,11 @@ function delegationWindow(delegations: readonly AutonomyOutcome[], size: number)
     else if (outcome.kind === 'delegated-reversed') reversed += 1
     else failed += 1
   }
-  const rate = window.length === 0 ? undefined : (reversed + failed) / window.length
-  return { window: window.length, confirmed, reversed, failed, rate }
+  // I1-11 B: below the configured window the rate is not evaluated, so a short
+  // streak never suspends; the incident rule still suspends from the first case.
+  const evaluated = policy === 'available' || window.length >= size
+  const rate = evaluated && window.length > 0 ? (reversed + failed) / window.length : undefined
+  return { window: window.length, confirmed, reversed, failed, rate, evaluated, policy }
 }
 
 /** Map one durable unit to the consumer-facing unit. */
@@ -298,6 +409,21 @@ function toUnit(id: FaberLoomAutonomyUnitId, record: UnitRecord): AutonomyUnit {
 /** Map one durable sample review to the consumer-facing review. */
 function toSampleReview(record: SampleReviewRecord): AutonomySampleReview {
   return { ...record, unitId: brandString<FaberLoomAutonomyUnitId>(record.unitId) }
+}
+
+/** What one read covered, stated instead of implied. */
+function coverageOf(
+  outcomes: readonly AutonomyOutcome[],
+  duplicates: number,
+  period: AutonomyPeriod | null,
+): AutonomyOutcomeCoverage {
+  return {
+    source: 'faberloomAutonomyOutcomes',
+    read: outcomes.length,
+    duplicates,
+    window: period === null ? null : { from: period.from, until: period.until },
+    complete: true,
+  }
 }
 
 /** Order units for display: space, then agent, then action type. */
@@ -364,6 +490,10 @@ export class FaberLoomAutonomy extends Service {
     return (await this.domain()).table('audit')
   }
 
+  private async usageTable(): Promise<KvTable<string, UsageRecord>> {
+    return (await this.domain()).table('usage')
+  }
+
   /** Check the actor tenant against the unit and validate its reference. */
   private scopeOf(actor: AutonomyActor, ref: AutonomyUnitRef): string {
     const tenantId = requireTenant(actor)
@@ -404,7 +534,11 @@ export class FaberLoomAutonomy extends Service {
    * @param period - window to read, or `null` for everything the port reports.
    * @returns the outcomes the port answered.
    */
-  private async readOutcomes(ref: AutonomyUnitRef, period: AutonomyPeriod | null): Promise<readonly AutonomyOutcome[]> {
+  private async readOutcomes(
+    ref: AutonomyUnitRef,
+    period: AutonomyPeriod | null,
+    options: AutonomyReportOptions = {},
+  ): Promise<readonly AutonomyOutcome[]> {
     const port = this.ctx.get('faberloomAutonomyOutcomes')
     if (port === undefined) {
       throw new FaberLoomAutonomyRefusal(
@@ -417,6 +551,9 @@ export class FaberLoomAutonomy extends Service {
       spaceId: ref.spaceId,
       agentId: ref.agentId,
       actionType: ref.actionType,
+      ...(ref.routineId === undefined || ref.routineId === null ? {} : { routineId: ref.routineId }),
+      ...(ref.routineVersion === undefined || ref.routineVersion === null ? {} : { routineVersion: ref.routineVersion }),
+      ...(options.caseId === undefined ? {} : { itemId: options.caseId }),
       ...(period === null ? {} : { from: period.from, until: period.until }),
     }
     return port.readOutcomes(query)
@@ -468,6 +605,7 @@ export class FaberLoomAutonomy extends Service {
     period: AutonomyPeriod | null,
     tally: OutcomeTally,
     samples: readonly AutonomySampleSummary[],
+    coverage: AutonomyOutcomeCoverage,
   ): AutonomyUnitReport {
     const approvalShare = tally.realRuns === 0 ? undefined : tally.approved / tally.realRuns
     const realRunsMet = tally.realRuns >= this.policy.minimumRealRuns
@@ -498,7 +636,9 @@ export class FaberLoomAutonomy extends Service {
       discarded: tally.discarded,
       approvalShare,
       technicalFailures: tally.technicalFailures,
-      delegations: delegationWindow(tally.delegations, this.policy.monitoringWindow),
+      routines: tally.routines,
+      coverage,
+      delegations: delegationWindow(tally.delegations, this.policy.monitoringWindow, this.policy.rateWindowPolicy),
       samples,
       eligibility,
       suspension: record.suspension,
@@ -524,6 +664,8 @@ export class FaberLoomAutonomy extends Service {
       spaceId: ref.spaceId,
       agentId: ref.agentId,
       actionType: ref.actionType,
+      routineId: ref.routineId ?? null,
+      routineVersion: ref.routineVersion ?? null,
       level: 'SHADOW',
       createdAt: now,
       updatedAt: now,
@@ -603,8 +745,10 @@ export class FaberLoomAutonomy extends Service {
     const tenantId = this.scopeOf(actor, ref)
     const { id, record } = await this.storedUnit(ref)
     const period = this.evaluationPeriod(options)
-    const tally = tallyOutcomes(await this.readOutcomes(ref, period))
-    return this.composeReport(id, record, period, tally, await this.sampleSummaries(tenantId, id))
+    const outcomes = await this.readOutcomes(ref, period, options)
+    const tally = tallyOutcomes(outcomes)
+    const coverage = coverageOf(outcomes, tally.duplicates, period)
+    return this.composeReport(id, record, period, tally, await this.sampleSummaries(tenantId, id), coverage)
   }
 
   /**
@@ -626,12 +770,14 @@ export class FaberLoomAutonomy extends Service {
     const tenantId = this.scopeOf(actor, ref)
     const { id, record } = await this.storedUnit(ref)
     const period = this.evaluationPeriod(options)
-    const tally = tallyOutcomes(await this.readOutcomes(ref, period))
+    const outcomes = await this.readOutcomes(ref, period, options)
+    const tally = tallyOutcomes(outcomes)
+    const coverage = coverageOf(outcomes, tally.duplicates, period)
     const samples = await this.sampleSummaries(tenantId, id)
-    if (record.level !== 'DELEGADO') return this.composeReport(id, record, period, tally, samples)
-    const window = delegationWindow(tally.delegations, this.policy.monitoringWindow)
-    if (window.rate === undefined || window.rate <= this.policy.suspensionRate) {
-      return this.composeReport(id, record, period, tally, samples)
+    if (record.level !== 'DELEGADO') return this.composeReport(id, record, period, tally, samples, coverage)
+    const window = delegationWindow(tally.delegations, this.policy.monitoringWindow, this.policy.rateWindowPolicy)
+    if (!window.evaluated || window.rate === undefined || window.rate <= this.policy.suspensionRate) {
+      return this.composeReport(id, record, period, tally, samples, coverage)
     }
     const suspension = await this.suspendByDelegations(id, record, window, tally.technicalFailures, period)
     const suspended: UnitRecord = {
@@ -641,7 +787,7 @@ export class FaberLoomAutonomy extends Service {
       promotion: null,
       suspension,
     }
-    return this.composeReport(id, suspended, period, tally, samples)
+    return this.composeReport(id, suspended, period, tally, samples, coverage)
   }
 
   /**
@@ -660,9 +806,13 @@ export class FaberLoomAutonomy extends Service {
     if (record.level === 'DELEGADO') {
       throw new FaberLoomAutonomyRefusal('ALREADY_DELEGATED', 'the unit already executes alone')
     }
-    const period = this.policy.period
-    const tally = tallyOutcomes(await this.readOutcomes(ref, period))
-    const report = this.composeReport(id, record, period, tally, await this.sampleSummaries(record.tenantId, id))
+    // Promotion reads the same window the report shows: the signed period, the
+    // rolling periodDays, or the explicit null. It never counts a lifetime.
+    const period = this.evaluationPeriod({})
+    const outcomes = await this.readOutcomes(ref, period)
+    const tally = tallyOutcomes(outcomes)
+    const coverage = coverageOf(outcomes, tally.duplicates, period)
+    const report = this.composeReport(id, record, period, tally, await this.sampleSummaries(record.tenantId, id), coverage)
     if (!report.eligibility.meetsThreshold) {
       throw new FaberLoomAutonomyRefusal(
         'NOT_ELIGIBLE',
@@ -744,7 +894,11 @@ export class FaberLoomAutonomy extends Service {
       throw new FaberLoomAutonomyRefusal('NOT_DELEGATED', 'a sample reviews delegation output, and the unit is not delegated')
     }
     const key = periodKey(period)
-    const delegated = (await this.readOutcomes(ref, period)).filter(outcome => isDelegation(outcome.kind))
+    const read = (await this.readOutcomes(ref, period)).filter(outcome => isDelegation(outcome.kind))
+    // A repeated event of the same item is one delegation, not two samples.
+    const unique = new Map<string, AutonomyOutcome>()
+    for (const outcome of read) if (!unique.has(outcome.itemId)) unique.set(outcome.itemId, outcome)
+    const delegated = [...unique.values()]
     const target = Math.max(this.policy.sampleMinimum, Math.ceil(delegated.length * this.policy.sampleFraction))
     const table = await this.samples()
     const chosen = new Set<string>()
@@ -871,6 +1025,229 @@ export class FaberLoomAutonomy extends Service {
     }
     out.sort((left, right) => (left.at === right.at ? left.id.localeCompare(right.id) : left.at.localeCompare(right.at)))
     return out
+  }
+
+  /**
+   * Suspend one unit on a grave incident, from the first case, without waiting
+   * for a rate or a sample. The command is idempotent by `incidentKey`: the same
+   * incident returns the stored suspension and writes no second audit entry.
+   * @param actor - identity supplying the tenant.
+   * @param ref - unit the incident touches.
+   * @param input - incident key, kind, touched item and the visible reason.
+   * @returns the unit after the command.
+   */
+  async suspendForIncident(
+    actor: AutonomyActor,
+    ref: AutonomyUnitRef,
+    input: { readonly incidentKey: string; readonly kind: string; readonly itemId?: string | null; readonly reason: string },
+  ): Promise<AutonomyUnit> {
+    const tenantId = this.scopeOf(actor, ref)
+    const incidentKey = input.incidentKey.trim()
+    const kind = input.kind.trim()
+    const reason = input.reason.trim()
+    if (incidentKey.length === 0) throw new FaberLoomAutonomyRefusal('CAUSE_REQUIRED', 'an incident needs its key')
+    if (kind.length === 0) throw new FaberLoomAutonomyRefusal('CAUSE_REQUIRED', 'an incident needs its kind')
+    if (reason.length === 0) throw new FaberLoomAutonomyRefusal('CAUSE_REQUIRED', 'an incident needs its reason')
+    await this.ensureUnit(actor, ref)
+    const { id, record } = await this.storedUnit(ref)
+    if (record.suspension?.cause === 'incident' && record.suspension.numbers.incidentKey === incidentKey) {
+      return toUnit(id, record)
+    }
+    const now = new Date().toISOString()
+    const numbers: AutonomyIncidentSuspensionNumbers = {
+      incidentKey,
+      kind,
+      itemId: input.itemId ?? null,
+      reason,
+    }
+    const suspension: AutonomySuspension = { at: now, cause: 'incident', numbers }
+    const next: UnitRecord = { ...record, level: 'SUPERVISADO', updatedAt: now, promotion: null, suspension }
+    await (await this.units()).update(id, () => next)
+    await this.writeAudit({
+      unitId: id,
+      tenantId,
+      event: 'suspended',
+      actor: AUTOMATIC,
+      cause: 'incident',
+      detail: incidentKey,
+      numbers: { [kind]: 1 },
+    })
+    return toUnit(id, next)
+  }
+
+  /**
+   * Record one measured unit of work. The key is execution, step and source, so
+   * a repeated event settles once; a missing cost is stored as null, never zero.
+   * @param actor - identity supplying the tenant.
+   * @param input - routine, version, execution, step, agent, action, source and cost.
+   * @returns the stored entry.
+   */
+  async recordUsage(actor: AutonomyActor, input: AutonomyUsageInput): Promise<AutonomyUsageEntry> {
+    const tenantId = requireTenant(actor)
+    if (input.tenantId !== tenantId) {
+      throw new FaberLoomAutonomyRefusal('TENANT_MISMATCH', 'usage never crosses tenants')
+    }
+    for (const field of [input.spaceId, input.routineId, input.executionId, input.stepId, input.agentId, input.actionType]) {
+      if (field.trim().length === 0) {
+        throw new FaberLoomAutonomyRefusal('UNIT_REFERENCE_INVALID', 'usage names space, routine, execution, step, agent and action')
+      }
+    }
+    if (!Number.isInteger(input.routineVersion) || input.routineVersion <= 0) {
+      throw new FaberLoomAutonomyRefusal('UNIT_REFERENCE_INVALID', 'usage names a positive routine version')
+    }
+    if (input.cost !== undefined && input.cost !== null && !Number.isFinite(input.cost)) {
+      throw new FaberLoomAutonomyRefusal('UNIT_REFERENCE_INVALID', 'usage cost must be a finite number or absent')
+    }
+    // The same execution and step is one unit of work even when two channels
+    // report it; the source is evidence, not part of the identity.
+    const key = [tenantId, input.executionId, input.stepId].join('\u0000')
+    const table = await this.usageTable()
+    const existing = table.get(key)
+    if (existing !== undefined) return { ...existing }
+    const record: UsageRecord = {
+      tenantId,
+      spaceId: input.spaceId,
+      routineId: input.routineId,
+      routineVersion: input.routineVersion,
+      executionId: input.executionId,
+      stepId: input.stepId,
+      agentId: input.agentId,
+      actionType: input.actionType,
+      source: input.source,
+      at: input.at ?? new Date().toISOString(),
+      cost: input.cost === undefined || input.cost === null ? null : input.cost,
+      currency: input.currency ?? null,
+      units: input.units ?? null,
+      unit: input.unit ?? null,
+    }
+    await table.put(key, record)
+    return { ...record }
+  }
+
+  /**
+   * Read one usage report. Reading is pure: repeating it never adds a row.
+   * @param actor - reading identity and its tenant.
+   * @param query - tenant and the optional space, routine, version and window.
+   * @returns what the entries measured, or that the cost is unavailable.
+   */
+  async usage(actor: AutonomyActor, query: AutonomyUsageQuery): Promise<AutonomyUsageSummary> {
+    const tenantId = requireTenant(actor)
+    if (query.tenantId !== tenantId) {
+      throw new FaberLoomAutonomyRefusal('TENANT_MISMATCH', 'usage never crosses tenants')
+    }
+    const entries: UsageRecord[] = []
+    for (const [, record] of (await this.usageTable()).entries()) {
+      if (record.tenantId !== tenantId) continue
+      if (query.spaceId !== undefined && record.spaceId !== query.spaceId) continue
+      if (query.routineId !== undefined && record.routineId !== query.routineId) continue
+      if (query.routineVersion !== undefined && record.routineVersion !== query.routineVersion) continue
+      if (query.from !== undefined && record.at < query.from) continue
+      if (query.until !== undefined && record.at >= query.until) continue
+      entries.push(record)
+    }
+    const measuredEntries = entries.filter(entry => entry.cost !== null)
+    const measured = measuredEntries.length
+    const missing = entries.length - measured
+    const currencies = new Set(measuredEntries.map(entry => entry.currency).filter((value): value is string => value !== null))
+    // Mixed currencies are not summed: a total across USD and EUR would be a
+    // number nobody can explain. The report says the cost is unavailable.
+    const mixedCurrency = currencies.size > 1
+    const cost = measured === 0 || mixedCurrency
+      ? null
+      : measuredEntries.reduce((total, entry) => total + (entry.cost ?? 0), 0)
+    const availability = cost === null ? 'unavailable' : (missing > 0 ? 'partial' : 'measured')
+    const groups = new Map<string, { cost: number | null; entries: number; partial: boolean; currencies: Set<string> }>()
+    for (const entry of entries) {
+      const key = `${entry.routineId}@${String(entry.routineVersion)}`
+      const group = groups.get(key) ?? { cost: null, entries: 0, partial: false, currencies: new Set<string>() }
+      group.entries += 1
+      if (entry.cost === null) group.partial = true
+      else {
+        group.cost = (group.cost ?? 0) + entry.cost
+        if (entry.currency !== null) group.currencies.add(entry.currency)
+      }
+      groups.set(key, group)
+    }
+    const grouped: AutonomyUsageGroup[] = [...groups.entries()]
+      .map(([key, group]) => {
+        const mixed = group.currencies.size > 1
+        return {
+          key,
+          cost: mixed ? null : group.cost,
+          entries: group.entries,
+          partial: group.partial || mixed,
+        }
+      })
+      .sort((left, right) => left.key.localeCompare(right.key))
+    return {
+      availability,
+      entries: entries.length,
+      measured,
+      missing,
+      cost,
+      currency: mixedCurrency ? null : currencies.size === 1 ? [...currencies][0] ?? null : null,
+      limit: this.policy.budget,
+      spaceId: query.spaceId ?? null,
+      routineId: query.routineId ?? null,
+      routineVersion: query.routineVersion ?? null,
+      window: query.from === undefined || query.until === undefined ? null : { from: query.from, until: query.until },
+      groups: grouped,
+    }
+  }
+
+  /**
+   * Decide whether a channel may proceed under the configured limit, preserving
+   * the pending work either way. With no limit it proceeds; with a limit and no
+   * measured cost it refuses instead of inventing a tope.
+   * @param actor - identity supplying the tenant.
+   * @param input - space, routine, version, source and the pending work.
+   * @returns the decision and the pending count unchanged.
+   */
+  async budgetDecision(
+    actor: AutonomyActor,
+    input: {
+      readonly spaceId: string
+      readonly routineId: string
+      readonly routineVersion: number
+      readonly source: AutonomyUsageInput['source']
+      readonly pending: number
+    },
+  ): Promise<AutonomyBudgetDecision> {
+    const tenantId = requireTenant(actor)
+    const summary = await this.usage(actor, {
+      tenantId,
+      spaceId: input.spaceId,
+      routineId: input.routineId,
+      routineVersion: input.routineVersion,
+    })
+    const limit = this.policy.budget
+    if (limit === null) {
+      return { allowed: true, limit: null, spent: summary.cost, remaining: null, reason: 'NO_LIMIT', pending: input.pending }
+    }
+    // No entries is no spend, not an unavailable cost: the first run may start.
+    if (summary.entries === 0) {
+      return { allowed: true, limit, spent: 0, remaining: limit.amount, reason: 'WITHIN_LIMIT', pending: input.pending }
+    }
+    if (summary.cost === null) {
+      return {
+        allowed: false, limit, spent: null, remaining: null, reason: 'COST_UNAVAILABLE', pending: input.pending,
+      }
+    }
+    if (summary.currency !== null && summary.currency !== limit.currency) {
+      return {
+        allowed: false, limit, spent: summary.cost, remaining: null, reason: 'CURRENCY_MISMATCH', pending: input.pending,
+      }
+    }
+    const remaining = limit.amount - summary.cost
+    const allowed = remaining >= 0
+    return {
+      allowed,
+      limit,
+      spent: summary.cost,
+      remaining,
+      reason: allowed ? 'WITHIN_LIMIT' : 'LIMIT_EXCEEDED',
+      pending: input.pending,
+    }
   }
 
   /** Suspend one delegated unit because its recent delegations reversed or failed. */

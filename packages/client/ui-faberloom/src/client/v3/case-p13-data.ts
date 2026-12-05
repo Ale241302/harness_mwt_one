@@ -198,6 +198,13 @@ export function caseP13DataOf(projection: CaseP13Projection, t: CaseP13Copy): Ca
     open: sections.open.map(openRow),
     certainty: {
       percent: projection.certainty.percent,
+      basePercent: projection.certainty.basePercent ?? null,
+      tone: projection.certainty.tone ?? null,
+      version: projection.certainty.version ?? null,
+      reasons: projection.certainty.reasons,
+      adjustment: projection.certainty.adjustment.state === 'ready'
+        ? { value: projection.certainty.adjustment.value ?? 0, reason: projection.certainty.adjustment.reason }
+        : null,
       drawing: projection.drawing.map(step => `${step.label}${t('case.drawing.sep')}${step.destination}`),
       history: projection.history.map(row => ({ id: row.id, at: timeWord(row.at), label: row.label })),
       gap: gapReason('certainty.percent'),

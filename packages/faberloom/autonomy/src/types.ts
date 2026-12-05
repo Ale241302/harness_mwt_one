@@ -27,6 +27,10 @@ export interface AutonomyUnitRef {
   readonly agentId: string
   /** Action type the unit runs, e.g. `mail.send`. */
   readonly actionType: string
+  /** Routine whose results this unit measures, or absent for an action-only unit. */
+  readonly routineId?: string | null | undefined
+  /** Exact routine version; a new version is a new unit and starts at zero. */
+  readonly routineVersion?: number | null | undefined
 }
 
 /** Storage key of one unit, built from its four identity fields. */
@@ -110,6 +114,19 @@ export interface AutonomySampleSuspensionNumbers {
 export type AutonomySuspension =
   | { readonly at: string; readonly cause: 'delegation-rate'; readonly numbers: AutonomyDelegationSuspensionNumbers }
   | { readonly at: string; readonly cause: 'sample-rejected'; readonly numbers: AutonomySampleSuspensionNumbers }
+  | { readonly at: string; readonly cause: 'incident'; readonly numbers: AutonomyIncidentSuspensionNumbers }
+
+/** Numbers a grave-incident suspension records. */
+export interface AutonomyIncidentSuspensionNumbers {
+  /** Stable incident key; a repeated key never suspends twice. */
+  readonly incidentKey: string
+  /** What kind of incident it was, e.g. `external-reverted`. */
+  readonly kind: string
+  /** Item the incident touched, when it names one. */
+  readonly itemId: string | null
+  /** One line the panel can show without opening the case. */
+  readonly reason: string
+}
 
 /** One explicit promotion to `DELEGADO`. */
 export interface AutonomyPromotion {
@@ -133,6 +150,10 @@ export interface AutonomyUnit {
   readonly agentId: string
   /** Action type the unit runs. */
   readonly actionType: string
+  /** Routine whose results this unit measures, or null. */
+  readonly routineId: string | null
+  /** Exact routine version, or null. */
+  readonly routineVersion: number | null
   /** Current level. */
   readonly level: AutonomyLevel
   /** Instant the unit was registered. */
@@ -169,11 +190,12 @@ export type AutonomyOutcomeKind =
   | 'delegated-confirmed'
   | 'delegated-reversed'
   | 'delegated-failed'
+  | 'delegated-claimed'
   | 'technical-failure'
 
 /** One closed item, as the outcome port reports it. */
 export interface AutonomyOutcome {
-  /** Item the outcome closes. */
+  /** Item the outcome closes; the same item never counts twice. */
   readonly itemId: string
   /** ISO-8601 instant of the closure. */
   readonly at: string
@@ -181,6 +203,12 @@ export interface AutonomyOutcome {
   readonly kind: AutonomyOutcomeKind
   /** Why the item is a technical failure; required for that kind and ignored otherwise. */
   readonly reason?: string | undefined
+  /** Routine that produced the item, when the source knows it. */
+  readonly routineId?: string | null | undefined
+  /** Exact routine version that produced the item, when the source knows it. */
+  readonly routineVersion?: number | null | undefined
+  /** Where the outcome was read, e.g. `board:item`; never a model self-score. */
+  readonly source?: string | undefined
 }
 
 /** Query the outcome port answers. `until` is exclusive. */
@@ -193,6 +221,12 @@ export interface AutonomyOutcomeQuery {
   readonly agentId: string
   /** Action type of the unit. */
   readonly actionType: string
+  /** Routine to keep, when the read is scoped to one. */
+  readonly routineId?: string | null | undefined
+  /** Routine version to keep, when the read is scoped to one. */
+  readonly routineVersion?: number | null | undefined
+  /** One item to read, when the caller asks for a single case. */
+  readonly itemId?: string | undefined
   /** Inclusive ISO-8601 lower bound, when a period applies. */
   readonly from?: string | undefined
   /** Exclusive ISO-8601 upper bound, when a period applies. */
@@ -221,10 +255,51 @@ export interface AutonomyDelegationWindow {
   readonly confirmed: number
   /** Delegations reversed inside their window. */
   readonly reversed: number
-  /** Delegations that failed. */
+  /** Delegations that failed or were claimed back. */
   readonly failed: number
-  /** Reversed-or-failed share, or `undefined` when the window is empty. */
+  /** Reversed-or-failed share, or `undefined` when the window is empty or not evaluated. */
   readonly rate: number | undefined
+  /** Whether the policy evaluated the rate; false below the window when B is in force. */
+  readonly evaluated: boolean
+  /** Policy that decided whether the rate is evaluated. */
+  readonly policy: AutonomyRateWindowPolicy
+}
+
+/** How the delegation window decides whether it may evaluate a rate. */
+export type AutonomyRateWindowPolicy = 'available' | 'from-window'
+
+/** One routine and version inside a unit report. */
+export interface AutonomyRoutineResult {
+  /** Routine the group measures, or null for the unit total. */
+  readonly routineId: string | null
+  /** Exact routine version, or null. */
+  readonly routineVersion: number | null
+  /** Real runs of this routine and version. */
+  readonly realRuns: number
+  /** Approved without intervention. */
+  readonly approvedWithoutIntervention: number
+  /** Approved after an intervention. */
+  readonly approvedWithIntervention: number
+  /** Discarded. */
+  readonly discarded: number
+  /** Approved-without-intervention share, or undefined with no real runs. */
+  readonly approvalShare: number | undefined
+  /** Technical failures, excluded from the denominator. */
+  readonly technicalFailures: number
+}
+
+/** What one report actually read from its source. */
+export interface AutonomyOutcomeCoverage {
+  /** Source the outcomes were read from. */
+  readonly source: string
+  /** Outcomes the source returned. */
+  readonly read: number
+  /** Outcomes discarded because the same item was already counted. */
+  readonly duplicates: number
+  /** Window the read covered, or null when it was unbounded. */
+  readonly window: { readonly from: string; readonly until: string } | null
+  /** True when the source answered for the whole window without a declared gap. */
+  readonly complete: boolean
 }
 
 /** Review state of one sample of one period. */
@@ -284,6 +359,10 @@ export interface AutonomyUnitReport {
   readonly approvalShare: number | undefined
   /** Technical failures excluded from every denominator. */
   readonly technicalFailures: number
+  /** One entry per routine and version the unit measured. */
+  readonly routines: readonly AutonomyRoutineResult[]
+  /** What the source actually answered. */
+  readonly coverage: AutonomyOutcomeCoverage
   /** Reversal and failure rate over the recent delegations. */
   readonly delegations: AutonomyDelegationWindow
   /** One entry per sample period that holds items. */
@@ -298,6 +377,8 @@ export interface AutonomyUnitReport {
 export interface AutonomyReportOptions {
   /** Period to evaluate instead of the configured one. */
   readonly period?: AutonomyPeriod | undefined
+  /** One case to read, so a later result can be attached to the same item. */
+  readonly caseId?: string | undefined
 }
 
 /** One item selected for later human review. */
@@ -355,7 +436,164 @@ export interface AutonomySampleVerdict {
 }
 
 /** What one audit entry records. */
-export type AutonomyAuditEventKind = 'promoted' | 'supervised' | 'suspended' | 'sample-planned' | 'sample-reviewed'
+export type AutonomyAuditEventKind =
+  | 'promoted'
+  | 'supervised'
+  | 'suspended'
+  | 'sample-planned'
+  | 'sample-reviewed'
+  | 'usage-recorded'
+  | 'budget-checked'
+
+/** Whether a cost figure is fully measured, partly measured, or absent. */
+export type AutonomyUsageAvailability = 'measured' | 'partial' | 'unavailable'
+
+/** One measured unit of work, with its real cost when the source reported one. */
+export interface AutonomyUsageEntry {
+  /** Tenant the work belongs to. */
+  readonly tenantId: string
+  /** Workspace the work ran in. */
+  readonly spaceId: string
+  /** Routine that ran. */
+  readonly routineId: string
+  /** Exact routine version. */
+  readonly routineVersion: number
+  /** Execution that ran it. */
+  readonly executionId: string
+  /** Step inside the execution. */
+  readonly stepId: string
+  /** Agent that produced the work. */
+  readonly agentId: string
+  /** Action type of the step. */
+  readonly actionType: string
+  /** Channel that started the work: dispatcher, inbound, manual, or shadow. */
+  readonly source: AutonomyUsageSource
+  /** ISO-8601 instant the work settled. */
+  readonly at: string
+  /** Real cost, or null when the source did not report one. Never zero as a stand-in. */
+  readonly cost: number | null
+  /** Currency of `cost`, or null. */
+  readonly currency: string | null
+  /** Tokens or other counted units, when the source reports them. */
+  readonly units: number | null
+  /** Unit of `units`, e.g. `tokens`. */
+  readonly unit: string | null
+}
+
+/** Channel that started a measured unit of work. */
+export type AutonomyUsageSource = 'dispatcher' | 'inbound' | 'manual' | 'shadow'
+
+/** One usage record a producer writes. */
+export interface AutonomyUsageInput {
+  /** Tenant supplying the work. */
+  readonly tenantId: string
+  /** Workspace the work ran in. */
+  readonly spaceId: string
+  /** Routine that ran. */
+  readonly routineId: string
+  /** Exact routine version. */
+  readonly routineVersion: number
+  /** Execution that ran it. */
+  readonly executionId: string
+  /** Step inside the execution. */
+  readonly stepId: string
+  /** Agent that produced the work. */
+  readonly agentId: string
+  /** Action type of the step. */
+  readonly actionType: string
+  /** Channel that started the work. */
+  readonly source: AutonomyUsageSource
+  /** ISO-8601 instant the work settled; absent uses the current instant. */
+  readonly at?: string | undefined
+  /** Real cost, or null/absent when the source did not report one. */
+  readonly cost?: number | null | undefined
+  /** Currency of `cost`, or null. */
+  readonly currency?: string | null | undefined
+  /** Tokens or other counted units. */
+  readonly units?: number | null | undefined
+  /** Unit of `units`. */
+  readonly unit?: string | null | undefined
+}
+
+/** Query one usage report answers. */
+export interface AutonomyUsageQuery {
+  /** Tenant of the work; a report never crosses tenants. */
+  readonly tenantId: string
+  /** Workspace to keep. */
+  readonly spaceId?: string | undefined
+  /** Routine to keep. */
+  readonly routineId?: string | undefined
+  /** Exact routine version to keep. */
+  readonly routineVersion?: number | undefined
+  /** Inclusive lower bound. */
+  readonly from?: string | undefined
+  /** Exclusive upper bound. */
+  readonly until?: string | undefined
+}
+
+/** One spend group of a usage report. */
+export interface AutonomyUsageGroup {
+  /** Routine and version key, e.g. `routine@3`. */
+  readonly key: string
+  /** Known cost of the group, or null when no entry carried one. */
+  readonly cost: number | null
+  /** Entries in the group. */
+  readonly entries: number
+  /** True when at least one entry carried no cost. */
+  readonly partial: boolean
+}
+
+/** What one usage report states. */
+export interface AutonomyUsageSummary {
+  /** Whether the cost is fully measured, partly measured, or absent. */
+  readonly availability: AutonomyUsageAvailability
+  /** Entries considered. */
+  readonly entries: number
+  /** Entries that carried a real cost. */
+  readonly measured: number
+  /** Entries that carried no cost. */
+  readonly missing: number
+  /** Known cost, or null when none was measured. Never zero as a stand-in. */
+  readonly cost: number | null
+  /** Currency of `cost`, or null when mixed or unknown. */
+  readonly currency: string | null
+  /** Configured limit, or null when no limit is configured. Never zero. */
+  readonly limit: AutonomyBudget | null
+  /** Workspace the report covers. */
+  readonly spaceId: string | null
+  /** Routine the report covers. */
+  readonly routineId: string | null
+  /** Version the report covers. */
+  readonly routineVersion: number | null
+  /** Window the report covers, or null. */
+  readonly window: { readonly from: string; readonly until: string } | null
+  /** Groups by routine and version. */
+  readonly groups: readonly AutonomyUsageGroup[]
+}
+
+/** A configured monetary limit. */
+export interface AutonomyBudget {
+  /** Amount allowed. */
+  readonly amount: number
+  /** Currency of the amount. */
+  readonly currency: string
+}
+
+/** One budget decision for a channel, preserving what was pending. */
+export interface AutonomyBudgetDecision {
+  /** Whether the work may proceed. */
+  readonly allowed: boolean
+  /** Configured limit, or null when none is configured. */
+  readonly limit: AutonomyBudget | null
+  /** Known spend at the decision, or null when no cost was measured. */
+  readonly spent: number | null
+  /** Remaining amount, or null when no limit or no measured cost exists. */
+  readonly remaining: number | null
+  /** Stable reason. */
+  readonly reason: 'NO_LIMIT' | 'WITHIN_LIMIT' | 'LIMIT_EXCEEDED' | 'COST_UNAVAILABLE' | 'CURRENCY_MISMATCH'
+  /** Pending work the caller passed; preserved whether allowed or not. */
+  readonly pending: number
+}
 
 /** One append-only autonomy audit entry. */
 export interface AutonomyAuditEvent {

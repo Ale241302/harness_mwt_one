@@ -20,6 +20,7 @@ import { DECLARED_CHECKS } from '@deepseek-ai/dsh-faberloom-board'
 const OVERLAY = fileURLToPath(new URL('./mesa-panel.overlay.yml', import.meta.url))
 const BUNDLE = fileURLToPath(new URL('../../../packages/bundle/faberloom-app/package.json', import.meta.url))
 const CAPTURES = fileURLToPath(new URL('../../../docs/scratch/faberloom-daily-work/evidence/W3/captures/', import.meta.url))
+const CAPTURES_W4 = fileURLToPath(new URL('../../../docs/scratch/faberloom-daily-work/evidence/W4/captures/', import.meta.url))
 const TITLE = 'PF 9001-2026 - Cuenta Demo'
 const LONG_ACCOUNT = 'Distribuidora de Cuentas Largas S.A. - Honduras - cuenta con nombre largo'
 
@@ -51,6 +52,7 @@ describe('web e2e: WorkLoom Mesa', () => {
 
   beforeAll(async () => {
     mkdirSync(CAPTURES, { recursive: true })
+    mkdirSync(CAPTURES_W4, { recursive: true })
     scaffold = await launchWebScaffold({
       extraOverlayPath: OVERLAY,
       extraInstallAnchors: [BUNDLE],
@@ -69,6 +71,16 @@ describe('web e2e: WorkLoom Mesa', () => {
       // Declaring the effect is what makes the stage OFFERED instead of BLOCKED:
       // the decision carries exactly one approve action.
       content: {
+        // E4: the certainty record the producer writes once; the screen reads
+        // it and never recomputes the number on open.
+        _caseP13Certainty: {
+          percent: 82,
+          basePercent: 82,
+          tone: 'measured',
+          version: 'certainty-v1',
+          reasons: 'historial 12 decisiones · cobertura 90 % · fórmula certainty-v1',
+          adjustment: null,
+        },
         _approvalEffects: [{
           id: 'mail-out',
           kind: 'mail.send',
@@ -216,6 +228,9 @@ describe('web e2e: WorkLoom Mesa', () => {
     // The case owns the screen: the Mesa counters and the visit banner are gone.
     expect(await page.getByText('Since your last visit', { exact: false }).count()).toBe(0)
     expect(await page.locator('[data-case-decide]').count()).toBe(1)
+    // E4: the certainty needle reads the stored record, not a recomputation.
+    await page.getByText('82 %').first().waitFor({ state: 'visible', timeout: 20_000 })
+    await page.screenshot({ path: join(CAPTURES_W4, 'aguja.png') })
     await page.screenshot({ path: join(CAPTURES, 'app-real-case.png') })
     await page.getByRole('button', { name: '← My items' }).first().click()
     await page.waitForSelector('nav[aria-label="Queue"], nav[aria-label="Cola"]', { timeout: 20_000 })

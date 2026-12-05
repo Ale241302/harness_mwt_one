@@ -115,6 +115,8 @@ function makeActions(): CaseP13Actions {
     onEditPiece: vi.fn(),
     onRemovePiece: vi.fn(),
     onOpenCertainty: vi.fn(),
+    onTuneCertainty: vi.fn(),
+    onClearCertainty: vi.fn(),
     onOpenDecisionDetail: vi.fn(),
     onIterate: vi.fn(),
     onApprove: vi.fn(),
@@ -248,18 +250,18 @@ describe('P13 · panel de detalle', () => {
     expect(support.getAttribute('aria-selected')).toBe('true')
   })
 
-  it('shows the certainty with its reasons link and the two controls still to build', () => {
+  it('shows the certainty with its reasons link and the needle built by E4', () => {
     mount()
     expect(screen.getByText('CERTEZA DE LA PROPUESTA')).toBeTruthy()
     expect(screen.getByText('82 %')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Ver razones y casos parecidos' })).toBeTruthy()
     const tune = screen.getByRole('button', { name: 'Afinar certeza' })
-    const clear = screen.getByRole('button', { name: 'Quitar mi ajuste' })
-    expect((tune as HTMLButtonElement).disabled).toBe(true)
-    expect((clear as HTMLButtonElement).disabled).toBe(true)
-    // One visible tag explains both controls, and each control points at it.
-    expect(screen.getAllByText('por construir · E4')).toHaveLength(1)
-    expect(tune.getAttribute('aria-describedby')).toBe(clear.getAttribute('aria-describedby'))
+    expect((tune as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Quitar mi ajuste' })).toBeNull()
+    expect(screen.queryByText('por construir · E4')).toBeNull()
+    fireEvent.click(tune)
+    expect(screen.getByText('Aguja')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Guardar ajuste' })).toBeTruthy()
   })
 })
 

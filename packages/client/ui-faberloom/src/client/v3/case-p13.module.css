@@ -498,6 +498,116 @@
   gap: 6px;
 }
 
+.certaintyGrey {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: var(--dsw-font-data-strong-font-weight);
+}
+
+.certaintyNote {
+  margin: 2px 0 0;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-caption);
+}
+
+.gauge {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  height: 30px;
+  margin: 6px 0 2px;
+}
+
+.gaugeTrack {
+  position: absolute;
+  inset: 10px 0 auto;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--dsw-alias-state-error-primary) 0 20%,
+    var(--dsw-alias-state-warn-primary) 20% 60%,
+    var(--dsw-alias-state-success-primary) 60% 100%
+  );
+  opacity: 0.55;
+}
+
+.gauge[data-tone='grey'] .gaugeTrack {
+  background: var(--dsw-alias-border-l2);
+  opacity: 0.8;
+}
+
+.gaugeNeedle {
+  position: absolute;
+  top: 3px;
+  left: calc(var(--needle, 0%) - 1px);
+  width: 2px;
+  height: 18px;
+  border-radius: 1px;
+  background: var(--dsw-alias-label-primary);
+  transition: left 120ms ease-out;
+}
+
+.gauge[data-tone='grey'] .gaugeNeedle {
+  background: var(--dsw-alias-label-secondary);
+}
+
+.gaugeTicks {
+  display: flex;
+  justify-content: space-between;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.tuneForm {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 6px;
+}
+
+.tuneLabel {
+  display: grid;
+  gap: 4px;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-caption);
+}
+
+.tuneValue {
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.tuneRange {
+  width: 100%;
+  accent-color: var(--dsw-alias-brand-primary);
+}
+
+.tuneInput {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-ui-body);
+}
+
+.tuneActions {
+  display: flex;
+  gap: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gaugeNeedle {
+    transition: none;
+  }
+}
+
 .outline {
   min-height: 32px;
   padding: 0 10px;

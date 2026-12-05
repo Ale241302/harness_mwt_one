@@ -162,6 +162,36 @@ export const candidateRecord = z.object({
 /** One stored candidate, inferred from {@link candidateRecord}. */
 export type CandidateRecord = z.infer<typeof candidateRecord>
 
+/** Durable certainty estimate and its separate human adjustment (F2.3). */
+export const certaintyRecord = z.object({
+  ownerId: z.string(),
+  proposalId: z.string(),
+  proposalVersion: z.number().int().nullable().default(null),
+  cohortKey: z.string(),
+  version: z.string(),
+  decisions: z.number(),
+  basePercent: z.number().nullable(),
+  percent: z.number().nullable(),
+  tone: z.enum(['grey', 'measured']),
+  factors: z.array(z.object({
+    key: z.enum(['edit-size', 'coverage', 'agreement', 'calibration']),
+    value: z.number(),
+    weight: z.number(),
+    explanation: z.string(),
+  })),
+  reasons: z.string(),
+  estimatedAt: z.string(),
+  adjustment: z.object({
+    value: z.number(),
+    reason: z.string().nullable(),
+    by: z.string(),
+    at: z.string(),
+  }).nullable(),
+})
+
+/** One stored certainty record, inferred from {@link certaintyRecord}. */
+export type CertaintyRecordStored = z.infer<typeof certaintyRecord>
+
 /** Durable item outcome that the maturity metrics read. */
 export const outcomeRecord = z.object({
   tenantId: z.string().nullable(),
@@ -194,5 +224,6 @@ export const memoryDomainSpec = defineDomain({
     corrections: domainTable<string, CorrectionRecord>(correctionRecord),
     candidates: domainTable<string, CandidateRecord>(candidateRecord),
     outcomes: domainTable<string, OutcomeRecord>(outcomeRecord),
+    certainty: domainTable<string, CertaintyRecordStored>(certaintyRecord),
   },
 })

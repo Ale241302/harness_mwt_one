@@ -485,6 +485,16 @@ export interface FaberLoomBoardItem {
   readonly spaceId: string | null
   /** Routine this task feeds, or null when it is standalone. */
   readonly routineId: string | null
+  /** Exact routine version that produced the item, or null when the source did not name it. */
+  readonly routineVersion: number | null
+  /** Obligation this item discharges, or null; two obligations of one case stay apart (M03). */
+  readonly obligationId: string | null
+  /** Resource the obligation names (OC, PF, SAP, ...), or null. */
+  readonly obligationResource: string | null
+  /** Predicate that must hold for the obligation, or null. */
+  readonly obligationPredicate: string | null
+  /** Source episode that opened the obligation, or null. */
+  readonly obligationEpisode: string | null
   /** Catalog agent responsible for the item, or null when none is assigned (D-1). */
   readonly assigneeId: string | null
   /** Action type the item decides or executes; the autonomy unit reads it. */
@@ -687,6 +697,16 @@ export interface BoardCreateInput extends BoardSubmitInput {
   readonly spaceId?: string
   /** Optional routine this task feeds. */
   readonly routineId?: string
+  /** Exact routine version, when the producer knows it. */
+  readonly routineVersion?: number
+  /** Obligation identity, when one case discharges several obligations (M03). */
+  readonly obligationId?: string
+  /** Resource the obligation names. */
+  readonly obligationResource?: string
+  /** Predicate that must hold for the obligation. */
+  readonly obligationPredicate?: string
+  /** Source episode that opened the obligation. */
+  readonly obligationEpisode?: string
   /** Catalog agent responsible for the item. */
   readonly assigneeId?: string
   /** Action type the item decides; defaults to mesa.decide. */
@@ -734,6 +754,16 @@ export interface BoardSubmitRequest extends BoardSubmitInput {
   readonly runId: string
   /** Unique per run step. */
   readonly idempotencyKey: string
+  /** Routine version the run used, when the producer knows it. */
+  readonly routineVersion?: number
+  /** Obligation identity, when one case discharges several obligations (M03). */
+  readonly obligationId?: string
+  /** Resource the obligation names. */
+  readonly obligationResource?: string
+  /** Predicate that must hold for the obligation. */
+  readonly obligationPredicate?: string
+  /** Source episode that opened the obligation. */
+  readonly obligationEpisode?: string
   /** Producer's former business identity; read as a source reference when sourceRef is absent. */
   readonly businessKey?: string
   /** Artifact type. */

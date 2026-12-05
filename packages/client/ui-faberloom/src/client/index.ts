@@ -946,6 +946,26 @@ function registerSurface(ctx: ClientContext): void {
       },
       boardDetail: id => viewRemote().boardDetail(id),
       caseP13: itemId => viewRemote().caseP13(itemId),
+      adjustCaseCertainty: (itemId, value, reason) => {
+        const remote = viewRemote() as unknown as {
+          adjustCaseCertainty?: (id: string, v: number, why: string | null) => Promise<never>
+        }
+        return typeof remote.adjustCaseCertainty === 'function'
+          ? remote.adjustCaseCertainty(itemId, value, reason) as never
+          : Promise.resolve({ ok: false, error: { code: 'UNAVAILABLE', message: 'no remoteness' } }) as never
+      },
+      clearCaseCertainty: (itemId) => {
+        const remote = viewRemote() as unknown as { clearCaseCertainty?: (id: string) => Promise<never> }
+        return typeof remote.clearCaseCertainty === 'function'
+          ? remote.clearCaseCertainty(itemId) as never
+          : Promise.resolve({ ok: false, error: { code: 'UNAVAILABLE', message: 'no remoteness' } }) as never
+      },
+      requestCorrection: (noticeId, reason) => {
+        const remote = viewRemote() as unknown as { requestCorrection?: (id: string, why: string) => Promise<never> }
+        return typeof remote.requestCorrection === 'function'
+          ? remote.requestCorrection(noticeId, reason) as never
+          : Promise.resolve({ ok: false, error: { code: 'UNAVAILABLE', message: 'no remoteness' } }) as never
+      },
       boardViews: () => viewRemote().boardViews(),
       boardSaveView: (name, filters) => viewRemote().boardSaveView(name, filters),
       boardRemoveView: name => viewRemote().boardRemoveView(name),
@@ -976,6 +996,20 @@ function registerSurface(ctx: ClientContext): void {
       },
       executions: routineId => viewRemote().executions(routineId),
       spaceAutonomy: spaceId => viewRemote().spaceAutonomy(spaceId),
+      spaceAutonomyUsage: (spaceId, routineId, routineVersion) => {
+        const remote = viewRemote() as unknown as {
+          spaceAutonomyUsage?: (id: string, routine?: string, version?: number) =>
+            Promise<{ readonly ok: true; readonly value: import('@deepseek-ai/dsh-faberloom-view/types').FaberLoomAutonomyUsageRow }>
+        }
+        if (typeof remote.spaceAutonomyUsage !== 'function') {
+          return Promise.resolve({ ok: true, value: {
+            availability: 'unavailable', entries: 0, measured: 0, missing: 0,
+            cost: null, currency: null, limit: null, spaceId,
+            routineId: routineId ?? null, routineVersion: routineVersion ?? null, groups: [],
+          } })
+        }
+        return remote.spaceAutonomyUsage(spaceId, routineId, routineVersion)
+      },
       startRoutine: routineId => viewRemote().startRoutine(routineId),
       tickRoutine: routineId => viewRemote().tickRoutine(routineId),
       reconcileExecution: id => viewRemote().reconcileExecution(id),

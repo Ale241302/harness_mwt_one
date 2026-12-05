@@ -40,6 +40,14 @@ export const sampleSuspensionRecord = z.object({
   sampleRejectionsToSuspend: z.number(),
 })
 
+/** Numbers a grave-incident suspension stores. */
+export const incidentSuspensionRecord = z.object({
+  incidentKey: z.string(),
+  kind: z.string(),
+  itemId: z.string().nullable(),
+  reason: z.string(),
+})
+
 /** Automatic return to `SUPERVISADO`, discriminated by its cause. */
 export const suspensionRecord = z.discriminatedUnion('cause', [
   z.object({
@@ -52,6 +60,11 @@ export const suspensionRecord = z.discriminatedUnion('cause', [
     cause: z.literal('sample-rejected'),
     numbers: sampleSuspensionRecord,
   }),
+  z.object({
+    at: z.string(),
+    cause: z.literal('incident'),
+    numbers: incidentSuspensionRecord,
+  }),
 ])
 
 /** One durable unit record. */
@@ -60,6 +73,10 @@ export const unitRecord = z.object({
   spaceId: z.string(),
   agentId: z.string(),
   actionType: z.string(),
+  /** Routine whose results this unit measures; defaulted for rows written before E4. */
+  routineId: z.string().nullable().default(null),
+  /** Exact routine version; defaulted for rows written before E4. */
+  routineVersion: z.number().int().nullable().default(null),
   level: z.enum(['SHADOW', 'SUPERVISADO', 'DELEGADO']),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -92,12 +109,36 @@ export const auditRecord = z.object({
   unitId: z.string(),
   tenantId: z.string(),
   at: z.string(),
-  event: z.enum(['promoted', 'supervised', 'suspended', 'sample-planned', 'sample-reviewed']),
+  event: z.enum([
+    'promoted', 'supervised', 'suspended', 'sample-planned', 'sample-reviewed',
+    'usage-recorded', 'budget-checked',
+  ]),
   actor: z.string(),
   cause: z.string().nullable(),
   detail: z.string().nullable(),
   numbers: z.record(z.string(), z.number()),
 })
+
+/** One durable usage entry; the key dedupes execution, step and source. */
+export const usageRecord = z.object({
+  tenantId: z.string(),
+  spaceId: z.string(),
+  routineId: z.string(),
+  routineVersion: z.number().int(),
+  executionId: z.string(),
+  stepId: z.string(),
+  agentId: z.string(),
+  actionType: z.string(),
+  source: z.enum(['dispatcher', 'inbound', 'manual', 'shadow']),
+  at: z.string(),
+  cost: z.number().nullable(),
+  currency: z.string().nullable(),
+  units: z.number().nullable(),
+  unit: z.string().nullable(),
+})
+
+/** One stored usage entry, inferred from {@link usageRecord}. */
+export type UsageRecord = z.infer<typeof usageRecord>
 
 /** One stored audit entry, inferred from {@link auditRecord}. */
 export type AuditRecord = z.infer<typeof auditRecord>
@@ -110,5 +151,6 @@ export const autonomyDomainSpec = defineDomain({
     units: domainTable<string, UnitRecord>(unitRecord),
     sample_reviews: domainTable<string, SampleReviewRecord>(sampleReviewRecord),
     audit: domainTable<string, AuditRecord>(auditRecord),
+    usage: domainTable<string, UsageRecord>(usageRecord),
   },
 })

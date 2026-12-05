@@ -10,7 +10,7 @@ import type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.t
 import type { OperationAggregate, OperationRecord } from './operations.ts'
 export type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.ts'
 import { fetchEmailImage } from './email-image.ts'
-import { projectCaseP13 } from './case-p13.ts'
+import { CASE_P13_CERTAINTY_KEY, projectCaseP13 } from './case-p13.ts'
 import { MailAgentSessions, restrictDraftAgentTools } from './mail-agent.ts'
 import { mailTransferContext } from './conversation-transfer.ts'
 import { mesaCards, spacePendingOf } from './mesa.ts'
@@ -176,6 +176,10 @@ import type {
   FaberLoomModelRow, FaberLoomModelRecommendation, FaberLoomModelCatalog, FaberLoomProviderModels,
   FaberLoomTeachingRow, FaberLoomPerformanceRow, FaberLoomCostRow, FaberLoomCostSummary, FaberLoomGrantRow,
   FaberLoomAutonomyRow,
+  FaberLoomCertaintyRow,
+  FaberLoomAutonomyUsageRow,
+  FaberLoomAutonomySuspensionResult,
+  FaberLoomCorrectionRequestResult,
   FaberLoomTeachingHealthRow,
   TeachingSaveInput, GrantSaveInput, FaberLoomMcpTokenRow, McpTokenInput, McpTokenMintResult, FaberLoomMcpAuthorizationRow,
   FaberLoomBackupRow, FaberLoomBackupVerify, FaberLoomBackupRestore,
@@ -1541,6 +1545,38 @@ function spaceIdForPath(paths: ReadonlyMap<string, string>, cwd: string | undefi
   return found
 }
 
+/** Map one stored certainty record to the row the case panel reads. */
+function toCertaintyRow(record: {
+  readonly estimate: {
+    readonly proposalId: string
+    readonly percent: number | null
+    readonly basePercent: number | null
+    readonly tone: 'grey' | 'measured'
+    readonly decisions: number
+    readonly version: string
+    readonly reasons: string
+    readonly factors: readonly { readonly key: string; readonly value: number; readonly weight: number; readonly explanation: string }[]
+  }
+  readonly adjustment: {
+    readonly value: number
+    readonly reason: string | null
+    readonly by: string
+    readonly at: string
+  } | null
+}): FaberLoomCertaintyRow {
+  return {
+    proposalId: record.estimate.proposalId,
+    percent: record.estimate.percent,
+    basePercent: record.estimate.basePercent,
+    tone: record.estimate.tone,
+    decisions: record.estimate.decisions,
+    version: record.estimate.version,
+    reasons: record.estimate.reasons,
+    factors: record.estimate.factors.map(factor => ({ ...factor })),
+    adjustment: record.adjustment === null ? null : { ...record.adjustment },
+  }
+}
+
 /**
  * Workspace view (`ctx.faberloomView`) over the mounted product services and the
  * agent-memory core. Reads and writes both return the fresh overview so the
@@ -2022,6 +2058,7 @@ export class FaberLoomViewService extends TypertRemoteService {
       memory,
       canWrite: !actor.readOnly,
       boardError: boardRead.error,
+      ownerId: actor.id,
     }
   }
 
@@ -9071,32 +9108,291 @@ export class FaberLoomViewService extends TypertRemoteService {
    */
   @Remote('spaceAutonomy')
   async spaceAutonomy(spaceId: string): Promise<readonly FaberLoomAutonomyRow[]> {
+    type Unit = {
+      readonly id: string
+      readonly tenantId: string
+      readonly spaceId: string
+      readonly agentId: string
+      readonly actionType: string
+      readonly routineId?: string | null
+      readonly routineVersion?: number | null
+      readonly level: string
+      readonly suspension: { readonly cause?: string | null } | null
+    }
     const service = this.ctx.get('faberloomAutonomy') as {
       listUnits(
         actor: { readonly id: string; readonly companyId?: string },
         filter: { readonly spaceId: string },
-      ): Promise<readonly {
-        readonly id: string
-        readonly agentId: string
-        readonly actionType: string
-        readonly level: string
-        readonly suspension: { readonly cause?: string | null } | null
-      }[]>
+      ): Promise<readonly Unit[]>
+      report(
+        actor: { readonly id: string; readonly companyId?: string },
+        ref: {
+          readonly tenantId: string
+          readonly spaceId: string
+          readonly agentId: string
+          readonly actionType: string
+          readonly routineId?: string | null
+          readonly routineVersion?: number | null
+        },
+      ): Promise<{
+        readonly realRuns: number
+        readonly approvedWithoutIntervention: number
+        readonly approvalShare: number | undefined
+        readonly technicalFailures: number
+        readonly coverage: { readonly source: string; readonly read: number; readonly duplicates: number; readonly complete: boolean }
+        readonly period: { readonly from: string; readonly until: string; readonly label?: string | null } | null
+      }>
     } | undefined
     const actor = this.actor()
     if (service === undefined) return []
     if (actor.companyId === undefined || actor.companyId.length === 0) return []
+    const companyId = actor.companyId
     const units = await service
-      .listUnits({ id: actor.id, companyId: actor.companyId }, { spaceId })
+      .listUnits({ id: actor.id, companyId }, { spaceId })
       .catch(() => [])
-    return units.map(unit => ({
-      id: unit.id,
-      agentId: unit.agentId,
-      actionType: unit.actionType,
+    return await Promise.all(units.map(async (unit) => {
+      const report = await service.report(
+        { id: actor.id, companyId },
+        {
+          tenantId: unit.tenantId,
+          spaceId: unit.spaceId,
+          agentId: unit.agentId,
+          actionType: unit.actionType,
+          routineId: unit.routineId ?? null,
+          routineVersion: unit.routineVersion ?? null,
+        },
+      ).catch(() => undefined)
+      return {
+        id: unit.id,
+        agentId: unit.agentId,
+        actionType: unit.actionType,
+        routineId: unit.routineId ?? null,
+        routineVersion: unit.routineVersion ?? null,
+        level: unit.level,
+        suspended: unit.suspension !== null,
+        suspensionCause: unit.suspension?.cause ?? null,
+        realRuns: report?.realRuns ?? null,
+        approvedWithoutIntervention: report?.approvedWithoutIntervention ?? null,
+        approvalShare: report?.approvalShare ?? null,
+        technicalFailures: report?.technicalFailures ?? null,
+        coverage: report?.coverage ?? null,
+        period: report?.period ?? null,
+      }
+    }))
+  }
+
+  /**
+   * Read the measured usage of one Space, routine and version (F1.12 / A16).
+   * An unmounted autonomy service answers an empty report whose cost is
+   * unavailable, never a zero.
+   * @param spaceId - Space whose usage is read.
+   * @param routineId - optional routine filter.
+   * @param routineVersion - optional version filter.
+   * @returns the report with availability, limit and groups.
+   */
+  @Remote('spaceAutonomyUsage')
+  async spaceAutonomyUsage(
+    spaceId: string,
+    routineId?: string,
+    routineVersion?: number,
+  ): Promise<FaberLoomAutonomyUsageRow> {
+    const actor = this.actor()
+    const empty: FaberLoomAutonomyUsageRow = {
+      availability: 'unavailable',
+      entries: 0,
+      measured: 0,
+      missing: 0,
+      cost: null,
+      currency: null,
+      limit: null,
+      spaceId,
+      routineId: routineId ?? null,
+      routineVersion: routineVersion ?? null,
+      groups: [],
+    }
+    if (actor.companyId === undefined || actor.companyId.length === 0) return empty
+    const service = this.ctx.get('faberloomAutonomy') as {
+      usage(
+        actor: { readonly id: string; readonly companyId?: string },
+        query: {
+          readonly tenantId: string
+          readonly spaceId: string
+          readonly routineId?: string
+          readonly routineVersion?: number
+        },
+      ): Promise<{ readonly availability: 'measured' | 'partial' | 'unavailable'; readonly entries: number; readonly measured: number; readonly missing: number; readonly cost: number | null; readonly currency: string | null; readonly limit: { readonly amount: number; readonly currency: string } | null; readonly spaceId: string | null; readonly routineId: string | null; readonly routineVersion: number | null; readonly groups: readonly { readonly key: string; readonly cost: number | null; readonly entries: number; readonly partial: boolean }[] }>
+    } | undefined
+    if (service === undefined) return empty
+    const summary = await service.usage(
+      { id: actor.id, ...(actor.companyId === undefined ? {} : { companyId: actor.companyId }) },
+      {
+        tenantId: actor.companyId,
+        spaceId,
+        ...(routineId === undefined ? {} : { routineId }),
+        ...(routineVersion === undefined ? {} : { routineVersion }),
+      },
+    ).catch(() => undefined)
+    if (summary === undefined) return empty
+    return {
+      availability: summary.availability,
+      entries: summary.entries,
+      measured: summary.measured,
+      missing: summary.missing,
+      cost: summary.cost,
+      currency: summary.currency,
+      limit: summary.limit,
+      spaceId: summary.spaceId,
+      routineId: summary.routineId,
+      routineVersion: summary.routineVersion,
+      groups: summary.groups,
+    }
+  }
+
+  /**
+   * Suspend one autonomy unit on a grave incident and return its agent to
+   * «propone» (F1.8). Lowering the permission pauses the Space's active
+   * routines; the unit keeps its suspension and the audit keeps the cause.
+   * @param spaceId - Space the unit acts in.
+   * @param agentId - agent the unit delegates to.
+   * @param actionType - action type of the unit.
+   * @param input - incident key, kind, reason and optional item/routine/version.
+   * @returns the level, the cause and how many routines the lower permission paused.
+   */
+  @Remote('suspendAutonomyForIncident')
+  async suspendAutonomyForIncident(
+    spaceId: string,
+    agentId: string,
+    actionType: string,
+    input: {
+      readonly incidentKey: string
+      readonly kind: string
+      readonly reason: string
+      readonly itemId?: string | null
+      readonly routineId?: string | null
+      readonly routineVersion?: number | null
+    },
+  ): Promise<FaberLoomAutonomySuspensionResult> {
+    const actor = this.requireWriter('suspend an autonomy unit')
+    const service = this.ctx.get('faberloomAutonomy') as {
+      suspendForIncident(
+        actor: { readonly id: string; readonly companyId?: string },
+        ref: {
+          readonly tenantId: string
+          readonly spaceId: string
+          readonly agentId: string
+          readonly actionType: string
+          readonly routineId?: string | null
+          readonly routineVersion?: number | null
+        },
+        input: { readonly incidentKey: string; readonly kind: string; readonly itemId?: string | null; readonly reason: string },
+      ): Promise<{ readonly level: string; readonly suspension: { readonly cause?: string | null } | null }>
+    } | undefined
+    if (service === undefined) throw new Error('faberloom: AUTONOMY_UNAVAILABLE - no autonomy service is mounted')
+    if (actor.companyId === undefined || actor.companyId.length === 0) {
+      throw new Error('faberloom: TENANT_REQUIRED - the identity carries no company')
+    }
+    const unit = await service.suspendForIncident(
+      { id: actor.id, companyId: actor.companyId },
+      {
+        tenantId: actor.companyId,
+        spaceId,
+        agentId,
+        actionType,
+        routineId: input.routineId ?? null,
+        routineVersion: input.routineVersion ?? null,
+      },
+      { incidentKey: input.incidentKey, kind: input.kind, reason: input.reason, itemId: input.itemId ?? null },
+    )
+    const current = await this.ctx.faberloomSpaces.agentPermission(actor, spaceId as FaberLoomSpaceId, agentId)
+    const lowered = current === 'propone' ? 0 : (await this.setAgentPermission(spaceId, agentId, 'propone')).pausedRoutines
+    // The incident leaves the retained proposals visible with the one action
+    // that asks for a correction, without re-activating the routine (CA-34).
+    const notices = this.ctx.get('faberloomNotices') as {
+      publish?: (input: {
+        readonly ownerId: string
+        readonly kind: string
+        readonly title: string
+        readonly body: string
+        readonly source?: string
+        readonly dedupeKey?: string
+      }) => Promise<unknown>
+    } | undefined
+    if (notices?.publish !== undefined && input.itemId !== undefined && input.itemId !== null) {
+      await notices.publish({
+        ownerId: actor.id,
+        kind: 'routine-contained',
+        title: 'Una rutina quedó contenida',
+        body: 'El incidente dejó propuestas retenidas; podés pedir una corrección sin reanudar.',
+        source: input.itemId,
+        dedupeKey: `routine-contained:${input.itemId}`,
+      }).catch(() => undefined)
+    }
+    return {
       level: unit.level,
       suspended: unit.suspension !== null,
-      suspensionCause: unit.suspension?.cause ?? null,
-    }))
+      cause: unit.suspension?.cause ?? null,
+      pausedRoutines: lowered,
+    }
+  }
+
+  /**
+   * Assess one autonomy unit and, when a rate or sample suspension is in force,
+   * return its agent to «propone» and pause the Space's routines (F1.8).
+   * @param spaceId - Space the unit acts in.
+   * @param agentId - agent the unit delegates to.
+   * @param actionType - action type of the unit.
+   * @param routineId - routine the unit measures, when it names one.
+   * @param routineVersion - exact routine version, when it names one.
+   * @returns the level, the cause and how many routines the lower permission paused.
+   */
+  @Remote('assessAutonomy')
+  async assessAutonomy(
+    spaceId: string,
+    agentId: string,
+    actionType: string,
+    routineId?: string,
+    routineVersion?: number,
+  ): Promise<FaberLoomAutonomySuspensionResult> {
+    const actor = this.requireWriter('assess an autonomy unit')
+    const service = this.ctx.get('faberloomAutonomy') as {
+      assess(
+        actor: { readonly id: string; readonly companyId?: string },
+        ref: {
+          readonly tenantId: string
+          readonly spaceId: string
+          readonly agentId: string
+          readonly actionType: string
+          readonly routineId?: string | null
+          readonly routineVersion?: number | null
+        },
+      ): Promise<{ readonly unit: { readonly level: string }; readonly suspension: { readonly cause?: string | null } | null }>
+    } | undefined
+    if (service === undefined) throw new Error('faberloom: AUTONOMY_UNAVAILABLE - no autonomy service is mounted')
+    if (actor.companyId === undefined || actor.companyId.length === 0) {
+      throw new Error('faberloom: TENANT_REQUIRED - the identity carries no company')
+    }
+    const report = await service.assess(
+      { id: actor.id, companyId: actor.companyId },
+      {
+        tenantId: actor.companyId,
+        spaceId,
+        agentId,
+        actionType,
+        routineId: routineId ?? null,
+        routineVersion: routineVersion ?? null,
+      },
+    )
+    const suspended = report.suspension !== null
+    const current = await this.ctx.faberloomSpaces.agentPermission(actor, spaceId as FaberLoomSpaceId, agentId)
+    const lowered = suspended && current !== 'propone'
+      ? (await this.setAgentPermission(spaceId, agentId, 'propone')).pausedRoutines
+      : 0
+    return {
+      level: report.unit.level,
+      suspended,
+      cause: report.suspension?.cause ?? null,
+      pausedRoutines: lowered,
+    }
   }
 
   /**
@@ -9365,11 +9661,20 @@ export class FaberLoomViewService extends TypertRemoteService {
     readonly spaceId: string | null
     readonly assigneeId: string | null
     readonly actionType: string
+    readonly routineId?: string | null
+    readonly routineVersion?: number | null
   }): Promise<string> {
     const service = this.ctx.get('faberloomAutonomy') as {
       getUnit(
         actor: { readonly id: string; readonly companyId?: string },
-        ref: { readonly tenantId: string; readonly spaceId: string; readonly agentId: string; readonly actionType: string },
+        ref: {
+          readonly tenantId: string
+          readonly spaceId: string
+          readonly agentId: string
+          readonly actionType: string
+          readonly routineId?: string | null
+          readonly routineVersion?: number | null
+        },
       ): Promise<{ readonly level: string } | undefined>
     } | undefined
     const actor = this.actor()
@@ -9377,7 +9682,14 @@ export class FaberLoomViewService extends TypertRemoteService {
     if (actor.companyId === undefined || actor.companyId.length === 0) return 'SHADOW'
     const unit = await service.getUnit(
       { id: actor.id, companyId: actor.companyId },
-      { tenantId: actor.companyId, spaceId: item.spaceId, agentId: item.assigneeId, actionType: item.actionType },
+      {
+        tenantId: actor.companyId,
+        spaceId: item.spaceId,
+        agentId: item.assigneeId,
+        actionType: item.actionType,
+        routineId: item.routineId ?? null,
+        routineVersion: item.routineVersion ?? null,
+      },
     ).catch(() => undefined)
     return unit?.level ?? 'SHADOW'
   }
@@ -9531,7 +9843,182 @@ export class FaberLoomViewService extends TypertRemoteService {
     const aggregates: readonly OperationAggregate[] = ledger === undefined
       ? []
       : await ledger.aggregates(itemId).catch(() => [] as readonly OperationAggregate[])
-    return projectCaseP13({ requester: { id: actor.id, readOnly: actor.readOnly }, item, aggregates })
+    // The certainty record is read, never recomputed: a producer writes it once
+    // and every open shows the same number and reasons (F2.3 / A19).
+    const memory = this.ctx.get('faberloomMemory')
+    const certainty = memory === undefined
+      ? undefined
+      : await memory.certaintyOf(actor.id, itemId, item.version).catch(() => undefined)
+    const withCertainty = certainty === undefined
+      ? item
+      : {
+        ...item,
+        content: {
+          ...item.content,
+          [CASE_P13_CERTAINTY_KEY]: {
+            percent: certainty.estimate.percent,
+            basePercent: certainty.estimate.basePercent,
+            tone: certainty.estimate.tone,
+            reasons: certainty.estimate.reasons,
+            version: certainty.estimate.version,
+            adjustment: certainty.adjustment === null
+              ? null
+              : { value: certainty.adjustment.value, reason: certainty.adjustment.reason },
+          },
+        },
+      }
+    return projectCaseP13({ requester: { id: actor.id, readOnly: actor.readOnly }, item: withCertainty, aggregates })
+  }
+
+  /**
+   * Read one proposal's certainty record without recomputing it.
+   * @param id - board item id.
+   * @returns the stored record, or null.
+   */
+  @Remote('caseCertainty')
+  async caseCertainty(id: string): Promise<FaberLoomCertaintyRow | null> {
+    const memory = this.ctx.get('faberloomMemory')
+    if (memory === undefined) return null
+    const item = await this.ctx.faberloomBoard.get(this.actor(), id as FaberLoomBoardItemId).catch(() => undefined)
+    if (item === undefined) return null
+    const record = await memory.certaintyOf(this.actor().id, id, item.version).catch(() => undefined)
+    return record === undefined ? null : toCertaintyRow(record)
+  }
+
+  /**
+   * Write the system certainty estimate of one proposal once (F2.3 / A19).
+   * @param id - board item id.
+   * @param input - history size, edit size, coverage and agreement.
+   * @returns the stored record.
+   */
+  @Remote('recordCaseCertainty')
+  async recordCaseCertainty(
+    id: string,
+    input: {
+      readonly decisions: number
+      readonly editSize: number
+      readonly coverage: number
+      readonly agreement: number
+    },
+  ): Promise<FaberLoomCertaintyRow> {
+    const actor = this.actor()
+    if (actor.readOnly) throw new Error('faberloom: identity is read-only and cannot record certainty')
+    const memory = this.ctx.get('faberloomMemory')
+    if (memory === undefined) throw new Error('faberloom: CERTAINTY_UNAVAILABLE - no memory service is mounted')
+    const item = await this.ctx.faberloomBoard.get(actor, id as FaberLoomBoardItemId)
+    // The history is the server's when autonomy is mounted: the caller cannot
+    // turn a nine-decision cohort into a ten-decision one.
+    const autonomy = this.ctx.get('faberloomAutonomy') as {
+      report?: (
+        actor: { readonly id: string; readonly companyId?: string },
+        ref: {
+          readonly tenantId: string
+          readonly spaceId: string
+          readonly agentId: string
+          readonly actionType: string
+          readonly routineId?: string | null
+          readonly routineVersion?: number | null
+        },
+      ) => Promise<{ readonly realRuns: number }>
+    } | undefined
+    let decisions = input.decisions
+    if (autonomy?.report !== undefined && actor.companyId !== undefined && item.spaceId !== null && item.assigneeId !== null) {
+      const report = await autonomy.report(
+        { id: actor.id, companyId: actor.companyId },
+        {
+          tenantId: actor.companyId,
+          spaceId: item.spaceId,
+          agentId: item.assigneeId,
+          actionType: item.actionType,
+          routineId: item.routineId,
+          routineVersion: item.routineVersion,
+        },
+      ).catch(() => undefined)
+      if (report !== undefined) decisions = report.realRuns
+    }
+    const record = await memory.recordCertainty(actor.id, {
+      proposalId: id,
+      proposalVersion: item.version,
+      tenantId: actor.companyId ?? null,
+      spaceId: item.spaceId,
+      routineId: item.routineId,
+      routineVersion: item.routineVersion,
+      agentId: item.assigneeId,
+      actionType: item.actionType,
+      decisions,
+      editSize: input.editSize,
+      coverage: input.coverage,
+      agreement: input.agreement,
+    })
+    return toCertaintyRow(record)
+  }
+
+  /**
+   * Move the certainty needle without touching the system estimate.
+   * @param id - board item id.
+   * @param value - 0..100.
+   * @param reason - why the person moved it, or null.
+   * @returns the record with both values.
+   */
+  @Remote('adjustCaseCertainty')
+  async adjustCaseCertainty(id: string, value: number, reason: string | null): Promise<FaberLoomCertaintyRow> {
+    const actor = this.actor()
+    if (actor.readOnly) throw new Error('faberloom: identity is read-only and cannot adjust certainty')
+    const memory = this.ctx.get('faberloomMemory')
+    if (memory === undefined) throw new Error('faberloom: CERTAINTY_UNAVAILABLE - no memory service is mounted')
+    const item = await this.ctx.faberloomBoard.get(actor, id as FaberLoomBoardItemId)
+    const record = await memory.adjustCertainty(actor.id, id, value, reason, actor.id, item.version)
+    return toCertaintyRow(record)
+  }
+
+  /**
+   * Remove one human adjustment, keeping the estimate and its history.
+   * @param id - board item id.
+   * @returns the record with the estimate only.
+   */
+  @Remote('clearCaseCertainty')
+  async clearCaseCertainty(id: string): Promise<FaberLoomCertaintyRow> {
+    const actor = this.actor()
+    if (actor.readOnly) throw new Error('faberloom: identity is read-only and cannot clear certainty')
+    const memory = this.ctx.get('faberloomMemory')
+    if (memory === undefined) throw new Error('faberloom: CERTAINTY_UNAVAILABLE - no memory service is mounted')
+    const item = await this.ctx.faberloomBoard.get(actor, id as FaberLoomBoardItemId)
+    return toCertaintyRow(await memory.clearCertaintyAdjustment(actor.id, id, item.version))
+  }
+
+  /**
+   * Record a correction request over the proposals retained after an incident
+   * (CA-34). It writes a proposal, never a re-activation: the routine stays in
+   * «propone» and no effect is executed.
+   * @param noticeId - notice the person asked from.
+   * @param reason - what the person wants corrected.
+   * @returns the request receipt.
+   */
+  @Remote('requestCorrection')
+  async requestCorrection(noticeId: string, reason: string): Promise<FaberLoomCorrectionRequestResult> {
+    const actor = this.actor()
+    if (actor.readOnly) throw new Error('faberloom: identity is read-only and cannot request a correction')
+    const text = reason.trim()
+    if (text.length === 0) throw new Error('faberloom: CORRECTION_REASON_REQUIRED - a correction says what to correct')
+    const notices = this.ctx.get('faberloomNotices') as {
+      list(ownerId: string, options?: { openOnly?: boolean }): Promise<readonly { id: string; kind: string; source: string | null; itemId: string | null; body: string }[]>
+    } | undefined
+    if (notices === undefined) throw new Error('faberloom: NOTICES_UNAVAILABLE - no notice service is mounted')
+    const notice = (await notices.list(actor.id, { openOnly: true })).find(entry => entry.id === noticeId)
+    if (notice === undefined) throw new Error('faberloom: NOTICE_NOT_FOUND - the notice is not open')
+    if (notice.kind !== 'routine-contained' && notice.kind !== 'incident') {
+      throw new Error('faberloom: CORRECTION_NOT_APPLICABLE - this notice does not retain proposals')
+    }
+    const memory = this.ctx.get('faberloomMemory')
+    if (memory === undefined) throw new Error('faberloom: MEMORY_UNAVAILABLE - no memory service is mounted')
+    const teaching = await memory.createTeaching(actor.id, {
+      scope: 'case',
+      text,
+      source: `correction-request:${noticeId}`,
+      author: actor.id,
+      ...(notice.itemId === null ? {} : { caseRef: notice.itemId }),
+    })
+    return { recorded: true, id: teaching.id }
   }
 
   /**
@@ -9742,7 +10229,7 @@ export class FaberLoomViewService extends TypertRemoteService {
     readonly aggregates: readonly OperationAggregate[]
   }> {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot suspend an item')
-    await this.ctx.faberloomBoard.get(this.actor(), itemId as FaberLoomBoardItemId)
+    const item = await this.ctx.faberloomBoard.get(this.actor(), itemId as FaberLoomBoardItemId)
     const notices = this.ctx.get('faberloomNotices')
     if (notices === undefined) throw new Error('faberloom: el servicio de avisos no está montado')
     const result = await suspendForIncident(
@@ -9753,6 +10240,18 @@ export class FaberLoomViewService extends TypertRemoteService {
       incidentKey,
       reason,
     )
+    // A grave incident also removes the unit's authority: the same incident
+    // returns the agent to «propone» and pauses its active routines (F1.8).
+    if (item.spaceId !== null && item.assigneeId !== null && item.companyId !== null) {
+      await this.suspendAutonomyForIncident(item.spaceId, item.assigneeId, item.actionType, {
+        incidentKey,
+        kind: 'incident',
+        reason,
+        itemId,
+        routineId: item.routineId,
+        routineVersion: item.routineVersion,
+      }).catch(() => undefined)
+    }
     return { ...result, ...await this.boardOperations(itemId) }
   }
 
@@ -9785,6 +10284,7 @@ export class FaberLoomViewService extends TypertRemoteService {
       const banner = noticeBannerFor(notice)
       if (banner === null) continue
       banners.push({
+        id: banner.id,
         state: banner.state,
         icon: banner.icon,
         text: banner.text,

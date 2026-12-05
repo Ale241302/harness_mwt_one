@@ -1,0 +1,15 @@
+{
+  "ola": "W4.3",
+  "estado": "CLOSED",
+  "sha": "0000000000000000000000000000000000000000",
+  "autor": "faberloom-qa",
+  "revisor": "faberloom-reviewer",
+  "veredicto": "PASS",
+  "aprobador": "faberloom-security",
+  "aprobadorCierre": "CEO",
+  "observacion": "E4 cerrada sin abrir I1-04: no se promovio ninguna unidad, la decision B de la ventana del 10 % esta registrada y probada como regresion.",
+  "controlPositivo": "registro E4 con 18 requisitos demostrados; check-v22 y control.py en verde; tsc y build en 0; e2e de la app ensamblada en verde.",
+  "controlNegativo": "un requisito sin prueba no valida; un registro sin digest no valida; automaticPromotion sigue DISABLED y un intento sin Owner o Admin se rechaza.",
+  "limitaciones": "La aprobacion visual del CEO es la puerta humana externa y no se simula como prueba. La formula certainty-v1 queda versionada y visible, sin presentarla como decision firmada.",
+  "retroceso": "revertir el commit; no hay migracion destructiva."
+}

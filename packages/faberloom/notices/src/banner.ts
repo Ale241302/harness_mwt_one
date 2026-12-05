@@ -37,6 +37,7 @@ export type NoticeBannerActionId =
   | 'pause'
   | 'view-failure'
   | 'review-proposals'
+  | 'request-correction'
   | 'verify-sent'
   | 'cancel-send'
   | 'reconcile'
@@ -91,6 +92,8 @@ export interface NoticeBannerAction {
 
 /** One notice as the banner projection reads it. */
 export interface NoticeBannerSource {
+  /** Notice identity, so an action can name the notice it came from. */
+  readonly id: string
   /** State identity: the stored notice kind. */
   readonly kind: string
   /** One line the panel shows. */
@@ -105,6 +108,8 @@ export interface NoticeBannerSource {
 
 /** The banner one notice renders. */
 export interface NoticeBanner {
+  /** Notice identity. */
+  readonly id: string
   /** State the banner belongs to. */
   readonly state: NoticeBannerState
   /** Icon role the banner paints. */
@@ -166,7 +171,10 @@ const CATALOG: Readonly<Record<NoticeBannerState, StateDefinition>> = {
   },
   'routine-contained': {
     icon: 'neutral',
-    actions: [{ id: 'review-proposals', label: 'Revisar las 3 propuestas', filled: true, to: 'routine' }],
+    actions: [
+      { id: 'review-proposals', label: 'Revisar las 3 propuestas', filled: true, to: 'routine' },
+      { id: 'request-correction', label: 'Pedir corrección', to: 'routine' },
+    ],
   },
   'send-unverified': {
     icon: 'verify',
@@ -322,6 +330,7 @@ export function noticeBannerFor(notice: NoticeBannerSource): NoticeBanner | null
   const state = notice.kind
   const definition = CATALOG[state]
   return {
+    id: notice.id,
     state,
     icon: definition.icon,
     text: notice.title,

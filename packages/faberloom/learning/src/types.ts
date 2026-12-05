@@ -157,6 +157,101 @@ export interface LateErrorInput {
   readonly author: string
 }
 
+/* ------------------------------------------------------------------ */
+/* Certainty (F2.3 / A19): a system estimate with its own reasons, a    */
+/* human adjustment kept apart, and a calibration that never grants    */
+/* permission.                                                         */
+/* ------------------------------------------------------------------ */
+
+/** How the certainty is painted: grey while the cohort has no history. */
+export type CertaintyTone = 'grey' | 'measured'
+
+/** One factor the system used, with its weight and the value it read. */
+export interface CertaintyFactor {
+  /** Stable factor identity. */
+  readonly key: 'edit-size' | 'coverage' | 'agreement' | 'calibration'
+  /** Value the factor read, 0..1 except calibration, which is a signed delta. */
+  readonly value: number
+  /** Weight the versioned formula gives it. */
+  readonly weight: number
+  /** One line the panel can show without recomputing. */
+  readonly explanation: string
+}
+
+/** Everything the system reads to estimate one proposal. */
+export interface CertaintyInput {
+  /** Proposal or case the estimate belongs to. */
+  readonly proposalId: string
+  /** Revision of the proposal; a new revision gets a new estimate. */
+  readonly proposalVersion?: number | null | undefined
+  /** Tenant, when the deployment carries one. */
+  readonly tenantId?: string | null | undefined
+  /** Space the proposal belongs to. */
+  readonly spaceId?: string | null | undefined
+  /** Routine that produced it. */
+  readonly routineId?: string | null | undefined
+  /** Exact routine version. */
+  readonly routineVersion?: number | null | undefined
+  /** Agent that produced it. */
+  readonly agentId?: string | null | undefined
+  /** Action type the proposal would run. */
+  readonly actionType?: string | null | undefined
+  /** Historical decisions in this cohort; fewer than ten keeps the estimate grey. */
+  readonly decisions: number
+  /** Share of the artifact the edit changes, 0..1. */
+  readonly editSize: number
+  /** Share of the case types the edit touches that have history, 0..1. */
+  readonly coverage: number
+  /** Share of the edit that agrees with decisions already taken, 0..1. */
+  readonly agreement: number
+}
+
+/** One recorded human adjustment of the needle. */
+export interface CertaintyAdjustment {
+  /** Value the person chose, 0..100. */
+  readonly value: number
+  /** Why the person moved it, or null. */
+  readonly reason: string | null
+  /** Identity that moved it. */
+  readonly by: string
+  /** ISO-8601 instant. */
+  readonly at: string
+}
+
+/** The estimate the system published, separate from the human adjustment. */
+export interface CertaintyEstimate {
+  /** Proposal the estimate belongs to. */
+  readonly proposalId: string
+  /** Revision the estimate belongs to, or null. */
+  readonly proposalVersion: number | null
+  /** Cohort the estimate is calibrated on. */
+  readonly cohortKey: string
+  /** Formula version, so a later change is visible. */
+  readonly version: string
+  /** Decisions the cohort had when the estimate was written. */
+  readonly decisions: number
+  /** Base percentage before any human calibration; null only for invalid input. */
+  readonly basePercent: number | null
+  /** Published percentage, or null while the cohort has fewer than ten decisions. */
+  readonly percent: number | null
+  /** Painting the panel uses. */
+  readonly tone: CertaintyTone
+  /** Factors the system read, in display order. */
+  readonly factors: readonly CertaintyFactor[]
+  /** One line explaining the estimate without asking the model to score itself. */
+  readonly reasons: string
+  /** ISO-8601 instant the estimate was written. */
+  readonly estimatedAt: string
+}
+
+/** One certainty record: the estimate and, apart, the human adjustment. */
+export interface CertaintyRecord {
+  /** The published estimate. */
+  readonly estimate: CertaintyEstimate
+  /** The human adjustment, or null. */
+  readonly adjustment: CertaintyAdjustment | null
+}
+
 /** Portable knowledge snapshot; credentials are never included. */
 export interface KnowledgeSnapshot {
   /** Teaching records, exactly as stored. */

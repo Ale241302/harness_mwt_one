@@ -277,7 +277,8 @@ describe('FaberLoomAutonomy monitoring', () => {
   it('W-64 · reactivation needs a new promotion and a fresh Owner/Admin gate', async () => {
     const { autonomy, port } = await harness()
     await delegated(autonomy, port)
-    port.seed(UNIT, run('delegated-reversed', 3, 100))
+    // I1-11 B: the window evaluates only from 20, so the streak carries a full window.
+    port.seed(UNIT, [...run('delegated-confirmed', 17, 100), ...run('delegated-reversed', 3, 200)])
     await autonomy.assess(OWNER, UNIT)
     expect((await autonomy.getUnit(OWNER, UNIT))?.level).toBe('SUPERVISADO')
 

@@ -71,7 +71,8 @@ import type {
   FaberLoomSinceLastVisit,
   CaseP13Projection,
   FaberLoomConnection, FaberLoomExecutionRow,
-  FaberLoomGrantRow, FaberLoomAutonomyRow, FaberLoomMcpTokenRow, FaberLoomModelRecommendation, FaberLoomModelRow,
+  FaberLoomGrantRow, FaberLoomAutonomyRow, FaberLoomCertaintyRow, FaberLoomAutonomyUsageRow,
+  FaberLoomCorrectionRequestResult, FaberLoomMcpTokenRow, FaberLoomModelRecommendation, FaberLoomModelRow,
   FaberLoomModelCatalog, FaberLoomOverview,
   FaberLoomPerformanceRow, FaberLoomRoutineDetail, FaberLoomSkillRow,
   FaberLoomCostSummary,
@@ -787,6 +788,12 @@ export interface FaberloomPanelInjected {
   boardDetail: (id: string) => Promise<Result<FaberLoomBoardDetail | undefined>>
   /** Read one board item's P13 case frame: six zones, or absent when the item is not the actor's. */
   caseP13: (itemId: string) => Promise<Result<CaseP13Projection | undefined>>
+  /** Move the certainty needle, keeping the estimate apart. */
+  adjustCaseCertainty: (itemId: string, value: number, reason: string | null) => Promise<Result<FaberLoomCertaintyRow>>
+  /** Remove the certainty needle, keeping the estimate. */
+  clearCaseCertainty: (itemId: string) => Promise<Result<FaberLoomCertaintyRow>>
+  /** Record a correction request over the proposals retained after an incident. */
+  requestCorrection: (noticeId: string, reason: string) => Promise<Result<FaberLoomCorrectionRequestResult>>
   /** The saved views of the signed-in owner. */
   boardViews: () => Promise<Result<readonly FaberLoomBoardView[]>>
   /** Route one field instruction against the item's declared fields (§9.7). */
@@ -819,6 +826,8 @@ export interface FaberloomPanelInjected {
   /** List one routine's executions. */
   executions: (routineId?: string) => Promise<Result<readonly FaberLoomExecutionRow[]>>
   spaceAutonomy: (spaceId: string) => Promise<Result<readonly FaberLoomAutonomyRow[]>>
+  /** Read the measured cost of one Space, routine and version. */
+  spaceAutonomyUsage: (spaceId: string, routineId?: string, routineVersion?: number) => Promise<Result<FaberLoomAutonomyUsageRow>>
   /** Start a manual run of one routine. */
   startRoutine: (routineId: string) => Promise<Result<readonly FaberLoomExecutionRow[]>>
   /** Advance the owner's runnable steps. */
@@ -1796,7 +1805,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     t, spaceDetail, spaceTree, openSpaceFile, readSpaceFile, renameSpaceEntry, deleteSpaceEntries, moveSpaceEntry, openSpaceChat,
     saveSpace, deleteSpace, createSpace, spaceWorkspace, sessionsShare, setSpacePermissions, workflows,
     spaceMemory, emailDrafts, emailInbox, emailRead, emailAttachment, emailImage, emailMarkSeen, emailTrash,
-    openMailChat, openDraftChat, openEmail, executions, spaceAutonomy, routineDetail, costs,
+    openMailChat, openDraftChat, openEmail, executions, spaceAutonomy, spaceAutonomyUsage, routineDetail, costs,
     startSpaceSession, openSession, setRoutineActive, skills,
     spaceLinks, linkSpace, unlinkSpace, searchSpaceSessions, setAgentPermission,
     agentDetail, saveAgent, deactivateAgent, purgeAgent, skillMarkdown, saveSkill, removeSkill,
@@ -2037,6 +2046,8 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   // service that promotes and suspends them instead of from a decoration.
   const autonomy = useLazy<readonly FaberLoomAutonomyRow[]>(() => spaceAutonomy(spaceId), [spaceId])
   const autonomyRows = autonomy.kind === 'ready' ? autonomy.value : []
+  const autonomyUsage = useLazy<FaberLoomAutonomyUsageRow>(() => spaceAutonomyUsage(spaceId), [spaceId])
+  const usage = autonomyUsage.kind === 'ready' ? autonomyUsage.value : undefined
   const memberAgentNames = useMemo(
     () => new Set(members.map(space => space.agentName).filter((name): name is string => name !== null)),
     [members],
@@ -3252,10 +3263,43 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       title={unit.suspensionCause ?? unit.actionType}
                     >
                       {t(autonomyKey(unit.level))} · {unit.agentId}
+                      {typeof unit.realRuns === 'number'
+                        ? ` · ${String(unit.approvedWithoutIntervention ?? 0)}/${String(unit.realRuns)} ${t('spaces.home.autonomyEvidence')}`
+                        : null}
+                      {typeof unit.technicalFailures === 'number' && unit.technicalFailures > 0
+                        ? ` · ${String(unit.technicalFailures)} ${t('spaces.home.autonomyTechnical')}`
+                        : null}
+                      {unit.coverage === null || unit.coverage === undefined ? null : ` · ${t('spaces.home.autonomyCoverage')} ${String(unit.coverage.read)}`}
                     </span>
                   ))}
                 </div>
               )}
+
+            {usage === undefined ? null : (
+              <div className={styles.tableroWhy} data-autonomy-cost={usage.availability}>
+                <strong>{t('spaces.home.autonomyCostTitle')}</strong>{' '}
+                {usage.availability === 'unavailable'
+                  ? t('spaces.home.autonomyCostUnavailable')
+                  : usage.availability === 'partial'
+                    ? t('spaces.home.autonomyCostPartial', {
+                      cost: usage.cost === null ? '' : usage.cost.toFixed(2),
+                      currency: usage.currency ?? '',
+                      missing: String(usage.missing),
+                    })
+                    : t('spaces.home.autonomyCostMeasured', {
+                      cost: usage.cost === null ? '' : usage.cost.toFixed(2),
+                      currency: usage.currency ?? '',
+                      count: String(usage.measured),
+                    })}
+                {' '}
+                {usage.limit === null
+                  ? t('spaces.home.autonomyCostNoLimit')
+                  : t('spaces.home.autonomyCostLimit', {
+                    amount: usage.limit.amount.toFixed(2),
+                    currency: usage.limit.currency,
+                  })}
+              </div>
+            )}
 
             <div className={styles.tableroWhy}>{t('spaces.home.permissionRulesShort')}</div>
             <div className={styles.tableroWhy}>{t('spaces.home.permissionRule')}</div>
@@ -8668,6 +8712,7 @@ function ProposalCard(props: {
       mwtWrites, mwtAuthorizeWrite,
       noticeBanners, boardReassignMenu, boardReassignTaskAgent, openSurface,
       boardSetReminder, boardSpaceLessRows, boardAssignWorkspaceBatch,
+      adjustCaseCertainty, clearCaseCertainty, requestCorrection,
     } = props
     const { overview, status, error } = useOverview(props)
     // The view and the filter live in one record, so a remount, a route or a
@@ -8697,6 +8742,9 @@ function ProposalCard(props: {
     // The open notices above the queue, one line each (V3_09), and the flat
     // reassign menu the card "⋯" embeds once its read for the row version lands.
     const [openNotices, setOpenNotices] = useState<readonly FaberLoomNoticeBanner[]>([])
+    const [correctionNotice, setCorrectionNotice] = useState<FaberLoomNoticeBanner | null>(null)
+    const [correctionReason, setCorrectionReason] = useState('')
+    const [correctionPending, setCorrectionPending] = useState(false)
     const [reassignMenus, setReassignMenus] = useState<Readonly<Record<string, {
       readonly version: number
       readonly menu: FaberLoomReassignMenu
@@ -10799,6 +10847,28 @@ function ProposalCard(props: {
       onEditPiece: () => { setCaseFocus(true); setCaseFrameOpen(false) },
       onRemovePiece: () => { setCaseFrameOpen(false) },
       onOpenCertainty: () => { setCaseFrameOpen(false) },
+      onTuneCertainty: (value, reason) => {
+        if (selected === null) return
+        void adjustCaseCertainty(selected, value, reason).then((result) => {
+          if (result.ok) {
+            setTick(count => count + 1)
+            setMessage(null)
+          } else {
+            setMessage(result.error.message)
+          }
+        })
+      },
+      onClearCertainty: () => {
+        if (selected === null) return
+        void clearCaseCertainty(selected).then((result) => {
+          if (result.ok) {
+            setTick(count => count + 1)
+            setMessage(null)
+          } else {
+            setMessage(result.error.message)
+          }
+        })
+      },
       onOpenDecisionDetail: () => { setCaseFrameOpen(false) },
       onIterate: () => { openCaseChat() },
       onApprove: (fingerprint) => { approveFrame(fingerprint) },
@@ -11933,6 +12003,13 @@ function ProposalCard(props: {
           // The space-less notice opens the confirmation list with the rows the
           // board returned; every other action only moves the reader (F18).
           if (action.id === 'confirm-spaces') { openSpaceLess(); return }
+          // CA-34: a retained proposal can be corrected without re-activating
+          // the routine; the sheet records the request and leaves it in Propone.
+          if (action.id === 'request-correction') {
+            setCorrectionNotice(banner)
+            setCorrectionReason('')
+            return
+          }
           // A notice that names the item opens that case, so "Lleva a Decidir"
           // lands on the decision instead of the top of the Mesa (CA-34).
           if (route.surface === 'case' && banner.itemId !== null && banner.itemId !== undefined) {
@@ -12060,6 +12137,48 @@ function ProposalCard(props: {
         ) : null}
         {view === 'foco' ? null : alertBlock}
         {view === 'foco' ? null : noticeStrip}
+        <Modal
+          open={correctionNotice !== null}
+          onClose={() => { setCorrectionNotice(null) }}
+          title={t('notices.requestCorrection.title')}
+          closeLabel={t('action.close')}
+        >
+          <p className={styles.tableroWhy}>{t('notices.requestCorrection.prompt')}</p>
+          <Field label={t('notices.requestCorrection.prompt')}>
+            <input
+              type="text"
+              value={correctionReason}
+              onChange={(event) => { setCorrectionReason(event.target.value) }}
+              autoFocus
+            />
+          </Field>
+          <div className={styles.mesaDialogActions}>
+            <button
+              className={styles.secondary}
+              type="button"
+              disabled={correctionPending || correctionReason.trim().length === 0 || correctionNotice === null || correctionNotice.id === undefined}
+              onClick={() => {
+                if (correctionNotice === null || correctionNotice.id === undefined) return
+                setCorrectionPending(true)
+                void requestCorrection(correctionNotice.id ?? '', correctionReason.trim()).then((result) => {
+                  setCorrectionPending(false)
+                  if (result.ok) {
+                    setCorrectionNotice(null)
+                    setMessage(t('notices.requestCorrection.done'))
+                    setTick(count => count + 1)
+                  } else {
+                    setMessage(result.error.message)
+                  }
+                })
+              }}
+            >
+              {t('notices.requestCorrection.send')}
+            </button>
+            <button className={styles.ghost} type="button" onClick={() => { setCorrectionNotice(null) }}>
+              {t('notices.requestCorrection.cancel')}
+            </button>
+          </div>
+        </Modal>
         {reminder === null ? null : (
           <ReminderSheet
             t={t}

@@ -16,6 +16,7 @@ import {
   memoryDomainSpec,
   type CandidateRecord,
   type CaptureFailureRecord,
+  type CertaintyRecordStored,
   type CorrectionRecord,
   type LateErrorRecord,
   type OutcomeRecord,
@@ -24,12 +25,22 @@ import {
   type TeachingRecord,
 } from './spec.ts'
 import { activationRefusalMessage, planTeachingActivation } from './activation.ts'
+import {
+  calibrationOf,
+  certaintyCohortKey,
+  certaintyRecordOf,
+  estimateCertainty,
+  validateCertaintyAdjustment,
+} from './certainty.ts'
 import type { Domain, KvTable } from '@deepseek-ai/dsh-storage-domain'
 import type {
   CandidateFilter,
   CandidatePruneOptions,
   CandidatePromotionInput,
   CandidateWideningInput,
+  CertaintyAdjustment,
+  CertaintyInput,
+  CertaintyRecord,
   CorrectionDetail,
   CorrectionFilter,
   CorrectionInput,
@@ -72,6 +83,8 @@ export type * from './types.ts'
 export * from './experience.ts'
 // The activation rule (O5-06A): a proposal never influences until a person approves it.
 export * from './activation.ts'
+// The certainty formula (F2.3 / A19): estimated by the system, adjusted apart.
+export * from './certainty.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -140,6 +153,31 @@ export class FaberLoomMemory extends Service {
   }
   private async captureFailures(): Promise<KvTable<string, CaptureFailureRecord>> {
     return (await this.domain()).table('capture_failures')
+  }
+
+  private async certainty(): Promise<KvTable<string, CertaintyRecordStored>> {
+    return (await this.domain()).table('certainty')
+  }
+
+  /** Key of one certainty record: owner, proposal and revision. */
+  private certaintyKey(ownerId: string, proposalId: string, proposalVersion: number | null): string {
+    return `${ownerId}\u0000${proposalId}\u0000${proposalVersion === null ? '' : String(proposalVersion)}`
+  }
+
+  /** Resolve the newest stored record of one proposal, or one exact revision. */
+  private async certaintyRecordOf(
+    ownerId: string,
+    proposalId: string,
+    proposalVersion?: number | null,
+  ): Promise<CertaintyRecordStored | undefined> {
+    const table = await this.certainty()
+    if (proposalVersion !== undefined) return table.get(this.certaintyKey(ownerId, proposalId, proposalVersion))
+    let newest: CertaintyRecordStored | undefined
+    for (const [, row] of table.entries()) {
+      if (row.ownerId !== ownerId || row.proposalId !== proposalId) continue
+      if (newest === undefined || (row.proposalVersion ?? -1) > (newest.proposalVersion ?? -1)) newest = row
+    }
+    return newest
   }
 
   private async requireTeaching(id: FaberLoomTeachingId): Promise<TeachingRecord> {
@@ -1097,6 +1135,136 @@ export class FaberLoomMemory extends Service {
     }
     return { teachings, performance, lateErrors }
   }
+
+  /**
+   * Write the system estimate of one proposal once. The human adjustment is
+   * never created here; a repeated call returns the stored record instead of
+   * recalculating it on every open.
+   * @param ownerId - the owning identity.
+   * @param input - proposal identity, history size, edit size, coverage and agreement.
+   * @returns the stored estimate and its separate adjustment.
+   */
+  async recordCertainty(ownerId: string, input: CertaintyInput): Promise<CertaintyRecord> {
+    if (input.proposalId.trim().length === 0) {
+      throw new Error('faberloom: CERTAINTY_PROPOSAL_REQUIRED - an estimate names its proposal')
+    }
+    if (!Number.isInteger(input.decisions) || input.decisions < 0) {
+      throw new Error('faberloom: CERTAINTY_DECISIONS_INVALID - decisions is a non-negative integer')
+    }
+    const table = await this.certainty()
+    const version = input.proposalVersion ?? null
+    const key = this.certaintyKey(ownerId, input.proposalId, version)
+    const existing = table.get(key)
+    if (existing !== undefined) return toCertaintyRecord(existing)
+    const cohortKey = certaintyCohortKey(input)
+    const prior: { value: number; published: number | null }[] = []
+    for (const [, row] of table.entries()) {
+      if (row.ownerId !== ownerId || row.cohortKey !== cohortKey || row.adjustment === null) continue
+      prior.push({ value: row.adjustment.value, published: row.percent })
+    }
+    const estimate = estimateCertainty(input, calibrationOf(prior))
+    const record: CertaintyRecordStored = {
+      ownerId,
+      proposalId: input.proposalId,
+      proposalVersion: estimate.proposalVersion,
+      cohortKey: estimate.cohortKey,
+      version: estimate.version,
+      decisions: estimate.decisions,
+      basePercent: estimate.basePercent,
+      percent: estimate.percent,
+      tone: estimate.tone,
+      factors: estimate.factors.map(factor => ({ ...factor })),
+      reasons: estimate.reasons,
+      estimatedAt: estimate.estimatedAt,
+      adjustment: null,
+    }
+    await table.put(key, record)
+    return toCertaintyRecord(record)
+  }
+
+  /**
+   * Read one stored certainty record without recomputing it.
+   * @param ownerId - the owning identity.
+   * @param proposalId - proposal to read.
+   * @returns the record, or undefined.
+   */
+  async certaintyOf(
+    ownerId: string,
+    proposalId: string,
+    proposalVersion?: number | null,
+  ): Promise<CertaintyRecord | undefined> {
+    const record = await this.certaintyRecordOf(ownerId, proposalId, proposalVersion)
+    return record === undefined ? undefined : toCertaintyRecord(record)
+  }
+
+  /**
+   * Move the needle for one proposal, keeping the system estimate untouched.
+   * The adjustment calibrates a later proposal of the same cohort; it grants
+   * no permission and does not promote anything.
+   * @param ownerId - the owning identity.
+   * @param proposalId - proposal to adjust.
+   * @param value - percentage the person chose, 0..100.
+   * @param reason - why the person moved it, or null.
+   * @param by - identity that moved it.
+   * @returns the record with both values.
+   */
+  async adjustCertainty(
+    ownerId: string,
+    proposalId: string,
+    value: number,
+    reason: string | null,
+    by: string,
+    proposalVersion?: number | null,
+  ): Promise<CertaintyRecord> {
+    const checked = validateCertaintyAdjustment(value)
+    const table = await this.certainty()
+    const record = await this.certaintyRecordOf(ownerId, proposalId, proposalVersion)
+    if (record === undefined) {
+      throw new Error('faberloom: CERTAINTY_NOT_FOUND - the proposal has no estimate to adjust')
+    }
+    const adjustment: CertaintyAdjustment = { value: checked, reason, by, at: new Date().toISOString() }
+    const next: CertaintyRecordStored = { ...record, adjustment }
+    await table.put(this.certaintyKey(ownerId, proposalId, record.proposalVersion), next)
+    return toCertaintyRecord(next)
+  }
+
+  /**
+   * Remove one human adjustment, keeping the estimate and its history.
+   * @param ownerId - the owning identity.
+   * @param proposalId - proposal whose adjustment is removed.
+   * @returns the record with the estimate only.
+   */
+  async clearCertaintyAdjustment(
+    ownerId: string,
+    proposalId: string,
+    proposalVersion?: number | null,
+  ): Promise<CertaintyRecord> {
+    const table = await this.certainty()
+    const record = await this.certaintyRecordOf(ownerId, proposalId, proposalVersion)
+    if (record === undefined) {
+      throw new Error('faberloom: CERTAINTY_NOT_FOUND - the proposal has no estimate to clear')
+    }
+    const next: CertaintyRecordStored = { ...record, adjustment: null }
+    await table.put(this.certaintyKey(ownerId, proposalId, record.proposalVersion), next)
+    return toCertaintyRecord(next)
+  }
+}
+
+/** Map one durable certainty record to the consumer-facing pair. */
+function toCertaintyRecord(record: CertaintyRecordStored): CertaintyRecord {
+  return certaintyRecordOf({
+    proposalId: record.proposalId,
+    proposalVersion: record.proposalVersion,
+    cohortKey: record.cohortKey,
+    version: record.version,
+    decisions: record.decisions,
+    basePercent: record.basePercent,
+    percent: record.percent,
+    tone: record.tone,
+    factors: record.factors,
+    reasons: record.reasons,
+    estimatedAt: record.estimatedAt,
+  }, record.adjustment)
 }
 
 /** Whether a teaching record satisfies the scope filters. */

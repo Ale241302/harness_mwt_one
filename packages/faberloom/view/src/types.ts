@@ -28,6 +28,8 @@ export interface FaberLoomNoticeBannerAction {
 
 /** One one-line notice banner as the panel reads it (V3_09). */
 export interface FaberLoomNoticeBanner {
+  /** Notice identity, when the host projected one. */
+  readonly id?: string
   /** State identity. */
   readonly state: string
   /** Icon role the banner paints. */
@@ -2743,12 +2745,116 @@ export interface FaberLoomAutonomyRow {
   readonly agentId: string
   /** Action type the unit runs. */
   readonly actionType: string
-  /** Current level (`SHADOW`, `SUPERVISADO`, `AUTONOMO`). */
+  /** Routine the unit measures, or null. */
+  readonly routineId: string | null
+  /** Exact routine version, or null. */
+  readonly routineVersion: number | null
+  /** Current level (`SHADOW`, `SUPERVISADO`, `DELEGADO`). */
   readonly level: string
   /** Whether an automatic suspension is in force. */
   readonly suspended: boolean
   /** Why it was suspended, when it is. */
   readonly suspensionCause: string | null
+  /** Real runs the unit measured in its window, or null when the report failed. */
+  readonly realRuns: number | null
+  /** Approved without intervention. */
+  readonly approvedWithoutIntervention: number | null
+  /** Approved-without-intervention share, or null without runs or on failure. */
+  readonly approvalShare: number | null
+  /** Technical failures, excluded from the denominator. */
+  readonly technicalFailures: number | null
+  /** Outcomes the source read, with duplicates and window. */
+  readonly coverage: {
+    readonly source: string
+    readonly read: number
+    readonly duplicates: number
+    readonly complete: boolean
+  } | null
+  /** Period the numbers cover, or null. */
+  readonly period: { readonly from: string; readonly until: string; readonly label?: string | null } | null
+}
+
+/** One certainty record as the case panel reads it (F2.3 / A19). */
+export interface FaberLoomCertaintyRow {
+  /** Proposal the estimate belongs to. */
+  readonly proposalId: string
+  /** Published percentage, or null while the cohort is grey. */
+  readonly percent: number | null
+  /** Percentage before calibration. */
+  readonly basePercent: number | null
+  /** `grey` or `measured`. */
+  readonly tone: 'grey' | 'measured'
+  /** Decisions the cohort had. */
+  readonly decisions: number
+  /** Formula version. */
+  readonly version: string
+  /** Reasons the system read. */
+  readonly reasons: string
+  /** Factors, in display order. */
+  readonly factors: readonly {
+    readonly key: string
+    readonly value: number
+    readonly weight: number
+    readonly explanation: string
+  }[]
+  /** Human adjustment, kept apart from the estimate. */
+  readonly adjustment: {
+    readonly value: number
+    readonly reason: string | null
+    readonly by: string
+    readonly at: string
+  } | null
+}
+
+/** What one usage report states (F1.12 / A16). */
+export interface FaberLoomAutonomyUsageRow {
+  /** `measured`, `partial` or `unavailable`. */
+  readonly availability: 'measured' | 'partial' | 'unavailable'
+  /** Entries considered. */
+  readonly entries: number
+  /** Entries that carried a cost. */
+  readonly measured: number
+  /** Entries that carried none. */
+  readonly missing: number
+  /** Known cost, or null. */
+  readonly cost: number | null
+  /** Currency, or null. */
+  readonly currency: string | null
+  /** Configured limit, or null when none is configured. */
+  readonly limit: { readonly amount: number; readonly currency: string } | null
+  /** Space the report covers. */
+  readonly spaceId: string | null
+  /** Routine the report covers. */
+  readonly routineId: string | null
+  /** Version the report covers. */
+  readonly routineVersion: number | null
+  /** One group per routine and version. */
+  readonly groups: readonly {
+    readonly key: string
+    readonly cost: number | null
+    readonly entries: number
+    readonly partial: boolean
+  }[]
+}
+
+/** What an autonomy suspension did to the unit and the agent permission (F1.8). */
+export interface FaberLoomAutonomySuspensionResult {
+  /** Level the unit holds after the command. */
+  readonly level: string
+  /** Whether a suspension is in force. */
+  readonly suspended: boolean
+  /** Cause of the suspension, or null. */
+  readonly cause: string | null
+  /** Routines the lower permission paused. */
+  readonly pausedRoutines: number
+}
+
+/** What one correction request recorded (CA-34). */
+export interface FaberLoomCorrectionRequestResult {
+  /** Whether the request was stored. */
+  readonly recorded: boolean
+  /** Stable request id. */
+  readonly id: string
 }
 
 /** One execution as the panels render it. */
@@ -3096,6 +3202,8 @@ export interface AgentSaveInput {
 }
 
 /** One read of the signed-in owner's workspace. */export interface FaberLoomOverview {
+  /** Identity that owns this read; the Mesa uses it for «Lo mío». */
+  readonly ownerId?: string
   /** Spaces the owner may read. */
   readonly spaces: readonly FaberLoomSpaceRow[]
   /** The agent catalog. */
@@ -3869,17 +3977,31 @@ export interface CaseP13DrawingStep {
  * offers a control that would do nothing.
  */
 export interface CaseP13Certainty {
-  /** Certainty 0-100, or null when no certainty record exists. */
+  /** Certainty 0-100, or null while the cohort is grey. */
   readonly percent: number | null
+  /** Percentage before calibration, or null. */
+  readonly basePercent?: number | null
+  /** `grey` while the cohort has fewer than ten decisions, `measured` after. */
+  readonly tone?: 'grey' | 'measured' | null
   /** Destination of the reasons link, or null. */
   readonly reasons: string | null
-  /** State of the adjustment control: built by E4, never by this wave. */
-  readonly adjustment: {
-    /** `building` while E4 has not shipped it. */
-    readonly state: 'building'
-    /** Visible tag the disabled controls show. */
-    readonly tag: 'por construir · E4'
-  }
+  /** Version of the formula that produced the estimate. */
+  readonly version?: string | null
+  /** State of the adjustment control. */
+  readonly adjustment:
+    | {
+      readonly state: 'building'
+      readonly tag: string
+    }
+    | {
+      readonly state: 'ready'
+      /** Human value, or null when nobody moved the needle. */
+      readonly value: number | null
+      /** Why the person moved it. */
+      readonly reason: string | null
+      /** Published estimate, kept apart. */
+      readonly estimated: number | null
+    }
   /** Source of the number. */
   readonly source: string
 }

@@ -42,6 +42,7 @@ import {
 } from './spec.ts'
 import { routeFieldInstruction, type BoardFieldChange } from './router.ts'
 import { businessKeyOf, sourceRefOf, proposalItemId, proposalKeyHash, proposalSourceRef, canonicalIdentityField } from './keys.ts'
+import { autonomyOutcomesOf } from './autonomy-outcomes.ts'
 import {
   PROPOSAL_ARTIFACT_TYPE,
   parseProposalInput,
@@ -256,6 +257,7 @@ export {
 } from './approval.ts'
 export * from './router.ts'
 export * from './keys.ts'
+export * from './autonomy-outcomes.ts'
 export * from './checks.ts'
 export * from './projection.ts'
 export * from './classify.ts'
@@ -1078,6 +1080,27 @@ export class FaberLoomBoard extends Service {
     this.slaBySeverityMs = { ...resolved.slaBySeverityMs }
     this.dispatchIntervalMs = resolved.effectDispatchIntervalMs
     this.dispatchBackoffMs = resolved.effectDispatchBackoffMs
+    // F1.4: the board is the production provider of the autonomy outcome port.
+    // A test or another composition that already provided one keeps its own.
+    if (this.ctx.get('faberloomAutonomyOutcomes') === undefined) {
+      this.ctx.provide('faberloomAutonomyOutcomes', {
+        readOutcomes: async (query: {
+          readonly tenantId: string
+          readonly spaceId: string
+          readonly agentId: string
+          readonly actionType: string
+          readonly routineId?: string | null
+          readonly routineVersion?: number | null
+          readonly itemId?: string
+          readonly from?: string
+          readonly until?: string
+        }) => {
+          const entries: { id: string; record: BoardItemRecord }[] = []
+          for (const [id, record] of (await this.items()).entries()) entries.push({ id, record })
+          return autonomyOutcomesOf(entries, query)
+        },
+      })
+    }
     this.startEffectConsumer()
     this.startClassificationSweep()
   }
@@ -2167,6 +2190,11 @@ export class FaberLoomBoard extends Service {
       companyId: input.companyId ?? actor.companyId ?? null,
       spaceId: input.spaceId ?? null,
       routineId: input.routineId ?? null,
+      routineVersion: input.routineVersion ?? null,
+      obligationId: input.obligationId ?? null,
+      obligationResource: input.obligationResource ?? null,
+      obligationPredicate: input.obligationPredicate ?? null,
+      obligationEpisode: input.obligationEpisode ?? null,
       assigneeId: input.assigneeId ?? null,
       actionType: input.actionType?.trim() || 'mesa.decide',
       title: input.title,
@@ -2268,6 +2296,7 @@ export class FaberLoomBoard extends Service {
         accountRef: input.accountRef ?? null,
         sourceRef,
         artifactType: input.artifactType?.trim() || 'tarea',
+        obligationId: input.obligationId ?? null,
       })
       : legacyKey.length === 0 ? null : legacyKey
     const record = await this.buildRecord(actor, {
@@ -2323,6 +2352,7 @@ export class FaberLoomBoard extends Service {
       accountRef: input.accountRef ?? null,
       sourceRef,
       artifactType: input.artifactType?.trim() || 'tarea',
+      obligationId: input.obligationId ?? null,
     })
     const references: BoardReferences = {
       spaceId: input.spaceId,
@@ -5875,8 +5905,147 @@ export class FaberLoomBoard extends Service {
           actorId: actor.id,
         })
       }
+      await this.enforceAutonomy(item, writer, held.executionId, id)
       return item
     })
+  }
+
+  /**
+   * After a settled effect, ask autonomy whether the unit lost its delegation
+   * and, when a rate or sample suspension is in force, return the agent to
+   * «propone» and pause its active routines. The board owns no scheduler; this
+   * is the production caller that makes the suspension happen without a human.
+   * @param item - the item whose effect settled.
+   * @param writer - the identity that settled it.
+   */
+  private async enforceAutonomy(
+    item: {
+      readonly ownerId: string
+      readonly companyId: string | null
+      readonly spaceId: string | null
+      readonly assigneeId: string | null
+      readonly actionType: string
+      readonly routineId: string | null
+      readonly routineVersion: number | null
+      readonly title: string
+    },
+    writer: BoardWriter,
+    executionId: string,
+    itemId: FaberLoomBoardItemId,
+  ): Promise<void> {
+    if (item.spaceId === null || item.assigneeId === null || item.companyId === null) return
+    const autonomy = this.ctx.get('faberloomAutonomy') as {
+      recordUsage?: (
+        actor: { readonly id: string; readonly companyId?: string },
+        input: {
+          readonly tenantId: string
+          readonly spaceId: string
+          readonly routineId: string
+          readonly routineVersion: number
+          readonly executionId: string
+          readonly stepId: string
+          readonly agentId: string
+          readonly actionType: string
+          readonly source: 'dispatcher' | 'inbound' | 'manual' | 'shadow'
+          readonly cost: number | null
+          readonly currency: string | null
+        },
+      ) => Promise<unknown>
+      assess(
+        actor: { readonly id: string; readonly companyId?: string },
+        ref: {
+          readonly tenantId: string
+          readonly spaceId: string
+          readonly agentId: string
+          readonly actionType: string
+          readonly routineId?: string | null
+          readonly routineVersion?: number | null
+        },
+      ): Promise<{ readonly suspension: { readonly cause?: string | null } | null }>
+    } | undefined
+    if (autonomy === undefined) return
+    // The settled effect is one measured unit of work. The board has no real
+    // cost from the destination, so it records the absence instead of a zero.
+    if (autonomy.recordUsage !== undefined && item.routineId !== null && item.routineVersion !== null) {
+      await autonomy.recordUsage(
+        { id: 'automatic', companyId: item.companyId },
+        {
+          tenantId: item.companyId,
+          spaceId: item.spaceId,
+          routineId: item.routineId,
+          routineVersion: item.routineVersion,
+          executionId,
+          stepId: 'effect',
+          agentId: item.assigneeId,
+          actionType: item.actionType,
+          source: 'dispatcher',
+          cost: null,
+          currency: null,
+        },
+      ).catch(() => undefined)
+    }
+    const report = await autonomy.assess(
+      { id: 'automatic', companyId: item.companyId },
+      {
+        tenantId: item.companyId,
+        spaceId: item.spaceId,
+        agentId: item.assigneeId,
+        actionType: item.actionType,
+        routineId: item.routineId,
+        routineVersion: item.routineVersion,
+      },
+    ).catch(() => undefined)
+    if (report === undefined || report.suspension === null) return
+    // The retained proposals are visible in the Mesa: publish the one notice
+    // state that offers «Pedir corrección» (CA-34).
+    const notices = this.ctx.get('faberloomNotices') as {
+      publish?: (input: {
+        readonly ownerId: string
+        readonly kind: string
+        readonly title: string
+        readonly body: string
+        readonly source?: string
+        readonly dedupeKey?: string
+      }) => Promise<unknown>
+    } | undefined
+    if (notices?.publish !== undefined) {
+      await notices.publish({
+        ownerId: item.ownerId,
+        kind: 'routine-contained',
+        title: 'Una rutina quedó contenida',
+        body: `El efecto de «${item.title}» volvió a Propone; revisá las propuestas retenidas.`,
+        source: itemId,
+        dedupeKey: `routine-contained:${itemId}`,
+      }).catch(() => undefined)
+    }
+    const spaces = this.ctx.get('faberloomSpaces') as {
+      agentPermission?: (
+        actor: BoardActor,
+        spaceId: string,
+        agentId: string,
+      ) => Promise<string>
+      setAgentPermission?: (
+        actor: BoardActor,
+        spaceId: string,
+        agentId: string,
+        level: string,
+      ) => Promise<unknown>
+    } | undefined
+    if (spaces?.agentPermission === undefined || spaces.setAgentPermission === undefined) return
+    const actor = this.actorOf(writer)
+    const current = await spaces.agentPermission(actor, item.spaceId, item.assigneeId).catch(() => 'propone')
+    if (current === 'propone') return
+    await spaces.setAgentPermission(actor, item.spaceId, item.assigneeId, 'propone').catch(() => undefined)
+    const routines = this.ctx.get('faberloomRoutines') as {
+      listRoutines?: (ownerId: string) => Promise<readonly { readonly id: string; readonly spaceId: string | null; readonly status: string }[]>
+      pauseRoutine?: (ownerId: string, id: string) => Promise<unknown>
+    } | undefined
+    if (routines?.listRoutines === undefined || routines.pauseRoutine === undefined) return
+    const list = await routines.listRoutines(item.ownerId).catch(() => [])
+    for (const routine of list) {
+      if (routine.spaceId !== item.spaceId || routine.status !== 'active') continue
+      await routines.pauseRoutine(item.ownerId, routine.id).catch(() => undefined)
+    }
   }
 
   /**
@@ -7137,6 +7306,11 @@ export class FaberLoomBoard extends Service {
   async archiveItem(writer: BoardWriter, id: FaberLoomBoardItemId, reason?: string): Promise<FaberLoomBoardItem> {
     const current = await this.requireItem(id)
     this.authorizeWrite(current, writer)
+    // M16: an item whose effect may have left but whose result is unknown keeps
+    // its place until a person reconciles it; archiving would hide the doubt.
+    if (stateOf(current) === 'DESCONOCIDO' || current.executionOutcome === 'DESCONOCIDO') {
+      throw new Error('faberloom: EFFECT_UNCERTAIN - an unknown effect cannot be archived before it is reconciled')
+    }
     if (current.archivedAt !== null) return toItem(id, current)
     const note = reason?.trim() ?? ''
     return await this.mutate(writer, id, 'archive', record => record.archivedAt === null
@@ -7285,7 +7459,13 @@ export class FaberLoomBoard extends Service {
    * @returns the updated item.
    */
   async setRoutine(writer: BoardWriter, id: FaberLoomBoardItemId, routineId: string | null): Promise<FaberLoomBoardItem> {
-    return await this.mutate(writer, id, 'set_routine', current => ({ ...current, routineId }))
+    const current = await this.requireItem(id)
+    // A closed item's routine attribution is part of the evidence the autonomy
+    // count already read; changing it later would move a result between cohorts.
+    if (TERMINAL.includes(stateOf(current)) || current.archivedAt !== null) {
+      throw new Error('faberloom: NO_ACCESS - a closed item cannot change its routine')
+    }
+    return await this.mutate(writer, id, 'set_routine', record => ({ ...record, routineId }))
   }
 
   /**

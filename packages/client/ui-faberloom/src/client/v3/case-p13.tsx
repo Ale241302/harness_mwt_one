@@ -9,7 +9,7 @@
  * changes the panel body, never the decision footer.
  */
 import { useId, useRef, useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import clsx from 'clsx'
 import type { FaberloomKey } from '../locales.ts'
 import { V3Menu } from './menu.tsx'
@@ -142,8 +142,18 @@ export interface CaseP13HistoryRow {
 
 /** What the right panel shows besides the decision. */
 export interface CaseP13Certainty {
-  /** Proposal certainty, 0-100, or null when no certainty record exists. */
+  /** Proposal certainty, 0-100, or null while the cohort is grey. */
   readonly percent: number | null
+  /** Estimate before calibration, shown while the cohort is grey. */
+  readonly basePercent?: number | null
+  /** `grey` while fewer than ten decisions exist, `measured` after. */
+  readonly tone?: 'grey' | 'measured' | null
+  /** Formula version, or null. */
+  readonly version?: string | null
+  /** Human adjustment, kept apart from the estimate. */
+  readonly adjustment?: { readonly value: number; readonly reason: string | null } | null
+  /** One line with the factors the system read. */
+  readonly reasons?: string | null
   readonly drawing: readonly string[]
   readonly history: readonly CaseP13HistoryRow[]
   /** Why the certainty is missing, when it is. */
@@ -197,6 +207,10 @@ export interface CaseP13Actions {
   readonly onEditPiece: () => void
   readonly onRemovePiece: () => void
   readonly onOpenCertainty: () => void
+  /** Save the human needle, keeping the system estimate apart. */
+  readonly onTuneCertainty: (value: number, reason: string | null) => void
+  /** Remove the human needle, keeping the estimate. */
+  readonly onClearCertainty: () => void
   readonly onOpenDecisionDetail: () => void
   /** Open the conversation that iterates this case with its declared context. */
   readonly onIterate: () => void
@@ -263,6 +277,9 @@ export function CaseP13({ t, data, actions, heading }: CaseP13Props) {
   const uid = useId()
   const [tab, setTab] = useState<CaseP13Tab>('support')
   const [breakdown, setBreakdown] = useState(true)
+  const [tuning, setTuning] = useState(false)
+  const [needle, setNeedle] = useState(data.certainty.adjustment?.value ?? data.certainty.percent ?? 0)
+  const [reason, setReason] = useState(data.certainty.adjustment?.reason ?? '')
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
   const breakdownId = `${uid}-breakdown`
   const buildingId = `${uid}-building`
@@ -276,6 +293,12 @@ export function CaseP13({ t, data, actions, heading }: CaseP13Props) {
     && data.quantity.context === null
     && data.quantity.lessons === null
   const quantityEmptyReason = data.quantity.gap ?? data.quantity.noteGap
+  // The needle shows the human adjustment when it exists; the system estimate
+  // stays visible beside it, so the two values are never conflated.
+  const needlePercent = data.certainty.adjustment?.value
+    ?? data.certainty.percent
+    ?? data.certainty.basePercent
+    ?? 0
 
   const headerEntries: readonly V3MenuEntry[] = data.chain.map(row => ({
     id: row.id,
@@ -556,24 +579,105 @@ export function CaseP13({ t, data, actions, heading }: CaseP13Props) {
                     <p className={css.certainty}>
                       <span className={css.certaintyLabel}>{t('case.certainty.label')}</span>
                       {t('case.certainty.separator')}
-                      {data.certainty.percent === null
-                        ? <Missing t={t} gap={data.certainty.gap} />
-                        : <strong>{`${String(data.certainty.percent)} %`}</strong>}
+                      {data.certainty.percent !== null
+                        ? <strong>{`${String(data.certainty.percent)} %`}</strong>
+                        : data.certainty.tone === 'grey'
+                          ? <span className={css.certaintyGrey}>{t('case.certainty.grey')}</span>
+                          : <Missing t={t} gap={data.certainty.gap} />}
                     </p>
-                    {data.certainty.percent === null ? null : (
+                    {data.certainty.tone === null && data.certainty.percent === null && data.certainty.basePercent === null
+                      ? null
+                      : (
+                        <div
+                          className={css.gauge}
+                          data-tone={data.certainty.tone ?? 'none'}
+                          style={{ '--needle': `${String(needlePercent)}%` } as CSSProperties}
+                          aria-hidden="true"
+                        >
+                          <span className={css.gaugeTrack} />
+                          <span className={css.gaugeNeedle} />
+                          <ul className={css.gaugeTicks}>
+                            {[0, 20, 40, 60, 80, 100].map(tick => <li key={tick}>{tick}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                    {data.certainty.tone === 'grey'
+                      ? <p className={css.certaintyNote}>{t('case.certainty.greyWhy')}</p>
+                      : null}
+                    {data.certainty.reasons === null || data.certainty.reasons === undefined
+                      ? null
+                      : <p className={css.certaintyNote}>{data.certainty.reasons}</p>}
+                    {data.certainty.percent === null && data.certainty.tone !== 'grey' ? null : (
                       <button type="button" className={css.link} data-variant="link" onClick={actions.onOpenCertainty}>
                         {t('case.certainty.why')}
                       </button>
                     )}
                     <div className={css.tune}>
-                      <button type="button" className={css.outline} disabled aria-describedby={buildingId}>
+                      <button
+                        type="button"
+                        className={css.outline}
+                        disabled={data.certainty.tone === null && data.certainty.percent === null && data.certainty.basePercent === null}
+                        onClick={() => { setTuning(value => !value) }}
+                      >
                         {t('case.certainty.tune')}
                       </button>
-                      <button type="button" className={css.outline} disabled aria-describedby={buildingId}>
-                        {t('case.certainty.clear')}
-                      </button>
-                      <span id={buildingId} className={css.building}>{t('case.certainty.building')}</span>
+                      {data.certainty.adjustment === null || data.certainty.adjustment === undefined
+                        ? null
+                        : (
+                          <button type="button" className={css.outline} onClick={actions.onClearCertainty}>
+                            {t('case.certainty.clear')}
+                          </button>
+                        )}
+                      <span id={buildingId} className={css.building}>
+                        {data.certainty.adjustment === null || data.certainty.adjustment === undefined
+                          ? t('case.certainty.estimateOnly')
+                          : t('case.certainty.adjusted', {
+                            value: String(data.certainty.adjustment.value),
+                            estimated: String(data.certainty.percent ?? data.certainty.basePercent ?? ''),
+                          })}
+                      </span>
                     </div>
+                    {tuning ? (
+                      <div className={css.tuneForm}>
+                        <label className={css.tuneLabel}>
+                          {t('case.certainty.needle')}
+                          <output className={css.tuneValue}>{`${String(needle)} %`}</output>
+                          <input
+                            className={css.tuneRange}
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={20}
+                            value={needle}
+                            onChange={(event) => { setNeedle(Number(event.target.value)) }}
+                          />
+                        </label>
+                        <label className={css.tuneLabel}>
+                          {t('case.certainty.reason')}
+                          <input
+                            className={css.tuneInput}
+                            type="text"
+                            value={reason}
+                            onChange={(event) => { setReason(event.target.value) }}
+                          />
+                        </label>
+                        <div className={css.tuneActions}>
+                          <button
+                            type="button"
+                            className={css.outline}
+                            onClick={() => {
+                              actions.onTuneCertainty(needle, reason.trim().length === 0 ? null : reason.trim())
+                              setTuning(false)
+                            }}
+                          >
+                            {t('case.certainty.save')}
+                          </button>
+                          <button type="button" className={css.outline} onClick={() => { setTuning(false) }}>
+                            {t('case.certainty.cancel')}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                     <details className={css.drawing}>
                       <summary>{t('case.drawing')}</summary>
                       <ul className={css.rows}>

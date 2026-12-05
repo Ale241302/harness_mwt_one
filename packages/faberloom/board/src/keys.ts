@@ -37,6 +37,8 @@ export interface BusinessKeyInput {
   readonly sourceRef: string
   /** Artifact type. */
   readonly artifactType: string
+  /** Obligation identity, when one case discharges several (M03). */
+  readonly obligationId?: string | null
 }
 
 /**
@@ -54,9 +56,12 @@ export function businessKeyOf(input: BusinessKeyInput): string {
     input.sourceRef,
     input.artifactType,
   ].map(field => canonicalIdentityField(field))
-  return createHash('sha256')
-    .update(fields.map(field => field === null ? 'n:' : `v:${String(field.length)}:${field}`).join('\u0000'))
-    .digest('hex')
+  const encoded = fields.map(field => field === null ? 'n:' : `v:${String(field.length)}:${field}`)
+  // An obligation only widens the tuple when it exists, so the key of every row
+  // written before M03 keeps its exact hash.
+  const obligation = canonicalIdentityField(input.obligationId)
+  if (obligation !== null) encoded.push(`v:${String(obligation.length)}:${obligation}`)
+  return createHash('sha256').update(encoded.join('\u0000')).digest('hex')
 }
 
 /**

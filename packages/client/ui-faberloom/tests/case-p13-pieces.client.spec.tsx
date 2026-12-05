@@ -203,6 +203,8 @@ function makeActions(): CaseP13Actions {
     onEditPiece: vi.fn(),
     onRemovePiece: vi.fn(),
     onOpenCertainty: vi.fn(),
+    onTuneCertainty: vi.fn(),
+    onClearCertainty: vi.fn(),
     onOpenDecisionDetail: vi.fn(),
     onIterate: vi.fn(),
     onApprove: vi.fn(),

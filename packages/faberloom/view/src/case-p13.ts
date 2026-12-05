@@ -778,8 +778,9 @@ function sectionsOf(
 }
 
 /**
- * Read the certainty record. The adjustment control is not built yet, so it
- * always carries the visible `por construir · E4` tag instead of an action.
+ * Read the stored certainty record. The value is never recomputed here: a
+ * proposal with no estimate keeps its gap, and one with an estimate shows the
+ * published value, its tone and the human adjustment kept apart.
  * @param content - readable revision content.
  * @param gap - coverage recorder.
  * @returns the certainty block.
@@ -788,13 +789,30 @@ function certaintyOf(content: Readonly<Record<string, unknown>>, gap: GapRecorde
   const source = `content.${CASE_P13_CERTAINTY_KEY}`
   const record = recordOf(content[CASE_P13_CERTAINTY_KEY])
   const percent = percentOf(record['percent'])
+  const basePercent = percentOf(record['basePercent'])
   const reasons = textOf(record['reasons'])
-  if (percent === null) gap('certainty.percent', `${source}.percent`, 'no hay registro de certeza para esta propuesta')
+  const tone = record['tone'] === 'measured' || record['tone'] === 'grey' ? record['tone'] : null
+  const version = textOf(record['version'])
+  if (percent === null && tone !== 'grey') {
+    gap('certainty.percent', `${source}.percent`, 'no hay registro de certeza para esta propuesta')
+  }
   if (reasons === null) gap('certainty.reasons', `${source}.reasons`, 'no hay registro de certeza para esta propuesta')
+  const rawAdjustment = recordOf(record['adjustment'])
+  const adjustmentValue = percentOf(rawAdjustment['value'])
   return {
     percent,
+    basePercent,
+    tone,
     reasons,
-    adjustment: { state: 'building', tag: 'por construir · E4' },
+    version,
+    adjustment: adjustmentValue === null
+      ? { state: 'building', tag: 'sin ajuste guardado' }
+      : {
+        state: 'ready',
+        value: adjustmentValue,
+        reason: textOf(rawAdjustment['reason']),
+        estimated: percent,
+      },
     source,
   }
 }

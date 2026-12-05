@@ -77,6 +77,16 @@ export const boardItemRecord = z.object({
   spaceId: z.string().nullable(),
   /** Routine this task feeds, or null when it is standalone. */
   routineId: z.string().nullable().default(null),
+  /** Exact routine version, or null. */
+  routineVersion: z.number().int().nullable().default(null),
+  /** Obligation this item discharges, or null (M03). */
+  obligationId: z.string().nullable().default(null),
+  /** Resource the obligation names, or null. */
+  obligationResource: z.string().nullable().default(null),
+  /** Predicate that must hold, or null. */
+  obligationPredicate: z.string().nullable().default(null),
+  /** Source episode that opened the obligation, or null. */
+  obligationEpisode: z.string().nullable().default(null),
   /** Catalog agent responsible for the item, or null when none is assigned (D-1). */
   assigneeId: z.string().nullable().default(null),
   /** Action type the item decides or executes; the autonomy unit reads it. */

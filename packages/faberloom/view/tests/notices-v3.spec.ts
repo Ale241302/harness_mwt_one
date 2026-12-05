@@ -70,7 +70,7 @@ const BANNERS: readonly ExpectedBanner[] = [
     icon: 'neutral',
     text: '«Vigía de correo» está contenida desde sáb 28-nov 10:52',
     where: 'Mesa y rutina',
-    actions: ['review-proposals'],
+    actions: ['review-proposals', 'request-correction'],
     filled: 'review-proposals',
   },
   {
@@ -173,7 +173,7 @@ const BANNERS: readonly ExpectedBanner[] = [
 
 /** Project one expected banner through the catalog. */
 function bannerOf(expected: ExpectedBanner): NoticeBanner {
-  const banner = noticeBannerFor({ kind: expected.state, title: expected.text, body: expected.where, itemId: 'item-7' })
+  const banner = noticeBannerFor({ id: 'notice-7', kind: expected.state, title: expected.text, body: expected.where, itemId: 'item-7' })
   if (banner === null) throw new Error(`expected the banner for ${expected.state}`)
   // The board item the notice is about travels with its banner, so a
   // case-shaped action can open that case (CA-34).
