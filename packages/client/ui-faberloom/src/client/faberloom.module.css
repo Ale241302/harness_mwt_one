@@ -1935,7 +1935,7 @@
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   background: transparent;
-  color: var(--dsw-alias-state-error-text, #c0392b);
+  color: var(--dsw-alias-state-error-text);
   font: var(--dsw-font-control);
   min-height: var(--dsw-control-hit-target);
   cursor: pointer;

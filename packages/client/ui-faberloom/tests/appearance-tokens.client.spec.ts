@@ -64,7 +64,6 @@ const KNOWN_UNDECLARED: Record<string, string> = {
   '--dsw-alias-border-danger': 'panel-boundary.tsx: fallback #b42318, the error border ignores the palette',
   '--dsw-alias-border-subtle': 'faberloom.module.css: no fallback, the hairline colour is dropped',
   '--dsw-alias-border-accent': 'faberloom.module.css: no fallback, the focus border matches the neutral one',
-  '--dsw-alias-state-error-text': 'faberloom.module.css: fallback #c0392b, error text ignores the palette',
   '--dsh-content-font-size': 'gradient-shadow-text.css: fallback 14px, the user font size is ignored',
   '--dsw-font-family-mono': 'panel-boundary.tsx: fallback ui-monospace, not the product family',
 }
