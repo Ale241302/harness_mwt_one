@@ -1,15 +1,14 @@
 {
   "ola": "W4.1",
-  "estado": "CLOSED",
+  "estado": "READY_FOR_CEO",
   "sha": "8f27a85e97cac261f543675ba2508d44852492d0",
   "autor": "faberloom-learning",
   "revisor": "faberloom-reviewer",
   "veredicto": "PASS",
   "aprobador": "faberloom-security",
-  "aprobadorCierre": "CEO",
   "observacion": "Resultados por rutina y version, certeza con aguja y costo medido o no disponible: A08, A16 y A19 pasan con sus controles negativos.",
   "controlPositivo": "a08-outcomes, a16-cost y a19-certainty verdes; el puerto del tablero mapea aprobado, con intervencion, descartado, fallo, reversion y confirmado; la aguja se pinta a partir de 10 decisiones.",
   "controlNegativo": "un evento repetido no duplica la corrida; una version nueva arranca en cero; un costo ausente no se pinta como cero; un ajuste de certeza no cambia la estimacion ni el nivel de autonomia.",
-  "limitaciones": "La aprobacion visual del CEO sobre la aguja y el costo es la aceptacion humana externa. La formula certainty-v1 es la propuesta reproducible y versionada de esta implementacion, no una ponderacion firmada por el CEO. El productor de certeza se expone como remoto y debe invocarse al preparar la propuesta; no hay un productor automatico en el motor de rutinas dentro de E4.",
+  "limitaciones": "La aprobacion visual del CEO sobre la aguja y el costo es la aceptacion humana externa. La formula certainty-v1 es la propuesta reproducible y versionada de esta implementacion, no una ponderacion firmada por el CEO. El productor de certeza se expone como remoto y debe invocarse al preparar la propuesta; no hay un productor automatico en el motor de rutinas dentro de E4. La aprobación visual del CEO sobre la aguja, el costo y «Pedir corrección» es la puerta humana externa y no se simula como prueba. La promoción automática sigue cerrada por I1-04.",
   "retroceso": "revertir el commit; las tablas de uso y certeza son aditivas y no borran filas."
 }

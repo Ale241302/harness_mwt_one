@@ -3,7 +3,7 @@ title: FaberLoom v2.2 · plan de olas, arnés y loop de agentes
 description: Plan ejecutable por olas para implementar las entregas E1–E7 del plan v2.2 dentro de deepseek-harness, con contrato de diseño nativo, agentes, skills, pruebas, comprobantes y auditoría.
 owner: Alejandro, con decisiones de producto de Álvaro
 created: 2026-11-30
-status: active · Fase 0 cerrada (7 de 7) y W0.8 cerrada; E1 cerrada (W1.1–W1.8); E2 cerrada (W2.1–W2.3); E3 cerrada (W3.1–W3.6); E4 cerrada (W4.1–W4.3)
+status: active · Fase 0 cerrada (7 de 7) y W0.8 cerrada; E1 cerrada (W1.1–W1.8); E2 cerrada (W2.1–W2.3); E3 cerrada (W3.1–W3.6); E4 READY_FOR_CEO (W4.1–W4.3)
 scope: deepseek-harness · docs/scratch y packages/faberloom
 ---
 
@@ -882,7 +882,7 @@ La cláusula que E3 sí ejerce se prueba en `mesa-e3.spec.ts` y `mesa-acceptance
 
 **W4.3 · Cierre de E4.** Objetivo: dejar E4 lista sin abrir la puerta I1-04. Pruebas: A08, A12, A16, A19 completas; regresiones. Evidencia: `CLOSE_E4.md`; puerta I1-04 sigue bloqueada hasta que se cumplan 10 corridas reales, 70 % sin cambios, A08/A12/A14/A15/A16/A25, autorización interna y aprobación expresa. Cierra si no se promovió nada y la decisión de la ventana del 10 % está registrada.
 
-**Estado al 5-dic-2026.** `CLOSED` técnico. W4.1, W4.2 y W4.3 cerradas con 18 requisitos demostrados en `requirements.e4.json`; 1709 pruebas en `autonomy`, `learning`, `board`, `view`, `notices` y `ui-faberloom` (3 omitidas, 0 fallan), 10/10 e2e, `tsc` y build en 0. La ventana B (desde 20) quedó registrada y probada como regresión; la promoción automática sigue `DISABLED` y no se promovió ninguna unidad. La aprobación visual del CEO sobre la aguja, el costo y «Pedir corrección» queda como puerta humana externa. El detalle está en `evidence/W4/CLOSE_E4.md`.
+**Estado al 5-dic-2026.** `READY_FOR_CEO`. W4.1, W4.2 y W4.3 cerradas con 18 requisitos demostrados en `requirements.e4.json`; 1709 pruebas en `autonomy`, `learning`, `board`, `view`, `notices` y `ui-faberloom` (3 omitidas, 0 fallan), 10/10 e2e, `tsc` y build en 0. La ventana B (desde 20) quedó registrada y probada como regresión; la promoción automática sigue `DISABLED` y no se promovió ninguna unidad. La aprobación visual del CEO sobre la aguja, el costo y «Pedir corrección» queda como puerta humana externa. El detalle está en `evidence/W4/CLOSE_E4.md`.
 
 ### 9.4 · E5 · Página del espacio, harness y cambios versionados
 

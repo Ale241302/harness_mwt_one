@@ -1,6 +1,6 @@
 # Acta · E4 · Autonomía medida
 
-- Estado: `CLOSED` (técnico); la aprobación visual del CEO queda como puerta humana externa.
+- Estado: `READY_FOR_CEO`; la revisión independiente dio `PASS` y falta la aprobación visual del CEO.
 - Entrega: E4.
 - Olas: W4.1, W4.2 y W4.3.
 - SHA integrado: `8f27a85e97cac261f543675ba2508d44852492d0` (se reemplaza al cerrar el commit medido).
@@ -50,7 +50,7 @@
 
 ## Revisión independiente
 
-`PASS` en la revisión independiente. El revisor abrió en `NEEDS_WORK` y sus tres rondas de hallazgos están corregidas; la última verificación sobre el Space real con un ítem de un miembro dio `PASS` (2/2). El detalle está en `review.md`.
+`PASS` en la revisión independiente. El revisor abrió en `NEEDS_WORK` y sus tres rondas de hallazgos están corregidas; la última verificación sobre el Space real con un ítem de un miembro dio `PASS` (2/2). El detalle está en `review.md`. Falta la aprobación visual del CEO para pasar a `CLOSED`.
 
 ## Retroceso
 

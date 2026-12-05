@@ -1,15 +1,14 @@
 {
   "ola": "W4.2",
-  "estado": "CLOSED",
+  "estado": "READY_FOR_CEO",
   "sha": "8f27a85e97cac261f543675ba2508d44852492d0",
   "autor": "faberloom-learning",
   "revisor": "faberloom-reviewer",
   "veredicto": "PASS",
   "aprobador": "faberloom-security",
-  "aprobadorCierre": "CEO",
   "observacion": "Suspension por tasa e incidente y Pedir correccion: A12 completa, la ventana B con sus cuatro calculos, M02, M16 y CA-34 pasan con sus controles negativos.",
   "controlPositivo": "a12-suspension, window-policy y a12-enforce verdes; el incidente grave suspende desde el primer caso; 2/20 no cruza y 3/20 si; el tablero baja el permiso y pausa las rutinas; la correccion se registra sin reanudar.",
   "controlNegativo": "con B, 1/5, 2/12 y 3/5 no evaluan la tasa; el mismo incidente no duplica la suspension ni el aviso; pedir correccion no activa ni ejecuta; archivar un efecto desconocido se rechaza.",
-  "limitaciones": "La captura de Pedir correccion usa datos sinteticos; el aviso real depende de que exista una rutina contenida en la Mesa. La aprobacion visual del CEO queda como aceptacion humana. El costo real del destino no se reporta y se rotula no disponible.",
+  "limitaciones": "La captura de Pedir correccion usa datos sinteticos; el aviso real depende de que exista una rutina contenida en la Mesa. La aprobacion visual del CEO queda como aceptacion humana. El costo real del destino no se reporta y se rotula no disponible. La aprobación visual del CEO sobre la aguja, el costo y «Pedir corrección» es la puerta humana externa y no se simula como prueba. La promoción automática sigue cerrada por I1-04.",
   "retroceso": "revertir el commit; las suspensiones y avisos ya escritos se conservan."
 }
