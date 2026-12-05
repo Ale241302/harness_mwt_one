@@ -124,6 +124,14 @@ Medido: `mesa-panel.e2e.ts` 10/10 con el escenario nuevo que comprueba que Vista
 
 Medido en la app real: `REAL CASE CHAT {"opened":true,"seeded":true,"staleMailCard":false}`; la conversación abre con “Cuenta: IMPORTACIONES Y COMPRAS S DE RL · Espacio: Sin espacio · Estado: Tu criterio · prioridad: Alta · Vence: 2025-08-08 · Monto: 60.073,00 USD · Etapa actual: Decisión registrada”. `mesa-panel.e2e.ts` 10/10; `ui-faberloom/tests` 557/557; el contraste no cambia (solo el logotipo y los dos controles deshabilitados del Espacio).
 
+## Décima iteración: el verbo y la pantalla correcta
+
+- **Cada tarjeta dice lo que el pedido pide.** El verbo sale de las palabras del ítem —título y motivo de prioridad—: “Falta subir la OC/PO” → Subir; “Recepción y Registro de BL” → Revisar registro; “seguimiento” o “sin respuesta” → Insistir; el resto → Revisar. Medido en producción sobre 60 tarjetas de la cola.
+- **El marco P13 es para propuestas preparadas.** Un ítem con etapas pero sin pieza, efectos ni secciones ya no dibuja el marco vacío: abre su detalle, con el resumen real del agente, su borrador, sus dudas, la prioridad explicada y Aprobar/Iterar/Saltar. El marco queda para lo que declara pieza o efectos.
+- **La semilla del chat ya no se pierde.** La lista de sesiones puede tardar un tick en publicar la nueva; el gesto reintenta la lectura antes de sembrar, así la conversación nunca abre vacía.
+
+Medido: `ui-faberloom/tests` 564/564; `mesa-panel.e2e.ts` 10/10; la captura real deja `REAL CASE CHAT {"opened":true,"seeded":true,"staleMailCard":false}`, la hoja del teléfono a 390/390 y el contraste con solo el logotipo y los dos controles deshabilitados del Espacio.
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.

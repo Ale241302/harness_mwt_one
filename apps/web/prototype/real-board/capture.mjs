@@ -142,7 +142,7 @@ try {
   // items may carry no piece content at all, which is the finding, not a failure.
   await page.waitForSelector('nav[aria-label="Cola"] ol > li', { timeout: 30_000 })
   await page.locator('nav[aria-label="Cola"] ol > li').first().locator('button').first().click()
-  const opened = await page.waitForSelector('[data-case-frame]', { timeout: 4_000 }).then(() => true).catch(() => false)
+  const opened = await page.waitForSelector('[data-case-frame], [data-zone="1"]', { timeout: 6_000 }).then(() => true).catch(() => false)
   if (opened) {
     const piece = await page.evaluate(() => {
       const node = document.querySelector('[data-piece]')
