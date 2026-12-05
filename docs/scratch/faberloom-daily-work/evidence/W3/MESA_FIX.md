@@ -153,6 +153,8 @@ Un revisor read-only empezó en `NEEDS_WORK` y encontró cinco defectos, todos c
 
 Además se corrigió la prueba del aviso: usa el estado que el host sí produce (`incident`) y comprueba que un aviso sin `itemId` no abre ningún caso.
 
+La captura final en producción deja un solo fallo de contraste en la Mesa y el caso, el logotipo «Faber» a 3,73 (marca), y los dos controles deshabilitados del Espacio a 3,53 (exentos por WCAG). «Descartar» ya no aparece: el token de texto de error lo dejó por encima de 4,5.
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.
