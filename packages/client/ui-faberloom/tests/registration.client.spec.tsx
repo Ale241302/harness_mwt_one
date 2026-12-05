@@ -959,6 +959,12 @@ describe('faberloom surface', () => {
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
     expect(await view.findByRole('heading', { name: /Configure · Marluvas/u })).toBeTruthy()
     expect(view.container.querySelector('[data-space-section="permisos"]')).toBeNull()
+
+    // Going back from Configurar restores the same nine-section page, not a
+    // reloaded list or a different Space.
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.backToSpace'] }))
+    expect(await view.findByRole('heading', { name: 'Marluvas' })).toBeTruthy()
+    expect(view.container.querySelectorAll('[data-space-section]')).toHaveLength(9)
   })
 
   it('renders real workspace rows from the host view and opens a new session from Conversar', async () => {
