@@ -2041,30 +2041,41 @@ describe('faberloom surface', () => {
     expect(await within(list).findByText(faberloomEn['w36.spaces.result.applied'])).toBeTruthy()
   })
 
-  it('opens the case a notice names, on its Decidir surface', async () => {
+  it('opens the case an incident notice names, and leaves the Mesa when it names none', async () => {
     const { runtime, view, noticeBanners, boardDetail } = await bench()
+    const incident = (itemId: string | null, text: string) => ({
+      state: 'incident',
+      icon: 'grave',
+      text,
+      where: 'Mesa, siempre visible · la contención es automática',
+      itemId,
+      actions: [{
+        id: 'view-details',
+        label: 'Ver qué pasó',
+        filled: true,
+        blocked: null,
+        destination: { kind: 'navigate', to: 'case' },
+      }],
+    })
     noticeBanners.mockResolvedValue({
       ok: true,
-      value: [{
-        state: 'send-unverified',
-        icon: 'verify',
-        text: 'El servidor no confirmó el envío a Calzados Serra Alta · PF 7521-2026',
-        where: 'Caso y Mesa · el plazo de cancelar sigue abierto',
-        itemId: 'item-1',
-        actions: [{
-          id: 'verify-sent',
-          label: 'Verificar si se envió',
-          filled: true,
-          blocked: null,
-          destination: { kind: 'navigate', to: 'case' },
-        }],
-      }],
+      value: [
+        incident('item-1', 'Se suspendió la rutina «Vigía de correo»'),
+        incident(null, 'Se suspendió una rutina sin pedido asociado'),
+      ],
     })
     boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
-    fireEvent.click(await view.findByRole('button', { name: 'Verificar si se envió' }))
+
+    fireEvent.click((await view.findAllByRole('button', { name: 'Ver qué pasó' }))[0] as HTMLElement)
     await view.findByRole('button', { name: faberloomEn['mesa.backToQueue'] })
     expect(boardDetail).toHaveBeenCalledWith('item-1')
+
+    // A notice with no item cannot open a case: it only moves to the Mesa.
+    fireEvent.click(within(view.container).getByRole('button', { name: faberloomEn['mesa.backToQueue'] }))
+    fireEvent.click((await view.findAllByRole('button', { name: 'Ver qué pasó' }))[1] as HTMLElement)
+    expect(view.queryByRole('button', { name: faberloomEn['mesa.backToQueue'] })).toBeNull()
+    expect(view.getByRole('navigation', { name: faberloomEn['mesa.queue'] })).toBeTruthy()
   })
 
   it('names the channel an item arrived through instead of an uninformative account', async () => {
@@ -3666,6 +3677,31 @@ describe('faberloom archived view · F08', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(65)
   })
 
+  it('does not let a card shortcut act on the item left selected', async () => {
+    const { runtime, view, boardApprove } = await bench()
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await view.findByText('Preparar proforma')
+    await openItemFromQueue(view, 'Preparar proforma')
+    fireEvent.click(within(view.container).getByRole('button', { name: faberloomEn['mesa.backToQueue'] }))
+    chooseView(view, faberloomEn['mesa.view.archivados'])
+    const list = await view.findByRole('list', { name: faberloomEn['mesa.view.archivados'] })
+    const restore = within(list).getAllByRole('button')[0] as HTMLButtonElement
+    restore.focus()
+    fireEvent.keyDown(window, { key: 'a' })
+    expect(boardApprove).not.toHaveBeenCalled()
+  })
+
+  it('hides the scope bar and the filters that do not apply to the recovery list', async () => {
+    const { runtime, view } = await bench()
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await view.findByText('Preparar proforma')
+    chooseView(view, faberloomEn['mesa.view.archivados'])
+    await view.findByRole('list', { name: faberloomEn['mesa.view.archivados'] })
+    expect(view.queryByText(faberloomEn['mesa.column.tu'])).toBeNull()
+    const popover = openViewPopover(view)
+    expect(within(popover).queryAllByRole('combobox')).toHaveLength(0)
+  })
+
   it('lists the archived items and reopens one from the list', async () => {
     const { runtime, view, boardRestoreItem } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
@@ -3766,7 +3802,9 @@ describe('faberloom routine failure · CA-06', () => {
     const { runtime, view, setRoutineActive } = await bench(pausedOverview)
     act(() => { runtime.panelInfo.set({ activePanelId: ROUTINES }) })
     await view.findByText('Pedido a proforma')
-    fireEvent.click((await view.findAllByRole('row'))[1] as HTMLTableRowElement)
+    const row = (await view.findAllByRole('row'))[1] as HTMLTableRowElement
+    expect(within(row).getByText(faberloomEn['routines.status.paused'])).toBeTruthy()
+    fireEvent.click(row)
     const inspector = view.container.querySelector(`.${css.inspector}`) as HTMLElement
     expect(within(inspector).getByText(faberloomEn['routines.status.paused'])).toBeTruthy()
     const resume = within(inspector).getByRole('button', { name: faberloomEn['action.resume'] })

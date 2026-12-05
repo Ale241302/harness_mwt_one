@@ -8717,6 +8717,7 @@ function ProposalCard(props: {
     const [archived, setArchived] = useState<readonly FaberLoomBoardRow[] | null>(null)
     const [archivedError, setArchivedError] = useState<string | null>(null)
     const [archivedLimit, setArchivedLimit] = useState(60)
+    const archivedListRef = useRef<HTMLUListElement>(null)
     const visitClose = useRef<(() => void) | null>(null)
     // Whether the next agent assignment also records the account rule (O5-02C).
     const [assignRemember, setAssignRemember] = useState(false)
@@ -8802,6 +8803,9 @@ function ProposalCard(props: {
         setArchived(rows => rows === null ? null : rows.filter(entry => entry.id !== row.id))
         setMessage(t('mesa.archived.restored', { title: row.title }))
         setTick(count => count + 1)
+        // The focused button unmounts with its row; the list takes the focus so
+        // the keyboard does not fall back to the document.
+        window.setTimeout(() => { archivedListRef.current?.focus() }, 0)
       })
     }
     // Items Saltar and ArrowRight left behind in this round. Skipping never
@@ -10125,6 +10129,9 @@ function ProposalCard(props: {
         const dialogOpen = showApprove || showDiscard || showRevert || showReconcile
           || showRetry || showClose || exitMode !== null
         if (dialogOpen) return
+        // The archived list is a recovery surface, not a card: its rows carry
+        // no decision, so the card shortcuts stay off even with focus inside.
+        if (view === 'archivados') return
         // Shortcuts are card commands: with focus outside the card they do nothing,
         // so typing in another panel or on the shell never decides an item.
         const card = cardRef.current
@@ -10271,7 +10278,7 @@ function ProposalCard(props: {
           onIncludeResolved={(value) => { setViewState(state => ({ ...state, includeResolved: value })) }}
           groupLabel={t('mesa.view.group')}
           filtersLabel={t('mesa.view.filters')}
-          fields={[
+          fields={view === 'archivados' ? [] : [
             {
               id: 'space',
               label: t('mesa.space'),
@@ -12003,7 +12010,7 @@ function ProposalCard(props: {
                       ? <StateBlock kind="empty" title={t('mesa.archived.empty')} text={t('mesa.archived.emptyText')} />
                       : (
                         <div className={styles.mesaRail} ref={cardRef}>
-                          <ul className={styles.mesaArchivedList} aria-label={t('mesa.view.archivados')}>
+                          <ul ref={archivedListRef} tabIndex={-1} className={styles.mesaArchivedList} aria-label={t('mesa.view.archivados')}>
                             {archived.slice(0, archivedLimit).map(row => (
                               <li key={row.id} className={styles.mesaArchivedRow}>
                                 <div className={styles.mesaArchivedBody}>
@@ -12033,8 +12040,8 @@ function ProposalCard(props: {
     return (
       <Screen title={t('panel.board.title')} subtitle={t('panel.board.intro')} trailing={tabs}>
         <Feedback t={t} message={firstLoad ? null : error ?? message} />
-        {firstLoad || view === 'foco' ? null : scopeBar}
-        {firstLoad || view === 'foco' || visit === null ? null : (
+        {firstLoad || view === 'foco' || view === 'archivados' ? null : scopeBar}
+        {firstLoad || view === 'foco' || view === 'archivados' || visit === null ? null : (
           <SinceLastVisit
             at={visit.at}
             counts={visit.counts}
@@ -12167,7 +12174,7 @@ function routinesScreen() {
 
     const columns: readonly Column<FaberLoomOverview['routines'][number]>[] = [
       { key: 'name', header: t('col.name'), cell: routine => <span className={styles.cellName}>{routine.name}</span> },
-      { key: 'status', header: t('col.status'), cell: routine => <Chip>{routine.status}</Chip> },
+      { key: 'status', header: t('col.status'), cell: routine => <Chip>{t(routineStatusKey(routine.status))}</Chip> },
       {
         key: 'cloud',
         header: t('routines.cloud'),

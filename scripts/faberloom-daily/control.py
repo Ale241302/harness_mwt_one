@@ -6,8 +6,10 @@ El control vive en este repositorio porque `05_capas_v3/control.py` está fuera 
 de aplicabilidad, y falla con un código por cada defecto:
 
 - CA-01: el registro cambió sin que su digest declarado cambie con él.
-- CA-02: un requisito demostrado no tiene destino (prueba o evidencia que no
-  existe en disco, o control negativo vacío).
+- CA-02: un requisito no tiene destino válido (prueba vacía, inexistente o que no
+  es un archivo; evidencia que no existe en disco cuando está demostrado; o
+  control negativo vacío). Una fila no comprobada puede declarar el hueco
+  explícito «sin prueba en E<n>» en lugar de una ruta.
 - CA-08: una excepción heredada; un requisito no comprobado que no aparece en el
   inventario de aplicabilidad, o un `no-aplicable` declarado.
 
@@ -111,11 +113,12 @@ def revisar(
         elif estado == "no-comprobada":
             if rid not in nombrados:
                 defectos.append(Defecto("CA-08", f"{rid}: excepción heredada, no figura en el inventario de aplicabilidad"))
-            # A row that names a test path must name one that exists. The only
+            # A row that names a test path must name a file that exists. The only
             # accepted alternative is the explicit placeholder, so a promise can
             # never pass as a proof.
             prueba = requisito.get("prueba", "").strip()
-            if not prueba.startswith("sin prueba en E3") and not (raiz / prueba).exists():
+            placeholder = prueba.startswith("sin prueba en ")
+            if not placeholder and (not prueba or not (raiz / prueba).is_file()):
                 defectos.append(Defecto("CA-02", f"{rid}: la prueba declarada no existe"))
         elif estado == "no-aplicable":
             defectos.append(Defecto("CA-08", f"{rid}: no-aplicable declarado sin las cuatro piezas"))

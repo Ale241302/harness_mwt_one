@@ -75,6 +75,27 @@ class ControlTest(unittest.TestCase):
     def test_ca08_no_aplicable_declarado(self) -> None:
         self.assertIn("CA-08", self.codigos([requisito(estado="no-aplicable")]))
 
+    def test_ca02_no_comprobada_con_prueba_inexistente(self) -> None:
+        self.assertIn("CA-02", self.codigos(
+            [requisito(rid="A02", estado="no-comprobada", prueba="no-existe.spec.ts")], "| A02 | x |\n",
+        ))
+
+    def test_ca02_no_comprobada_con_placeholder_pasa(self) -> None:
+        self.assertEqual(self.codigos(
+            [requisito(rid="A02", estado="no-comprobada", prueba="sin prueba en E3: se cierra en E5")], "| A02 | x |\n",
+        ), [])
+
+    def test_ca02_no_comprobada_con_prueba_vacia_falla(self) -> None:
+        self.assertIn("CA-02", self.codigos(
+            [requisito(rid="A02", estado="no-comprobada", prueba="")], "| A02 | x |\n",
+        ))
+
+    def test_ca02_no_comprobada_con_directorio_falla(self) -> None:
+        (self.raiz / "carpeta").mkdir()
+        self.assertIn("CA-02", self.codigos(
+            [requisito(rid="A02", estado="no-comprobada", prueba="carpeta")], "| A02 | x |\n",
+        ))
+
     def test_falta_el_registro(self) -> None:
         self.assertIn("CA-01", [d.codigo for d in control.revisar(self.raiz)])
 
