@@ -1878,7 +1878,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     remember, deleteSpaceMemory, openWorkflow, load,
     useSessions, useWorkspaces, whereItWent, openBoard, openRoutines, openFiles, boardDetail,
   } = props
-  const { overview } = useOverview(props)
+  const { overview, error: overviewError } = useOverview(props)
   const spaces = useMemo(() => uniqueSpaces(overview?.spaces ?? []), [overview])
   const byId = useMemo(() => new Map(spaces.map(space => [space.id, space])), [spaces])
   const children = useMemo(() => {
@@ -1896,6 +1896,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   // Spaces connected to this one are read together: their routines, workflows,
   // agents, skills, files, memory, and context appear in the same tablero.
   const [links, setLinks] = useState<readonly FaberLoomSpaceLinkRow[]>([])
+  const [linksError, setLinksError] = useState<string | null>(null)
   const [whereRows, setWhereRows] = useState<readonly DondeQuedoRow[] | null>(null)
   const [whereError, setWhereError] = useState(false)
   const [showWhere, setShowWhere] = useState(false)
@@ -1996,6 +1997,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   // The first approval-ready pieces of this Space, read only to show which
   // controls their artifact type declares; the Mesa owns the decision itself.
   const [controlChecks, setControlChecks] = useState<readonly { title: string; declared: readonly string[] }[]>([])
+  const [controlError, setControlError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<{ readonly file: SpaceHomeFile; readonly name: string } | null>(null)
   const [moving, setMoving] = useState<SpaceHomeFile | null>(null)
   const [moveTarget, setMoveTarget] = useState(spaceId)
@@ -2007,6 +2009,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const [grantEmail, setGrantEmail] = useState('')
   const [grantPermissions, setGrantPermissions] = useState<readonly string[]>(['view'])
   const [routineDetails, setRoutineDetails] = useState<Record<string, FaberLoomRoutineDetail>>({})
+  const [routineDetailError, setRoutineDetailError] = useState<string | null>(null)
   const [viewing, setViewing] = useState<SpaceHomeFile | null>(null)
   const [viewerContent, setViewerContent] = useState<FaberLoomSpaceFileContent | null>(null)
   const [viewerError, setViewerError] = useState<string | null>(null)
@@ -2099,18 +2102,22 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   useEffect(() => {
     if (controlItemIds.length === 0) {
       setControlChecks([])
+      setControlError(null)
       return
     }
     let live = true
     const rows = controlItemIds.split('|')
+    const errors: string[] = []
     void Promise.all(rows.map(async (id) => {
       const detail = await boardDetail(id)
-      if (!detail.ok || detail.value === undefined) return undefined
+      if (!detail.ok) { errors.push(detail.error.message); return undefined }
+      if (detail.value === undefined) return undefined
       return { title: detail.value.title, declared: detail.value.checksDeclared }
     })).then((values) => {
       if (!live) return
       setControlChecks(values.filter((value): value is { title: string; declared: readonly string[] } => value !== undefined))
-    }).catch(() => { if (live) setControlChecks([]) })
+      setControlError(errors[0] ?? null)
+    }).catch((cause: unknown) => { if (live) { setControlChecks([]); setControlError(String(cause)) } })
     return () => { live = false }
   }, [controlItemIds, boardDetail])
   const scopedRoutines = useMemo(
@@ -2261,9 +2268,11 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   useEffect(() => {
     let live = true
     void spaceLinks(spaceId).then((result) => {
-      if (!live || !result.ok) return
+      if (!live) return
+      if (!result.ok) { setLinksError(result.error.message); return }
+      setLinksError(null)
       setLinks(result.value)
-    })
+    }).catch((cause: unknown) => { if (live) setLinksError(String(cause)) })
     return () => { live = false }
   }, [spaceId, spaceLinks])
 
@@ -2317,7 +2326,10 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     for (const routine of scopedRoutines.slice(0, 8)) {
       if (routineDetails[routine.id] !== undefined) continue
       void routineDetail(routine.id).then((result) => {
-        if (!live || !result.ok || result.value === undefined) return
+        if (!live) return
+        if (!result.ok) { setRoutineDetailError(result.error.message); return }
+        if (result.value === undefined) return
+        setRoutineDetailError(null)
         setRoutineDetails(current => ({ ...current, [routine.id]: result.value as FaberLoomRoutineDetail }))
       })
     }
@@ -2986,10 +2998,10 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const spaceDetailValue = detail.kind === 'ready' ? detail.value : undefined
   const executionRows = runs.kind === 'ready' ? runs.value : undefined
   /** The read line every summary card carries: source, coverage, and read date. */
-  const cardSource = (source: string, coverage: string, date: string, error?: string | null): ReactNode => (
+  const cardSource = (source: string, scope: string, coverage: string, date: string, error?: string | null): ReactNode => (
     <div className={styles.tableroWhy} data-card-source>
       {error === undefined || error === null
-        ? t('spaces.home.cardSource', { source, coverage, date })
+        ? t('spaces.home.cardSource', { source, scope, coverage, date })
         : t('spaces.home.cardUnavailable', { reason: error })}
     </div>
   )
@@ -3067,6 +3079,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     {t('spaces.home.seeFlow')}
                   </button>
                 </div>
+                {overviewError === null ? null : <StateBlock kind="error" title={t('spaces.home.routinesTitle')} text={overviewError} />}
                 {scopedRoutines.length === 0
                   ? <p className={styles.tableroSub}>{t('spaces.home.noRoutines')}</p>
                   : (
@@ -3090,7 +3103,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       })}
                     </div>
                   )}
-                {cardSource(t('spaces.home.routinesTitle'), `${String(scopedRoutines.length)}`, t('spaces.home.cardNoDate'))}
+                {cardSource(t('spaces.home.routinesTitle'), spaceTitle, `${String(scopedRoutines.length)}`, t('spaces.home.cardNoDate'), overviewError)}
               </section>
 
               <section id="contexto" className={styles.tableroCard} data-space-section="contexto">
@@ -3119,6 +3132,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   )}
                 {cardSource(
                   t('spaces.home.contextCardTitle'),
+                  spaceTitle,
                   `${String(spaceDetailValue?.contextKeys.length ?? 0)}`,
                   t('spaces.home.cardNoDate'),
                   detail.kind === 'error' ? detail.message : null,
@@ -3177,6 +3191,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   previous={t('spaces.home.previous')} next={t('spaces.home.next')} of={t('spaces.home.docsLabel')} />
                 {cardSource(
                   t('spaces.home.docsCardTitle'),
+                  spaceTitle,
                   `${String(files.length)}`,
                   files[0] === undefined ? t('spaces.home.cardNoDate') : new Date(files[0].modifiedAt).toLocaleDateString(),
                   filesError,
@@ -3205,7 +3220,14 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       </div>
                     </div>
                   ))}
-                {cardSource(t('spaces.home.controlsTitle'), `${String(controlChecks.length)}`, t('spaces.home.cardNoDate'))}
+                {controlError === null ? null : <StateBlock kind="error" title={t('spaces.home.controlsTitle')} text={controlError} />}
+                {cardSource(
+                  t('spaces.home.controlsTitle'),
+                  spaceTitle,
+                  `${String(controlChecks.length)}`,
+                  t('spaces.home.cardNoDate'),
+                  controlError,
+                )}
               </section>
 
               <section id="conexiones" className={styles.tableroCard} data-space-section="conexiones">
@@ -3227,10 +3249,13 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       ))}
                     </div>
                   )}
+                {linksError === null ? null : <StateBlock kind="error" title={t('spaces.home.linksTitle')} text={linksError} />}
                 {cardSource(
                   t('spaces.home.linksTitle'),
+                  spaceTitle,
                   `${String(links.length)}`,
                   links[0] === undefined ? t('spaces.home.cardNoDate') : new Date(links[0].createdAt).toLocaleDateString(),
+                  linksError,
                 )}
               </section>
 
@@ -3241,6 +3266,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     {t('spaces.home.configureTitle')}
                   </button>
                 </div>
+                {overviewError === null ? null : <StateBlock kind="error" title={t('spaces.home.catalogTitle')} text={overviewError} />}
                 <p className={styles.tableroSub}>
                   {responsibleAgent === null
                     ? t('spaces.home.noResponsibleAgent')
@@ -3250,7 +3276,13 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   <span className={styles.tableroChip}>{agentCatalogRows.length} {t('spaces.home.agentsLabel')}</span>
                   <span className={styles.tableroChip}>{skillCatalogRows.length} {t('spaces.home.skillsLabel')}</span>
                 </div>
-                {cardSource(t('spaces.home.catalogTitle'), `${String(agentCatalogRows.length)} · ${String(skillCatalogRows.length)}`, t('spaces.home.cardNoDate'))}
+                {cardSource(
+                  t('spaces.home.catalogTitle'),
+                  spaceTitle,
+                  `${String(agentCatalogRows.length)} · ${String(skillCatalogRows.length)}`,
+                  t('spaces.home.cardNoDate'),
+                  overviewError ?? (skillList.kind === 'error' ? skillList.message : null),
+                )}
               </section>
 
               <section id="permisos" className={styles.tableroCard} data-space-section="permisos">
@@ -3268,6 +3300,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                 </button>
                 {cardSource(
                   t('spaces.home.permissionsTitle'),
+                  spaceTitle,
                   `${String(grants.length)}`,
                   t('spaces.home.cardNoDate'),
                   detail.kind === 'error' ? detail.message : null,
@@ -3292,6 +3325,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   )}
                 {cardSource(
                   t('spaces.home.rulesTitle'),
+                  spaceTitle,
                   `${String(memoryRows.length)}`,
                   memoryRows[0] === undefined ? t('spaces.home.cardNoDate') : new Date(memoryRows[0].createdAt).toLocaleDateString(),
                   memory.kind === 'error' ? memory.message : null,
@@ -3303,6 +3337,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   <h2>{t('spaces.home.flowTitleSpace', { space: spaceTitle })}</h2>
                   <span className={styles.tableroWhy}>{t('spaces.home.flowReadOnly')}</span>
                 </div>
+                {routineDetailError === null ? null : <StateBlock kind="error" title={t('spaces.home.flowTitleSpace', { space: spaceTitle })} text={routineDetailError} />}
                 {featuredRoutine === undefined
                   ? <p className={styles.tableroSub}>{t('spaces.home.noRoutines')}</p>
                   : (() => {
@@ -3367,8 +3402,10 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   })()}
                 {cardSource(
                   t('spaces.home.flowTitleSpace', { space: spaceTitle }),
+                  spaceTitle,
                   `${String(routineDetails[featuredRoutine?.id ?? '']?.version ?? 0)}`,
                   t('spaces.home.cardNoDate'),
+                  routineDetailError,
                 )}
               </section>
             </div>

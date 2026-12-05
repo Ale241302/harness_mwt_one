@@ -937,6 +937,14 @@ describe('faberloom surface', () => {
     expect(css).toMatch(/\.homeFileAction\s*\{[^}]*width:\s*44px/u)
   })
 
+  it('paints a failed Space read as no data, not as zero', async () => {
+    const { runtime, view, spaceLinks } = await bench()
+    spaceLinks.mockResolvedValue({ ok: false, error: { message: 'links offline' } } as never)
+    act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
+    fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    expect(await view.findByText('No data: links offline')).toBeTruthy()
+  })
+
   it('shows the nine Space sections with no filled button and one Configurar entry', async () => {
     const { runtime, view } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
