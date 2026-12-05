@@ -3080,7 +3080,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   </button>
                 </div>
                 {overviewError === null ? null : <StateBlock kind="error" title={t('spaces.home.routinesTitle')} text={overviewError} />}
-                {scopedRoutines.length === 0
+                {overviewError === null ? (scopedRoutines.length === 0
                   ? <p className={styles.tableroSub}>{t('spaces.home.noRoutines')}</p>
                   : (
                     <div className={styles.homeFileList}>
@@ -3102,7 +3102,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                         )
                       })}
                     </div>
-                  )}
+                  )) : null}
                 {cardSource(t('spaces.home.routinesTitle'), spaceTitle, `${String(scopedRoutines.length)}`, t('spaces.home.cardNoDate'), overviewError)}
               </section>
 
@@ -3116,20 +3116,24 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     {t('spaces.home.contextCardKeys', { count: String(spaceDetailValue?.contextKeys.length ?? 0) })}
                   </span>
                 </div>
-                <p className={styles.tableroSub}>
-                  {spaceDetailValue?.inheritContext === true && inheritedFrom !== null
-                    ? t('spaces.home.contextCardInherited', { space: inheritedFrom })
-                    : t('spaces.home.contextCardOwn')}
-                </p>
-                {(spaceDetailValue?.contextKeys.length ?? 0) === 0
-                  ? <p className={styles.tableroSub}>{t('spaces.home.contextCardEmpty')}</p>
-                  : (
-                    <div className={styles.tableroBtns}>
-                      {spaceDetailValue?.contextKeys.slice(0, 6).map(key => (
-                        <span className={styles.tableroChip} key={key}>{key}</span>
-                      ))}
-                    </div>
-                  )}
+                {detail.kind === 'error' ? null : (
+                  <>
+                    <p className={styles.tableroSub}>
+                      {spaceDetailValue?.inheritContext === true && inheritedFrom !== null
+                        ? t('spaces.home.contextCardInherited', { space: inheritedFrom })
+                        : t('spaces.home.contextCardOwn')}
+                    </p>
+                    {(spaceDetailValue?.contextKeys.length ?? 0) === 0
+                      ? <p className={styles.tableroSub}>{t('spaces.home.contextCardEmpty')}</p>
+                      : (
+                        <div className={styles.tableroBtns}>
+                          {spaceDetailValue?.contextKeys.slice(0, 6).map(key => (
+                            <span className={styles.tableroChip} key={key}>{key}</span>
+                          ))}
+                        </div>
+                      )}
+                  </>
+                )}
                 {cardSource(
                   t('spaces.home.contextCardTitle'),
                   spaceTitle,
@@ -3151,11 +3155,13 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     )}
                   </span>
                 </div>
+                {filesError === null ? null : <StateBlock kind="error" title={t('panel.files.loadError')} text={filesError} />}
+                {filesError !== null ? null : (
+                  <>
                 <div className={styles.tableroRow}>
                   <span className={styles.tableroSub}>{t('spaces.home.filesAvailable')}</span>
                   <SearchBox value={fileQuery} onChange={setFileQuery} placeholder={t('panel.files.search')} label={t('panel.files.search')} />
                 </div>
-                {filesError === null ? null : <StateBlock kind="error" title={t('panel.files.loadError')} text={filesError} />}
                 {filePageRows.length === 0
                   ? <p className={styles.tableroSub}>{files.length === 0 ? t('spaces.home.noFiles') : t('panel.files.searchEmpty')}</p>
                   : (
@@ -3189,6 +3195,8 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   )}
                 <TablePager page={filePage} pages={filePages} onChange={setFilePage}
                   previous={t('spaces.home.previous')} next={t('spaces.home.next')} of={t('spaces.home.docsLabel')} />
+                  </>
+                )}
                 {cardSource(
                   t('spaces.home.docsCardTitle'),
                   spaceTitle,
@@ -3206,7 +3214,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   </button>
                   <span className={styles.tableroWhy}>{String(controlChecks.length)}</span>
                 </div>
-                {controlChecks.length === 0
+                {controlError === null ? (controlChecks.length === 0
                   ? <p className={styles.tableroSub}>{t('spaces.home.controlsEmpty')}</p>
                   : controlChecks.map(entry => (
                     <div className={styles.tableroRow} key={entry.title}>
@@ -3219,7 +3227,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                         </div>
                       </div>
                     </div>
-                  ))}
+                  ))) : null}
                 {controlError === null ? null : <StateBlock kind="error" title={t('spaces.home.controlsTitle')} text={controlError} />}
                 {cardSource(
                   t('spaces.home.controlsTitle'),
@@ -3237,7 +3245,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     {t('spaces.home.configureTitle')}
                   </button>
                 </div>
-                {links.length === 0
+                {linksError !== null ? null : (links.length === 0
                   ? <p className={styles.tableroSub}>{t('spaces.home.linksEmpty')}</p>
                   : (
                     <div className={styles.homeFileList}>
@@ -3248,7 +3256,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                         </div>
                       ))}
                     </div>
-                  )}
+                  ))}
                 {linksError === null ? null : <StateBlock kind="error" title={t('spaces.home.linksTitle')} text={linksError} />}
                 {cardSource(
                   t('spaces.home.linksTitle'),
@@ -3267,15 +3275,20 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   </button>
                 </div>
                 {overviewError === null ? null : <StateBlock kind="error" title={t('spaces.home.catalogTitle')} text={overviewError} />}
-                <p className={styles.tableroSub}>
-                  {responsibleAgent === null
-                    ? t('spaces.home.noResponsibleAgent')
-                    : `${responsibleAgent.name} · ${permissionLabel(t, spaceDetailValue?.agentPermissions[responsibleAgent.id] ?? 'propone')}`}
-                </p>
-                <div className={styles.tableroBtns}>
-                  <span className={styles.tableroChip}>{agentCatalogRows.length} {t('spaces.home.agentsLabel')}</span>
-                  <span className={styles.tableroChip}>{skillCatalogRows.length} {t('spaces.home.skillsLabel')}</span>
-                </div>
+                {skillList.kind === 'error' ? <StateBlock kind="error" title={t('spaces.home.skillsLabel')} text={skillList.message} /> : null}
+                {overviewError !== null || skillList.kind === 'error' ? null : (
+                  <>
+                    <p className={styles.tableroSub}>
+                      {responsibleAgent === null
+                        ? t('spaces.home.noResponsibleAgent')
+                        : `${responsibleAgent.name} · ${permissionLabel(t, spaceDetailValue?.agentPermissions[responsibleAgent.id] ?? 'propone')}`}
+                    </p>
+                    <div className={styles.tableroBtns}>
+                      <span className={styles.tableroChip}>{agentCatalogRows.length} {t('spaces.home.agentsLabel')}</span>
+                      <span className={styles.tableroChip}>{skillCatalogRows.length} {t('spaces.home.skillsLabel')}</span>
+                    </div>
+                  </>
+                )}
                 {cardSource(
                   t('spaces.home.catalogTitle'),
                   spaceTitle,
@@ -3290,14 +3303,19 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   <h2>{t('spaces.home.permissionsTitle')}</h2>
                   <span className={styles.tableroWhy}>{t('spaces.home.permissionsSummary')}</span>
                 </div>
-                <p className={styles.tableroSub}>
-                  {responsibleAgent === null
-                    ? t('spaces.home.noResponsibleAgent')
-                    : `${responsibleAgent.name} · ${permissionLabel(t, spaceDetailValue?.agentPermissions[responsibleAgent.id] ?? 'propone')}`}
-                </p>
-                <button className={styles.tableroLinkBtn} type="button" onClick={() => { setConfigure(true) }}>
-                  {t('spaces.home.openPermissions')}
-                </button>
+                {detail.kind === 'error' ? <StateBlock kind="error" title={t('spaces.home.permissionsTitle')} text={detail.message} /> : null}
+                {detail.kind === 'error' ? null : (
+                  <>
+                    <p className={styles.tableroSub}>
+                      {responsibleAgent === null
+                        ? t('spaces.home.noResponsibleAgent')
+                        : `${responsibleAgent.name} · ${permissionLabel(t, spaceDetailValue?.agentPermissions[responsibleAgent.id] ?? 'propone')}`}
+                    </p>
+                    <button className={styles.tableroLinkBtn} type="button" onClick={() => { setConfigure(true) }}>
+                      {t('spaces.home.openPermissions')}
+                    </button>
+                  </>
+                )}
                 {cardSource(
                   t('spaces.home.permissionsTitle'),
                   spaceTitle,
@@ -3314,7 +3332,8 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                     {t('spaces.home.configureTitle')}
                   </button>
                 </div>
-                {memoryRows.length === 0
+                {memory.kind === 'error' ? <StateBlock kind="error" title={t('spaces.home.rulesTitle')} text={memory.message} /> : null}
+                {memory.kind === 'error' ? null : (memoryRows.length === 0
                   ? <p className={styles.tableroSub}>{t('spaces.home.memoryEmpty')}</p>
                   : (
                     <div className={styles.homeFileList}>
@@ -3322,7 +3341,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                         <div className={styles.tableroSub} key={entry.id}>{entry.text}</div>
                       ))}
                     </div>
-                  )}
+                  ))}
                 {cardSource(
                   t('spaces.home.rulesTitle'),
                   spaceTitle,
@@ -3338,7 +3357,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   <span className={styles.tableroWhy}>{t('spaces.home.flowReadOnly')}</span>
                 </div>
                 {routineDetailError === null ? null : <StateBlock kind="error" title={t('spaces.home.flowTitleSpace', { space: spaceTitle })} text={routineDetailError} />}
-                {featuredRoutine === undefined
+                {routineDetailError !== null ? null : (featuredRoutine === undefined
                   ? <p className={styles.tableroSub}>{t('spaces.home.noRoutines')}</p>
                   : (() => {
                     const detailRow = routineDetails[featuredRoutine.id]
@@ -3399,7 +3418,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                         </div>
                       </div>
                     )
-                  })()}
+                  })())}
                 {cardSource(
                   t('spaces.home.flowTitleSpace', { space: spaceTitle }),
                   spaceTitle,

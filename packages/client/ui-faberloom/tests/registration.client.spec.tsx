@@ -943,6 +943,7 @@ describe('faberloom surface', () => {
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
     expect(await view.findByText('No data: links offline')).toBeTruthy()
+    expect(view.queryByText('This Space is not connected to another one.')).toBeNull()
   })
 
   it('shows the nine Space sections with no filled button and one Configurar entry', async () => {
