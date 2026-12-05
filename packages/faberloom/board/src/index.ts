@@ -6045,6 +6045,10 @@ export class FaberLoomBoard extends Service {
       }).catch(() => undefined)
     }
     const spaces = this.ctx.get('faberloomSpaces') as {
+      get?: (
+        actor: BoardActor,
+        spaceId: string,
+      ) => Promise<{ readonly ownerId: string; readonly companyId: string | undefined }>
       agentPermission?: (
         actor: BoardActor,
         spaceId: string,
@@ -6058,9 +6062,14 @@ export class FaberLoomBoard extends Service {
       ) => Promise<unknown>
     } | undefined
     if (spaces?.agentPermission === undefined || spaces.setAgentPermission === undefined) return
-    // The effect consumer is not the Space owner; permission changes run as the
-    // item's owner with its tenant, so the Space's own authority accepts them.
-    const owner = { id: item.ownerId, companyId: item.companyId }
+    // The item may belong to a member; the permission and the routines belong to
+    // the Space owner, so resolve it before changing anything.
+    const reader = { id: item.ownerId, companyId: item.companyId }
+    const space = await spaces.get?.(reader, item.spaceId).catch(() => undefined)
+    const owner = {
+      id: space?.ownerId ?? item.ownerId,
+      companyId: space?.companyId ?? item.companyId,
+    }
     const current = await spaces.agentPermission(owner, item.spaceId, item.assigneeId).catch(() => undefined)
     if (current === 'propone') return
     await spaces.setAgentPermission(owner, item.spaceId, item.assigneeId, 'propone').catch(() => undefined)
@@ -6069,10 +6078,10 @@ export class FaberLoomBoard extends Service {
       pauseRoutine?: (ownerId: string, id: string) => Promise<unknown>
     } | undefined
     if (routines?.listRoutines === undefined || routines.pauseRoutine === undefined) return
-    const list = await routines.listRoutines(item.ownerId).catch(() => [])
+    const list = await routines.listRoutines(owner.id).catch(() => [])
     for (const routine of list) {
       if (routine.spaceId !== item.spaceId || routine.status !== 'active') continue
-      await routines.pauseRoutine(item.ownerId, routine.id).catch(() => undefined)
+      await routines.pauseRoutine(owner.id, routine.id).catch(() => undefined)
     }
   }
 

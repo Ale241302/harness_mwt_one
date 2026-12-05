@@ -3,7 +3,7 @@
 - Estado: `CLOSED` (técnico); la aprobación visual del CEO queda como puerta humana externa.
 - Entrega: E4.
 - Olas: W4.1, W4.2 y W4.3.
-- SHA integrado: `4dbcfb10b2f252b7d490c6dfe2e2d0d911faace4` (se reemplaza al cerrar el commit medido).
+- SHA integrado: `8d29de3672c99853daf8fdf4b2a6574abcf18bde` (se reemplaza al cerrar el commit medido).
 - Contratos: `evidence/W4/contracts/W4.1.md`, `W4.2.md` y `W4.3.md`.
 - Evals: `evidence/W4/evals.md` y `evidence/W4/skills.md`.
 - Registro: `scripts/faberloom-daily/requirements.e4.json` y su digest.
