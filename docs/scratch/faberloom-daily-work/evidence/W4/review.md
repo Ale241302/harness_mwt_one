@@ -34,8 +34,12 @@ Veredicto `NEEDS_WORK`. Hallazgos bloqueantes corregidos:
 
 ## Ronda 3
 
-Veredicto `NEEDS_WORK` limitado a dos bloqueantes: actor del Space en el barrido automático y `canManage` en los remotos. Ambos corregidos en `8d29de36` con pruebas `board/tests/a12-enforce.spec.ts` y `view/tests/a12-suspension-remote.spec.ts`.
+Veredicto `NEEDS_WORK` limitado a dos bloqueantes: actor del Space en el barrido automático y `canManage` en los remotos. `canManage` quedó cerrado en `8d29de36`. El actor del Space se cerró en `8f27a85e`: `enforceAutonomy` resuelve el Space y usa a su dueño para el permiso y las rutinas.
+
+## Ronda 4
+
+Veredicto `PASS` sobre el bloqueante restante. `board/tests/a12-enforce.spec.ts` 2/2: un Space real de `OWNER_A` con un ítem de `OWNER_A2` (miembro) deja el permiso en `propone` y pausa la rutina de `OWNER_A`.
 
 ## Cierre
 
-La revisión final se registra en el acta. Un `skip`, un timeout o una prueba no ejecutada no cuentan como `PASS`. La aprobación visual del CEO sobre la aguja, el costo y «Pedir corrección» es la puerta humana externa.
+La revisión final es `PASS` sobre los bloqueantes planteados. Un `skip`, un timeout o una prueba no ejecutada no cuentan como `PASS`. La aprobación visual del CEO sobre la aguja, el costo y «Pedir corrección» es la puerta humana externa.

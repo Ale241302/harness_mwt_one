@@ -3,7 +3,7 @@
 - Estado: `CLOSED` (técnico); la aprobación visual del CEO queda como puerta humana externa.
 - Entrega: E4.
 - Olas: W4.1, W4.2 y W4.3.
-- SHA integrado: `8d29de3672c99853daf8fdf4b2a6574abcf18bde` (se reemplaza al cerrar el commit medido).
+- SHA integrado: `8f27a85e97cac261f543675ba2508d44852492d0` (se reemplaza al cerrar el commit medido).
 - Contratos: `evidence/W4/contracts/W4.1.md`, `W4.2.md` y `W4.3.md`.
 - Evals: `evidence/W4/evals.md` y `evidence/W4/skills.md`.
 - Registro: `scripts/faberloom-daily/requirements.e4.json` y su digest.
@@ -48,7 +48,7 @@
 
 ## Revisión independiente
 
-Pendiente de registrar el veredicto del revisor en otra sesión. El acta no se considera firmada hasta que `review.md` y el veredicto `PASS` estén enlazados.
+`PASS` en la revisión independiente. El revisor abrió en `NEEDS_WORK` y sus tres rondas de hallazgos están corregidas; la última verificación sobre el Space real con un ítem de un miembro dio `PASS` (2/2). El detalle está en `review.md`.
 
 ## Retroceso
 
