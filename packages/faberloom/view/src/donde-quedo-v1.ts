@@ -18,7 +18,10 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Mesa de trabajo · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "anchor": {
+      "kind": "board",
+      "label": "navegación · Show the left panel"
+    }
   },
   {
     "id": "v1-002",
@@ -27,7 +30,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Mesa de trabajo · button",
     "now": "se une (F2)",
     "happened": "Vista y filtro (1 control)",
-    "reason": "se une (F2) · Vista y filtro (1 control)"
+    "reason": "Se unió en Vista y filtro (1 control)"
   },
   {
     "id": "v1-003",
@@ -36,7 +39,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Mesa de trabajo · button",
     "now": "se une (F2)",
     "happened": "Vista y filtro (1 control)",
-    "reason": "se une (F2) · Vista y filtro (1 control)"
+    "reason": "Se unió en Vista y filtro (1 control)"
   },
   {
     "id": "v1-004",
@@ -45,7 +48,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Mesa de trabajo · button",
     "now": "se une (F2)",
     "happened": "Vista y filtro (1 control)",
-    "reason": "se une (F2) · Vista y filtro (1 control)"
+    "reason": "Se unió en Vista y filtro (1 control)"
   },
   {
     "id": "v1-005",
@@ -66,7 +69,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Mesa de trabajo · select",
     "now": "se une (F2)",
     "happened": "Vista y filtro (1 control)",
-    "reason": "se une (F2) · Vista y filtro (1 control)"
+    "reason": "Se unió en Vista y filtro (1 control)"
   },
   {
     "id": "v1-007",
@@ -75,7 +78,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Mesa de trabajo · select",
     "now": "se une (F2)",
     "happened": "Vista y filtro (1 control)",
-    "reason": "se une (F2) · Vista y filtro (1 control)"
+    "reason": "Se unió en Vista y filtro (1 control)"
   },
   {
     "id": "v1-008",
@@ -84,7 +87,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Mesa de trabajo · select",
     "now": "se une (F2)",
     "happened": "Vista y filtro (1 control)",
-    "reason": "se une (F2) · Vista y filtro (1 control)"
+    "reason": "Se unió en Vista y filtro (1 control)"
   },
   {
     "id": "v1-009",
@@ -93,7 +96,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Mesa de trabajo · button",
     "now": "se integra (aviso)",
     "happened": "aviso «N sin clasificar»",
-    "reason": "se integra (aviso) · aviso «N sin clasificar»"
+    "reason": "Se unió en aviso «N sin clasificar»"
   },
   {
     "id": "v1-010",
@@ -115,7 +118,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "now": "se queda",
     "happened": "paginación de la lista",
     "anchor": {
-      "kind": "spaces",
+      "kind": "board",
       "label": "paginación de la lista · Show more · 2044"
     }
   },
@@ -126,7 +129,10 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Spaces · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "anchor": {
+      "kind": "spaces",
+      "label": "navegación · Show the left panel"
+    }
   },
   {
     "id": "v1-013",
@@ -171,7 +177,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Spaces · button",
     "now": "se quita (repetido)",
     "happened": "navegación",
-    "reason": "se quita (repetido) · navegación"
+    "reason": "Se quitó: navegación"
   },
   {
     "id": "v1-017",
@@ -240,7 +246,10 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Files · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "anchor": {
+      "kind": "files",
+      "label": "navegación · Show the left panel"
+    }
   },
   {
     "id": "v1-023",
@@ -249,7 +258,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Files · input",
     "now": "pasa a Ctrl+K",
     "happened": "Ctrl+K › archivos (y Documentos del espacio)",
-    "reason": "pasa a Ctrl+K · Ctrl+K › archivos (y Documentos del espacio)"
+    "reason": "Se abre con Ctrl+K: Ctrl+K › archivos (y Documentos del espacio)"
   },
   {
     "id": "v1-024",
@@ -258,7 +267,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Files · button",
     "now": "se integra",
     "happened": "página del espacio › Documentos (D7): ver por carpeta / por sesión",
-    "reason": "se integra · página del espacio › Documentos (D7): ver por carpeta / por sesión"
+    "reason": "Se unió en página del espacio › Documentos (D7): ver por carpeta / por sesión"
   },
   {
     "id": "v1-025",
@@ -267,7 +276,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Files · button",
     "now": "se integra",
     "happened": "página del espacio › Documentos (D7): ver por carpeta / por sesión",
-    "reason": "se integra · página del espacio › Documentos (D7): ver por carpeta / por sesión"
+    "reason": "Se unió en página del espacio › Documentos (D7): ver por carpeta / por sesión"
   },
   {
     "id": "v1-026",
@@ -276,7 +285,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Files · button",
     "now": "se integra",
     "happened": "página del espacio › Documentos (D7)",
-    "reason": "se integra · página del espacio › Documentos (D7)"
+    "reason": "Se unió en página del espacio › Documentos (D7)"
   },
   {
     "id": "v1-027",
@@ -285,7 +294,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Chat · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Chat"
   },
   {
     "id": "v1-028",
@@ -294,10 +303,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Chat · button",
     "now": "se queda",
     "happened": "Conversar (cabecera de la conversación)",
-    "anchor": {
-      "kind": "spaces",
-      "label": "Conversar (cabecera de la conversación) · Choose workspace"
-    }
+    "reason": "Se queda en Chat"
   },
   {
     "id": "v1-029",
@@ -306,10 +312,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Chat · button",
     "now": "se queda",
     "happened": "Conversar (cabecera de la conversación)",
-    "anchor": {
-      "kind": "spaces",
-      "label": "Conversar (cabecera de la conversación) · Add files or run commands"
-    }
+    "reason": "Se queda en Chat"
   },
   {
     "id": "v1-030",
@@ -318,10 +321,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Chat · button",
     "now": "se queda",
     "happened": "Conversar (cabecera de la conversación)",
-    "anchor": {
-      "kind": "spaces",
-      "label": "Conversar (cabecera de la conversación) · Access mode, current: Full access"
-    }
+    "reason": "Se queda en Chat"
   },
   {
     "id": "v1-031",
@@ -330,10 +330,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Chat · button",
     "now": "se queda",
     "happened": "Conversar (cabecera de la conversación)",
-    "anchor": {
-      "kind": "spaces",
-      "label": "Conversar (cabecera de la conversación) · Select model, current DeepSeek-V4.1-Flash, reasoning effort "
-    }
+    "reason": "Se queda en Chat"
   },
   {
     "id": "v1-032",
@@ -342,10 +339,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Chat · button",
     "now": "se queda",
     "happened": "Conversar",
-    "anchor": {
-      "kind": "spaces",
-      "label": "Conversar · Send message"
-    }
+    "reason": "Se queda en Chat"
   },
   {
     "id": "v1-033",
@@ -354,7 +348,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Routines · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Routines"
   },
   {
     "id": "v1-034",
@@ -375,10 +369,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Routines · select",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Rows"
-    }
+    "reason": "Se queda en Routines"
   },
   {
     "id": "v1-036",
@@ -387,10 +378,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Routines · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Previous"
-    }
+    "reason": "Se queda en Routines"
   },
   {
     "id": "v1-037",
@@ -399,10 +387,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Routines · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Next"
-    }
+    "reason": "Se queda en Routines"
   },
   {
     "id": "v1-038",
@@ -411,7 +396,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Workflows · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Workflows"
   },
   {
     "id": "v1-039",
@@ -480,10 +465,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Workflows · button",
     "now": "se queda (y Pausar también desde la tarea)",
     "happened": "página de la rutina",
-    "anchor": {
-      "kind": "spaces",
-      "label": "página de la rutina · Activate"
-    }
+    "reason": "Se queda en Workflows"
   },
   {
     "id": "v1-045",
@@ -492,10 +474,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Workflows · button",
     "now": "se queda (y Pausar también desde la tarea)",
     "happened": "página de la rutina",
-    "anchor": {
-      "kind": "spaces",
-      "label": "página de la rutina · Pause"
-    }
+    "reason": "Se queda en Workflows"
   },
   {
     "id": "v1-046",
@@ -672,7 +651,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Memory · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Memory"
   },
   {
     "id": "v1-061",
@@ -693,7 +672,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Memory · input",
     "now": "se integra",
     "happened": "menú ⋯ «Recordar como regla» + Configurar",
-    "reason": "se integra · menú ⋯ «Recordar como regla» + Configurar"
+    "reason": "Se unió en menú ⋯ «Recordar como regla» + Configurar"
   },
   {
     "id": "v1-063",
@@ -702,7 +681,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Memory · button",
     "now": "se integra",
     "happened": "menú ⋯ «Recordar como regla» + Configurar",
-    "reason": "se integra · menú ⋯ «Recordar como regla» + Configurar"
+    "reason": "Se unió en menú ⋯ «Recordar como regla» + Configurar"
   },
   {
     "id": "v1-064",
@@ -711,10 +690,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Memory · select",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Rows"
-    }
+    "reason": "Se queda en Memory"
   },
   {
     "id": "v1-065",
@@ -723,10 +699,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Memory · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Previous"
-    }
+    "reason": "Se queda en Memory"
   },
   {
     "id": "v1-066",
@@ -735,10 +708,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Memory · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Next"
-    }
+    "reason": "Se queda en Memory"
   },
   {
     "id": "v1-067",
@@ -843,7 +813,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Context · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Context"
   },
   {
     "id": "v1-076",
@@ -912,10 +882,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Context · select",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Rows"
-    }
+    "reason": "Se queda en Context"
   },
   {
     "id": "v1-082",
@@ -924,10 +891,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Context · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Previous"
-    }
+    "reason": "Se queda en Context"
   },
   {
     "id": "v1-083",
@@ -936,10 +900,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Context · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Next"
-    }
+    "reason": "Se queda en Context"
   },
   {
     "id": "v1-084",
@@ -948,7 +909,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Approvals · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Approvals"
   },
   {
     "id": "v1-085",
@@ -957,7 +918,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Approvals · button",
     "now": "se oculta con un solo usuario (E1)",
     "happened": "Configurar",
-    "reason": "se oculta con un solo usuario (E1) · Configurar"
+    "reason": "Se ocultó: Configurar"
   },
   {
     "id": "v1-086",
@@ -966,7 +927,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Agents & Skills · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Agents & Skills"
   },
   {
     "id": "v1-087",
@@ -1023,10 +984,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Agents & Skills · select",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Rows"
-    }
+    "reason": "Se queda en Agents & Skills"
   },
   {
     "id": "v1-092",
@@ -1035,10 +993,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Agents & Skills · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Previous"
-    }
+    "reason": "Se queda en Agents & Skills"
   },
   {
     "id": "v1-093",
@@ -1047,10 +1002,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Agents & Skills · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Next"
-    }
+    "reason": "Se queda en Agents & Skills"
   },
   {
     "id": "v1-094",
@@ -1059,7 +1011,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Connections · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Connections"
   },
   {
     "id": "v1-095",
@@ -1080,10 +1032,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Connections · select",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Rows"
-    }
+    "reason": "Se queda en Connections"
   },
   {
     "id": "v1-097",
@@ -1092,10 +1041,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Connections · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Previous"
-    }
+    "reason": "Se queda en Connections"
   },
   {
     "id": "v1-098",
@@ -1104,10 +1050,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Connections · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Next"
-    }
+    "reason": "Se queda en Connections"
   },
   {
     "id": "v1-099",
@@ -1368,7 +1311,10 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Email · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "anchor": {
+      "kind": "mail",
+      "label": "navegación · Show the left panel"
+    }
   },
   {
     "id": "v1-121",
@@ -1378,7 +1324,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "now": "se queda",
     "happened": "visible",
     "anchor": {
-      "kind": "spaces",
+      "kind": "mail",
       "label": "visible · Search the mailbox"
     }
   },
@@ -1414,7 +1360,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "now": "se queda",
     "happened": "visible",
     "anchor": {
-      "kind": "spaces",
+      "kind": "mail",
       "label": "visible · New email"
     }
   },
@@ -1426,7 +1372,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "now": "se queda",
     "happened": "lista del correo",
     "anchor": {
-      "kind": "spaces",
+      "kind": "mail",
       "label": "lista del correo · fila de correo (abrir)"
     }
   },
@@ -1437,7 +1383,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Email · button",
     "now": "pasa al menú",
     "happened": "menú de la fila → Marcar leído/no leído (escribe en el servidor; D6)",
-    "reason": "pasa al menú · menú de la fila → Marcar leído/no leído (escribe en el servidor; D6)"
+    "reason": "Vive en el menú ⋯: menú de la fila → Marcar leído/no leído (escribe en el servidor; D6)"
   },
   {
     "id": "v1-127",
@@ -1446,7 +1392,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Email · button",
     "now": "pasa al menú",
     "happened": "menú de la fila → Papelera (escribe en el servidor; D6; se restaura desde Papelera)",
-    "reason": "pasa al menú · menú de la fila → Papelera (escribe en el servidor; D6; se restaura desde Papelera)"
+    "reason": "Vive en el menú ⋯: menú de la fila → Papelera (escribe en el servidor; D6; se restaura desde Papelera)"
   },
   {
     "id": "v1-128",
@@ -1456,7 +1402,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "now": "se queda",
     "happened": "paginación de la lista",
     "anchor": {
-      "kind": "spaces",
+      "kind": "mail",
       "label": "paginación de la lista · Previous"
     }
   },
@@ -1468,7 +1414,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "now": "se queda",
     "happened": "paginación de la lista",
     "anchor": {
-      "kind": "spaces",
+      "kind": "mail",
       "label": "paginación de la lista · Next"
     }
   },
@@ -1479,7 +1425,10 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "anchor": {
+      "kind": "spaces",
+      "label": "navegación · Show the left panel"
+    }
   },
   {
     "id": "v1-131",
@@ -1488,7 +1437,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se quita (la lista de espacios está en la barra)",
     "happened": "navegación",
-    "reason": "se quita (la lista de espacios está en la barra) · navegación"
+    "reason": "Se quitó: navegación"
   },
   {
     "id": "v1-132",
@@ -1497,7 +1446,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se une (F3)",
     "happened": "«Conversar» del encabezado",
-    "reason": "se une (F3) · «Conversar» del encabezado"
+    "reason": "Se unió en «Conversar» del encabezado"
   },
   {
     "id": "v1-133",
@@ -1506,7 +1455,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se une (F3)",
     "happened": "«Conversar» del encabezado",
-    "reason": "se une (F3) · «Conversar» del encabezado"
+    "reason": "Se unió en «Conversar» del encabezado"
   },
   {
     "id": "v1-134",
@@ -1515,7 +1464,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se une (E5)",
     "happened": "Mesa filtrada por espacio",
-    "reason": "se une (E5) · Mesa filtrada por espacio"
+    "reason": "Se unió en Mesa filtrada por espacio"
   },
   {
     "id": "v1-135",
@@ -1524,7 +1473,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se quita (repetido, E5)",
     "happened": "Mesa filtrada por espacio",
-    "reason": "se quita (repetido, E5) · Mesa filtrada por espacio"
+    "reason": "Se quitó: Mesa filtrada por espacio"
   },
   {
     "id": "v1-136",
@@ -1533,7 +1482,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se une (E5)",
     "happened": "sección Rutinas",
-    "reason": "se une (E5) · sección Rutinas"
+    "reason": "Se unió en sección Rutinas"
   },
   {
     "id": "v1-137",
@@ -1566,7 +1515,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se quita (repetido, E5)",
     "happened": "sección Rutinas",
-    "reason": "se quita (repetido, E5) · sección Rutinas"
+    "reason": "Se quitó: sección Rutinas"
   },
   {
     "id": "v1-140",
@@ -1587,7 +1536,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se une (F5)",
     "happened": "Correo filtrado por espacio",
-    "reason": "se une (F5) · Correo filtrado por espacio"
+    "reason": "Se unió en Correo filtrado por espacio"
   },
   {
     "id": "v1-142",
@@ -1596,7 +1545,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se quita (repetido, E5)",
     "happened": "Correo filtrado por espacio",
-    "reason": "se quita (repetido, E5) · Correo filtrado por espacio"
+    "reason": "Se quitó: Correo filtrado por espacio"
   },
   {
     "id": "v1-143",
@@ -1605,7 +1554,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se une (F5)",
     "happened": "Correo filtrado por espacio",
-    "reason": "se une (F5) · Correo filtrado por espacio"
+    "reason": "Se unió en Correo filtrado por espacio"
   },
   {
     "id": "v1-144",
@@ -1614,7 +1563,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se integra",
     "happened": "«Pedir cambios al agente» del elemento",
-    "reason": "se integra · «Pedir cambios al agente» del elemento"
+    "reason": "Se unió en «Pedir cambios al agente» del elemento"
   },
   {
     "id": "v1-145",
@@ -1647,7 +1596,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se une (F5)",
     "happened": "Correo filtrado por espacio",
-    "reason": "se une (F5) · Correo filtrado por espacio"
+    "reason": "Se unió en Correo filtrado por espacio"
   },
   {
     "id": "v1-148",
@@ -1656,7 +1605,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se quita (repetido, E5)",
     "happened": "Correo filtrado por espacio",
-    "reason": "se quita (repetido, E5) · Correo filtrado por espacio"
+    "reason": "Se quitó: Correo filtrado por espacio"
   },
   {
     "id": "v1-149",
@@ -1737,7 +1686,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · input",
     "now": "se integra",
     "happened": "menú ⋯ «Recordar como regla»",
-    "reason": "se integra · menú ⋯ «Recordar como regla»"
+    "reason": "Se unió en menú ⋯ «Recordar como regla»"
   },
   {
     "id": "v1-156",
@@ -1746,7 +1695,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se integra",
     "happened": "menú ⋯ «Recordar como regla»",
-    "reason": "se integra · menú ⋯ «Recordar como regla»"
+    "reason": "Se unió en menú ⋯ «Recordar como regla»"
   },
   {
     "id": "v1-157",
@@ -1779,7 +1728,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se une",
     "happened": "Mesa filtrada por espacio",
-    "reason": "se une · Mesa filtrada por espacio"
+    "reason": "Se unió en Mesa filtrada por espacio"
   },
   {
     "id": "v1-160",
@@ -1788,7 +1737,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · input",
     "now": "pasa a Ctrl+K",
     "happened": "Ctrl+K › «frase dentro de sesiones del espacio»",
-    "reason": "pasa a Ctrl+K · Ctrl+K › «frase dentro de sesiones del espacio»"
+    "reason": "Se abre con Ctrl+K: Ctrl+K › «frase dentro de sesiones del espacio»"
   },
   {
     "id": "v1-161",
@@ -1797,7 +1746,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "pasa a Ctrl+K",
     "happened": "Ctrl+K › «frase dentro de sesiones del espacio»",
-    "reason": "pasa a Ctrl+K · Ctrl+K › «frase dentro de sesiones del espacio»"
+    "reason": "Se abre con Ctrl+K: Ctrl+K › «frase dentro de sesiones del espacio»"
   },
   {
     "id": "v1-162",
@@ -1926,7 +1875,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Espacio · button",
     "now": "se oculta con un solo usuario (E12)",
     "happened": "Configurar › Espacios",
-    "reason": "se oculta con un solo usuario (E12) · Configurar › Espacios"
+    "reason": "Se ocultó: Configurar › Espacios"
   },
   {
     "id": "v1-173",
@@ -1935,7 +1884,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Caso"
   },
   {
     "id": "v1-174",
@@ -1944,7 +1893,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se une (F2)",
     "happened": "Vista y filtro (1 control)",
-    "reason": "se une (F2) · Vista y filtro (1 control)"
+    "reason": "Se unió en Vista y filtro (1 control)"
   },
   {
     "id": "v1-175",
@@ -1953,7 +1902,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se une (F2)",
     "happened": "Vista y filtro (1 control)",
-    "reason": "se une (F2) · Vista y filtro (1 control)"
+    "reason": "Se unió en Vista y filtro (1 control)"
   },
   {
     "id": "v1-176",
@@ -1962,7 +1911,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se une (F2)",
     "happened": "Vista y filtro (1 control)",
-    "reason": "se une (F2) · Vista y filtro (1 control)"
+    "reason": "Se unió en Vista y filtro (1 control)"
   },
   {
     "id": "v1-177",
@@ -1983,7 +1932,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · select",
     "now": "se une / se integra",
     "happened": "dos controles: filtro → Vista y filtro; espacio de la tarea → ⋯ «Mover de espacio»",
-    "reason": "se une / se integra · dos controles: filtro → Vista y filtro; espacio de la tarea → ⋯ «Mover de espacio»"
+    "reason": "Se unió en dos controles: filtro → Vista y filtro; espacio de la tarea → ⋯ «Mover de espacio»"
   },
   {
     "id": "v1-179",
@@ -1992,7 +1941,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · select",
     "now": "se une (F2)",
     "happened": "Vista y filtro (1 control)",
-    "reason": "se une (F2) · Vista y filtro (1 control)"
+    "reason": "Se unió en Vista y filtro (1 control)"
   },
   {
     "id": "v1-180",
@@ -2001,7 +1950,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · select",
     "now": "se une / se integra",
     "happened": "dos controles: filtro → Vista y filtro; prioridad de la tarea → ⋯ «Prioridad»",
-    "reason": "se une / se integra · dos controles: filtro → Vista y filtro; prioridad de la tarea → ⋯ «Prioridad»"
+    "reason": "Se unió en dos controles: filtro → Vista y filtro; prioridad de la tarea → ⋯ «Prioridad»"
   },
   {
     "id": "v1-181",
@@ -2010,7 +1959,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se integra (aviso)",
     "happened": "aviso «N sin clasificar»",
-    "reason": "se integra (aviso) · aviso «N sin clasificar»"
+    "reason": "Se unió en aviso «N sin clasificar»"
   },
   {
     "id": "v1-182",
@@ -2031,10 +1980,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se queda",
     "happened": "paginación de la lista",
-    "anchor": {
-      "kind": "spaces",
-      "label": "paginación de la lista · Show more · 2044"
-    }
+    "reason": "Se queda en Caso"
   },
   {
     "id": "v1-184",
@@ -2043,7 +1989,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · select",
     "now": "se integra",
     "happened": "encabezado del caso muestra el agente; ⋯ «Reasignar agente de esta tarea» → elegir (3); cambiar la definición del agente es otra cosa (F13/agente, página del agente)",
-    "reason": "se integra · encabezado del caso muestra el agente; ⋯ «Reasignar agente de esta tarea» → elegir (3); cambiar la definición del agente es otra cosa (F13/agente, página del agente)"
+    "reason": "Se unió en encabezado del caso muestra el agente; ⋯ «Reasignar agente de esta tarea» → elegir (3); cambiar la definición del agente es otra cosa (F13/agente, página del agente)"
   },
   {
     "id": "v1-185",
@@ -2052,10 +1998,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · input",
     "now": "se queda",
     "happened": "formulario de Nueva tarea",
-    "anchor": {
-      "kind": "spaces",
-      "label": "formulario de Nueva tarea · on"
-    }
+    "reason": "Se queda en Caso"
   },
   {
     "id": "v1-186",
@@ -2064,10 +2007,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se queda",
     "happened": "formulario de Nueva tarea",
-    "anchor": {
-      "kind": "spaces",
-      "label": "formulario de Nueva tarea · Create task"
-    }
+    "reason": "Se queda en Caso"
   },
   {
     "id": "v1-187",
@@ -2076,10 +2016,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · textarea",
     "now": "se queda",
     "happened": "pieza principal P13 Z3",
-    "anchor": {
-      "kind": "spaces",
-      "label": "pieza principal P13 Z3 · ③ Draft"
-    }
+    "reason": "Se queda en Caso"
   },
   {
     "id": "v1-188",
@@ -2088,7 +2025,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se une con Editar",
     "happened": "«Editar» sobre la pieza",
-    "reason": "se une con Editar · «Editar» sobre la pieza"
+    "reason": "Se unió en «Editar» sobre la pieza"
   },
   {
     "id": "v1-189",
@@ -2097,10 +2034,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se queda",
     "happened": "barra de acción",
-    "anchor": {
-      "kind": "spaces",
-      "label": "barra de acción · Approve"
-    }
+    "reason": "Se queda en Caso"
   },
   {
     "id": "v1-190",
@@ -2109,7 +2043,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "pasa al menú",
     "happened": "menú ⋯ («Guardar sin aprobar»)",
-    "reason": "pasa al menú · menú ⋯ («Guardar sin aprobar»)"
+    "reason": "Vive en el menú ⋯: menú ⋯ («Guardar sin aprobar»)"
   },
   {
     "id": "v1-191",
@@ -2118,10 +2052,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se queda",
     "happened": "ventana flotante «Pedir cambios al agente»",
-    "anchor": {
-      "kind": "spaces",
-      "label": "ventana flotante «Pedir cambios al agente» · Iterate"
-    }
+    "reason": "Se queda en Caso"
   },
   {
     "id": "v1-192",
@@ -2130,10 +2061,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se queda",
     "happened": "barra de acción («Siguiente»)",
-    "anchor": {
-      "kind": "spaces",
-      "label": "barra de acción («Siguiente») · Skip"
-    }
+    "reason": "Se queda en Caso"
   },
   {
     "id": "v1-193",
@@ -2142,10 +2070,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Caso · button",
     "now": "se queda",
     "happened": "barra de acción",
-    "anchor": {
-      "kind": "spaces",
-      "label": "barra de acción · Discard"
-    }
+    "reason": "Se queda en Caso"
   },
   {
     "id": "v1-194",
@@ -2154,7 +2079,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Barra izquierda"
   },
   {
     "id": "v1-195",
@@ -2163,7 +2088,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Barra izquierda"
   },
   {
     "id": "v1-196",
@@ -2172,7 +2097,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se une (F3)",
     "happened": "«Conversar»",
-    "reason": "se une (F3) · «Conversar»"
+    "reason": "Se unió en «Conversar»"
   },
   {
     "id": "v1-197",
@@ -2181,7 +2106,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se quita (grupos sin uso al unir modos)",
     "happened": "navegación",
-    "reason": "se quita (grupos sin uso al unir modos) · navegación"
+    "reason": "Se quitó: navegación"
   },
   {
     "id": "v1-198",
@@ -2190,7 +2115,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se quita (E7)",
     "happened": "«Conversar»",
-    "reason": "se quita (E7) · «Conversar»"
+    "reason": "Se quitó: «Conversar»"
   },
   {
     "id": "v1-199",
@@ -2199,7 +2124,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Barra izquierda"
   },
   {
     "id": "v1-200",
@@ -2208,7 +2133,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se quita (E2)",
     "happened": "lista de espacios",
-    "reason": "se quita (E2) · lista de espacios"
+    "reason": "Se quitó: lista de espacios"
   },
   {
     "id": "v1-201",
@@ -2217,7 +2142,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se integra",
     "happened": "Documentos del espacio y Ctrl+K",
-    "reason": "se integra · Documentos del espacio y Ctrl+K"
+    "reason": "Se unió en Documentos del espacio y Ctrl+K"
   },
   {
     "id": "v1-202",
@@ -2226,7 +2151,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se quita (grupos sin uso al unir modos)",
     "happened": "navegación",
-    "reason": "se quita (grupos sin uso al unir modos) · navegación"
+    "reason": "Se quitó: navegación"
   },
   {
     "id": "v1-203",
@@ -2283,7 +2208,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se oculta con un solo usuario (E1)",
     "happened": "Configurar",
-    "reason": "se oculta con un solo usuario (E1) · Configurar"
+    "reason": "Se ocultó: Configurar"
   },
   {
     "id": "v1-208",
@@ -2316,7 +2241,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se quita (grupos sin uso al unir modos)",
     "happened": "navegación",
-    "reason": "se quita (grupos sin uso al unir modos) · navegación"
+    "reason": "Se quitó: navegación"
   },
   {
     "id": "v1-211",
@@ -2325,7 +2250,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Barra izquierda"
   },
   {
     "id": "v1-212",
@@ -2334,7 +2259,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "pasa a Ctrl+K",
     "happened": "Ctrl+K",
-    "reason": "pasa a Ctrl+K · Ctrl+K"
+    "reason": "Se abre con Ctrl+K: Ctrl+K"
   },
   {
     "id": "v1-213",
@@ -2343,7 +2268,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · input",
     "now": "pasa a Ctrl+K",
     "happened": "Ctrl+K",
-    "reason": "pasa a Ctrl+K · Ctrl+K"
+    "reason": "Se abre con Ctrl+K: Ctrl+K"
   },
   {
     "id": "v1-214",
@@ -2352,7 +2277,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se queda",
     "happened": "navegación",
-    "reason": "se queda · navegación"
+    "reason": "Se queda en Barra izquierda"
   },
   {
     "id": "v1-215",
@@ -2373,10 +2298,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · treeitem",
     "now": "se queda",
     "happened": "lista de espacios",
-    "anchor": {
-      "kind": "spaces",
-      "label": "lista de espacios · espacio"
-    }
+    "reason": "Se queda en Barra izquierda"
   },
   {
     "id": "v1-217",
@@ -2385,7 +2307,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se queda",
     "happened": "menú ⋯ del espacio",
-    "reason": "se queda · menú ⋯ del espacio"
+    "reason": "Se queda en Barra izquierda"
   },
   {
     "id": "v1-218",
@@ -2394,7 +2316,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "pasa al menú",
     "happened": "menú ⋯ del espacio («Conversar aquí»)",
-    "reason": "pasa al menú · menú ⋯ del espacio («Conversar aquí»)"
+    "reason": "Vive en el menú ⋯: menú ⋯ del espacio («Conversar aquí»)"
   },
   {
     "id": "v1-219",
@@ -2403,7 +2325,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · treeitem",
     "now": "pasa a Ctrl+K",
     "happened": "Ctrl+K (sesiones)",
-    "reason": "pasa a Ctrl+K · Ctrl+K (sesiones)"
+    "reason": "Se abre con Ctrl+K: Ctrl+K (sesiones)"
   },
   {
     "id": "v1-220",
@@ -2412,7 +2334,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "pasa a Ctrl+K",
     "happened": "Ctrl+K (sesiones)",
-    "reason": "pasa a Ctrl+K · Ctrl+K (sesiones)"
+    "reason": "Se abre con Ctrl+K: Ctrl+K (sesiones)"
   },
   {
     "id": "v1-221",
@@ -2421,7 +2343,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se queda",
     "happened": "navegación › menú de la cuenta (Salir)",
-    "reason": "se queda · navegación › menú de la cuenta (Salir)"
+    "reason": "Se queda en Barra izquierda"
   },
   {
     "id": "v1-222",
@@ -2430,7 +2352,7 @@ export const V1_WHERE_IT_WENT: readonly DondeQuedoRow[] = [
     "before": "Barra izquierda · button",
     "now": "se une (F1)",
     "happened": "«Configurar» (entrada única)",
-    "reason": "se une (F1) · «Configurar» (entrada única)"
+    "reason": "Se unió en «Configurar» (entrada única)"
   },
   {
     "id": "v1-223",

@@ -4,6 +4,7 @@
  * its anchor opens. The pause-of-a-flow row points at its routine, and no row
  * ships with an empty destination.
  */
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { FaberLoomViewService } from '../src/index.ts'
@@ -52,6 +53,13 @@ describe('W1.7 ¿Dónde quedó?', () => {
     for (const row of V1_WHERE_IT_WENT) {
       expect(row.anchor !== undefined || (row.reason ?? '').trim().length > 0).toBe(true)
     }
+  })
+
+  it('keeps one row per measured V1 control, in inventory order', () => {
+    const csv = readFileSync(new URL('../../../../docs/scratch/faberloom-v2.2/INVENTARIO_V1.csv', import.meta.url), 'utf8')
+    const ids = csv.trim().split(/\r?\n/u).slice(1).map(line => line.split(',')[0] ?? '')
+    expect(ids).toHaveLength(239)
+    expect(V1_WHERE_IT_WENT.map(row => row.id)).toEqual(ids.map((_, index) => `v1-${String(index + 1).padStart(3, '0')}`))
   })
 
   it('points Automático at the Permisos section, where the autonomy levels live', () => {

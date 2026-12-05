@@ -44,6 +44,15 @@ const main = (): number => {
     const registry = readJson(path) as V22Registry
     loaded.set(registry.entrega, registry)
     ok = report(entry.label, validateV22Registry(registry, Object.keys(owners.agents))) && ok
+    // A declared test is evidence only when the path exists; a typo must fail
+    // the gate instead of shipping as a plausible-looking citation.
+    for (const requirement of registry.requirements) {
+      if (requirement.estado !== 'demostrada') continue
+      if (!existsSync(resolve(repoRoot, requirement.prueba))) {
+        console.error(`${entry.label}: MISSING_TEST — ${requirement.id}: ${requirement.prueba}`)
+        ok = false
+      }
+    }
   }
 
   const closureFlag = process.argv.indexOf('--closure')

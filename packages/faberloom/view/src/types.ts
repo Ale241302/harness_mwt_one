@@ -2915,6 +2915,8 @@ export interface FaberLoomExecutionRow {
   readonly routineName: string
   /** Routine version the execution started with. */
   readonly routineVersion: number
+  /** True when this is an inert shadow observation, never a counted run. */
+  readonly shadow?: boolean
   /** Current status token. */
   readonly status: string
   /** Wait pattern the execution is blocked on, or null. */

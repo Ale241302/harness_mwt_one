@@ -1,0 +1,240 @@
+id,pantalla,tipo,elemento,repeticiones,capa_v3,acceso_v3,destino,pieza_v2,ancla
+V1-001,Mesa de trabajo,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-002,Mesa de trabajo,button,Focus,1,0,Vista y filtro (1 control),se une (F2),MesaEspacio / P01,Vista y filtro (1 control) · Focus
+V1-003,Mesa de trabajo,button,Kanban,1,0,Vista y filtro (1 control),se une (F2),MesaEspacio / P01,Vista y filtro (1 control) · Kanban
+V1-004,Mesa de trabajo,button,List,1,0,Vista y filtro (1 control),se une (F2),MesaEspacio / P01,Vista y filtro (1 control) · List
+V1-005,Mesa de trabajo,button,New task,1,0,visible en la Mesa,se queda,SP_F27,visible en la Mesa · New task
+V1-006,Mesa de trabajo,select,Space,1,0,Vista y filtro (1 control),se une (F2),MesaEspacio / P01,Vista y filtro (1 control) · Space
+V1-007,Mesa de trabajo,select,Account,1,0,Vista y filtro (1 control),se une (F2),MesaEspacio / P01,Vista y filtro (1 control) · Account
+V1-008,Mesa de trabajo,select,Priority,1,0,Vista y filtro (1 control),se une (F2),MesaEspacio / P01,Vista y filtro (1 control) · Priority
+V1-009,Mesa de trabajo,button,Classify pending,1,1,aviso «N sin clasificar»,se integra (aviso),F06/clasificar-severidad,aviso «N sin clasificar» · Classify pending
+V1-010,Mesa de trabajo,button,tarjeta de tarea (prioridad + título),60,0,lista de la Mesa,se queda,Mesa,lista de la Mesa · tarjeta de tarea (prioridad + título)
+V1-011,Mesa de trabajo,button,Show more · 2044,1,0,paginación de la lista,se queda,—,paginación de la lista · Show more · 2044
+V1-012,Spaces,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-013,Spaces,input,Search,1,5,Configurar › Espacios,pasa a Configurar (F1/F6),—,Configurar › Espacios · Search
+V1-014,Spaces,button,From folder…,1,5,Configurar › Espacios,pasa a Configurar (F1/F6),—,Configurar › Espacios · From folder…
+V1-015,Spaces,button,New space,1,5,Configurar › Espacios,pasa a Configurar (F1/F6),—,Configurar › Espacios · New space
+V1-016,Spaces,button,Mesa de trabajo →,1,4,navegación,se quita (repetido),Mesa,retirado: se quita (repetido)
+V1-017,Spaces,button,Show or hide sub-spaces,1,5,Configurar › Espacios,pasa a Configurar (F1/F6),—,Configurar › Espacios · Show or hide sub-spaces
+V1-018,Spaces,button,fila de espacio,5,4,lista de espacios,se queda,Main,lista de espacios · fila de espacio
+V1-019,Spaces,select,Rows,1,0,paginación de la lista,se queda,—,paginación de la lista · Rows
+V1-020,Spaces,button,Previous,1,0,paginación de la lista,se queda,—,paginación de la lista · Previous
+V1-021,Spaces,button,Next,1,0,paginación de la lista,se queda,—,paginación de la lista · Next
+V1-022,Files,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-023,Files,input,Search files…,1,K,Ctrl+K › archivos (y Documentos del espacio),pasa a Ctrl+K,P_documento,Ctrl+K › archivos (y Documentos del espacio) · Search files…
+V1-024,Files,button,By session,1,0,página del espacio › Documentos (D7): ver por carpeta / por sesión,se integra,P_documento,página del espacio › Documentos (D7): ver por carpeta / por sesión · By session
+V1-025,Files,button,By folder,1,0,página del espacio › Documentos (D7): ver por carpeta / por sesión,se integra,P_documento,página del espacio › Documentos (D7): ver por carpeta / por sesión · By folder
+V1-026,Files,button,fila de espacio,5,0,página del espacio › Documentos (D7),se integra,P_documento,página del espacio › Documentos (D7) · fila de espacio
+V1-027,Chat,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-028,Chat,button,Choose workspace,1,0,Conversar (cabecera de la conversación),se queda,N-03,Conversar (cabecera de la conversación) · Choose workspace
+V1-029,Chat,button,Add files or run commands,1,0,Conversar (cabecera de la conversación),se queda,N-03,Conversar (cabecera de la conversación) · Add files or run commands
+V1-030,Chat,button,"Access mode, current: Full access",1,0,Conversar (cabecera de la conversación),se queda,N-03,"Conversar (cabecera de la conversación) · Access mode, current: Full access"
+V1-031,Chat,button,"Select model, current DeepSeek-V4.1-Flash, reasoning effort ",1,0,Conversar (cabecera de la conversación),se queda,N-03,"Conversar (cabecera de la conversación) · Select model, current DeepSeek-V4.1-Flash, reasoning effort "
+V1-032,Chat,button,Send message,1,0,Conversar,se queda,N-03,Conversar · Send message
+V1-033,Routines,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-034,Routines,button,New routine,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · New routine
+V1-035,Routines,select,Rows,1,0,paginación de la lista,se queda,—,paginación de la lista · Rows
+V1-036,Routines,button,Previous,1,0,paginación de la lista,se queda,—,paginación de la lista · Previous
+V1-037,Routines,button,Next,1,0,paginación de la lista,se queda,—,paginación de la lista · Next
+V1-038,Workflows,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-039,Workflows,input,Flow name,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Flow name
+V1-040,Workflows,select,Space,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Space
+V1-041,Workflows,button,New flow,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · New flow
+V1-042,Workflows,button,Templates,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Templates
+V1-043,Workflows,button,fila de flujo,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · fila de flujo
+V1-044,Workflows,button,Activate,1,0,página de la rutina,se queda (y Pausar también desde la tarea),SP_F15,página de la rutina · Activate
+V1-045,Workflows,button,Pause,1,0,página de la rutina,se queda (y Pausar también desde la tarea),SP_F15,página de la rutina · Pause
+V1-046,Workflows,button,Delete,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Delete
+V1-047,Workflows,button,Make private,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Make private
+V1-048,Workflows,button,Add node,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Add node
+V1-049,Workflows,button,Logs,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Logs
+V1-050,Workflows,button,Versions,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Versions
+V1-051,Workflows,button,Share,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Share
+V1-052,Workflows,button,Export JSON,1,5,Configurar › Exportar,pasa a Configurar (F1),SP_F32,Configurar › Exportar · Export JSON
+V1-053,Workflows,button,Export Archify,1,5,Configurar › Exportar,pasa a Configurar (F1),SP_F32,Configurar › Exportar · Export Archify
+V1-054,Workflows,input,Max concurrency,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Max concurrency
+V1-055,Workflows,button,Save concurrency,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Save concurrency
+V1-056,Workflows,g:button,Edit node,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Edit node
+V1-057,Workflows,button,Zoom out,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Zoom out
+V1-058,Workflows,button,Zoom in,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Zoom in
+V1-059,Workflows,button,Reset,1,5,Configurar › Rutinas y workflows,pasa a Configurar (F1/F6),—,Configurar › Rutinas y workflows · Reset
+V1-060,Memory,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-061,Memory,select,Space,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Space
+V1-062,Memory,input,Write what the agent must remember,1,2,menú ⋯ «Recordar como regla» + Configurar,se integra,P_memoria,menú ⋯ «Recordar como regla» + Configurar · Write what the agent must remember
+V1-063,Memory,button,Remember,1,2,menú ⋯ «Recordar como regla» + Configurar,se integra,P_memoria,menú ⋯ «Recordar como regla» + Configurar · Remember
+V1-064,Memory,select,Rows,2,0,paginación de la lista,se queda,—,paginación de la lista · Rows
+V1-065,Memory,button,Previous,2,0,paginación de la lista,se queda,—,paginación de la lista · Previous
+V1-066,Memory,button,Next,2,0,paginación de la lista,se queda,—,paginación de la lista · Next
+V1-067,Memory,input,Filter by space,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Filter by space
+V1-068,Memory,input,Filter by agent,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Filter by agent
+V1-069,Memory,input,Filter by task,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Filter by task
+V1-070,Memory,button,Filter,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Filter
+V1-071,Memory,input,New teaching or correction,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · New teaching or correction
+V1-072,Memory,select,Space Agent Skill Global,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Space Agent Skill Global
+V1-073,Memory,input,Task type (optional),1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Task type (optional)
+V1-074,Memory,button,Record,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Record
+V1-075,Context,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-076,Context,select,Space,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Space
+V1-077,Context,input,New title,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · New title
+V1-078,Context,input,Content,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Content
+V1-079,Context,button,Create,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Create
+V1-080,Context,button,Export,1,5,Configurar › Lo que sabe el espacio,pasa a Configurar (F1/F6),—,Configurar › Lo que sabe el espacio · Export
+V1-081,Context,select,Rows,1,0,paginación de la lista,se queda,—,paginación de la lista · Rows
+V1-082,Context,button,Previous,1,0,paginación de la lista,se queda,—,paginación de la lista · Previous
+V1-083,Context,button,Next,1,0,paginación de la lista,se queda,—,paginación de la lista · Next
+V1-084,Approvals,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-085,Approvals,button,Sync,1,5,Configurar,se oculta con un solo usuario (E1),—,retirado: se oculta con un solo usuario (E1)
+V1-086,Agents & Skills,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-087,Agents & Skills,button,Agents,1,5,Configurar › Agentes y skills,pasa a Configurar (F1/F6),—,Configurar › Agentes y skills · Agents
+V1-088,Agents & Skills,button,Skills,1,5,Configurar › Agentes y skills,pasa a Configurar (F1/F6),—,Configurar › Agentes y skills · Skills
+V1-089,Agents & Skills,input,Search,1,5,Configurar › Agentes y skills,pasa a Configurar (F1/F6),—,Configurar › Agentes y skills · Search
+V1-090,Agents & Skills,button,New agent,1,5,Configurar › Agentes y skills,pasa a Configurar (F1/F6),—,Configurar › Agentes y skills · New agent
+V1-091,Agents & Skills,select,Rows,1,0,paginación de la lista,se queda,—,paginación de la lista · Rows
+V1-092,Agents & Skills,button,Previous,1,0,paginación de la lista,se queda,—,paginación de la lista · Previous
+V1-093,Agents & Skills,button,Next,1,0,paginación de la lista,se queda,—,paginación de la lista · Next
+V1-094,Connections,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-095,Connections,button,＋ New connection,1,5,Configurar › Conexiones,pasa a Configurar (F1/F6),—,Configurar › Conexiones · ＋ New connection
+V1-096,Connections,select,Rows,3,0,paginación de la lista,se queda,—,paginación de la lista · Rows
+V1-097,Connections,button,Previous,3,0,paginación de la lista,se queda,—,paginación de la lista · Previous
+V1-098,Connections,button,Next,3,0,paginación de la lista,se queda,—,paginación de la lista · Next
+V1-099,Connections,input,,2,5,Configurar › Conexiones · 2 campos sin etiqueta (función por identificar en el prototipo),pasa a Configurar (F1),—,Configurar › Conexiones · 2 campos sin etiqueta (función por identificar en el prototipo) · (sin etiqueta)
+V1-100,Connections,button,Connect MWT.ONE,1,5,Configurar › Conexiones,pasa a Configurar (F1/F6),—,Configurar › Conexiones · Connect MWT.ONE
+V1-101,Connections,button,Disconnect,1,5,Configurar › Conexiones,pasa a Configurar (F1/F6),—,Configurar › Conexiones · Disconnect
+V1-102,Connections,input,Who it is for (e.g. Claude),1,5,Configurar › Conexiones,pasa a Configurar (F1/F6),—,Configurar › Conexiones · Who it is for (e.g. Claude)
+V1-103,Connections,button,Create token,1,5,Configurar › Conexiones,pasa a Configurar (F1/F6),—,Configurar › Conexiones · Create token
+V1-104,Connections,input,Space id,1,5,Configurar › Conexiones,pasa a Configurar (F1/F6),—,Configurar › Conexiones · Space id
+V1-105,Connections,input,on,119,5,"Configurar › Espacios › Permisos (las casillas que sean permisos; 119 «on» en toda la pantalla, atribución por verificar)",pasa a Configurar (F1),P_permiso / F17,"Configurar › Espacios › Permisos (las casillas que sean permisos; 119 «on» en toda la pantalla, atribución por verificar) · on"
+V1-106,Connections,button,Revoke,2,5,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09),pasa a Configurar (F1),P_permiso / F17,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09) · Revoke
+V1-107,Connections,button,Test SICOP,1,5,Configurar › Conexiones,pasa a Configurar (F1/F6),—,Configurar › Conexiones · Test SICOP
+V1-108,Connections,input,Action (e.g. mwt or documents.send),1,5,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09),pasa a Configurar (F1),P_permiso / F17,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09) · Action (e.g. mwt or documents.send)
+V1-109,Connections,input,Agent (optional),1,5,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09),pasa a Configurar (F1),P_permiso / F17,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09) · Agent (optional)
+V1-110,Connections,input,"Context (optional, e.g. the routine id)",1,5,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09),pasa a Configurar (F1),P_permiso / F17,"Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09) · Context (optional, e.g. the routine id)"
+V1-111,Connections,input,Note (optional),1,5,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09),pasa a Configurar (F1),P_permiso / F17,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09) · Note (optional)
+V1-112,Connections,input,"Expires (ISO-8601, optional)",1,5,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09),pasa a Configurar (F1),P_permiso / F17,"Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09) · Expires (ISO-8601, optional)"
+V1-113,Connections,button,Grant,1,5,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09),pasa a Configurar (F1),P_permiso / F17,Configurar › Espacios › Permisos (dueño único; enlace desde la sección Permisos de P09) · Grant
+V1-114,Connections,input,Backup note (optional),1,5,Configurar › Respaldos,pasa a Configurar (E13),SP_F31,Configurar › Respaldos · Backup note (optional)
+V1-115,Connections,button,Create backup,1,5,Configurar › Respaldos,pasa a Configurar (E13),SP_F31,Configurar › Respaldos · Create backup
+V1-116,Connections,button,Verify integrity,1,5,Configurar › Respaldos,pasa a Configurar (E13),SP_F31,Configurar › Respaldos · Verify integrity
+V1-117,Connections,button,Preview restore,1,5,Configurar › Respaldos,pasa a Configurar (E13),SP_F31,Configurar › Respaldos · Preview restore
+V1-118,Connections,button,Restore,1,5,Configurar › Respaldos,pasa a Configurar (E13),SP_F31,Configurar › Respaldos · Restore
+V1-119,Connections,button,Delete,1,5,Configurar › Conexiones,pasa a Configurar (F1/F6),—,Configurar › Conexiones · Delete
+V1-120,Email,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-121,Email,input,Search the mailbox,1,0,visible,se queda,P08,visible · Search the mailbox
+V1-122,Email,button,Change look,1,5,Configurar › Correo,pasa a Configurar (F1),—,Configurar › Correo · Change look
+V1-123,Email,button,Signature,1,5,Configurar › Correo,pasa a Configurar (F1),—,Configurar › Correo · Signature
+V1-124,Email,button,New email,1,0,visible,se queda,P08,visible · New email
+V1-125,Email,button,fila de correo (abrir),151,0,lista del correo,se queda,P_correo,lista del correo · fila de correo (abrir)
+V1-126,Email,button,Mark as read (por fila de correo),151,2,menú de la fila → Marcar leído/no leído (escribe en el servidor; D6),pasa al menú,F29/correo-leido,menú de la fila → Marcar leído/no leído (escribe en el servidor; D6) · Mark as read (por fila de correo)
+V1-127,Email,button,Trash (por fila de correo),151,2,menú de la fila → Papelera (escribe en el servidor; D6; se restaura desde Papelera),pasa al menú,F29/correo-papelera,menú de la fila → Papelera (escribe en el servidor; D6; se restaura desde Papelera) · Trash (por fila de correo)
+V1-128,Email,button,Previous,1,0,paginación de la lista,se queda,—,paginación de la lista · Previous
+V1-129,Email,button,Next,1,0,paginación de la lista,se queda,—,paginación de la lista · Next
+V1-130,Espacio,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-131,Espacio,button,← Back to Spaces,1,4,navegación,se quita (la lista de espacios está en la barra),E2,retirado: se quita (la lista de espacios está en la barra)
+V1-132,Espacio,button,New conversation in this space,1,0,«Conversar» del encabezado,se une (F3),N-03,«Conversar» del encabezado · New conversation in this space
+V1-133,Espacio,button,Space chat,2,0,«Conversar» del encabezado,se une (F3),N-03,«Conversar» del encabezado · Space chat
+V1-134,Espacio,button,Abrir la Mesa,1,4,Mesa filtrada por espacio,se une (E5),MesaEspacio,Mesa filtrada por espacio · Abrir la Mesa
+V1-135,Espacio,button,Open the Mesa,1,4,Mesa filtrada por espacio,"se quita (repetido, E5)",MesaEspacio,"retirado: se quita (repetido, E5)"
+V1-136,Espacio,button,Configure a routine,1,0,sección Rutinas,se une (E5),P_rutina,sección Rutinas · Configure a routine
+V1-137,Espacio,button,See permissions,1,5,Configurar › Espacios › Permisos,pasa a Configurar,P_permiso,Configurar › Espacios › Permisos · See permissions
+V1-138,Espacio,button,Ver e iterar en el dibujo →,1,3,Dibujo del proceso,se queda,Harness,Dibujo del proceso · Ver e iterar en el dibujo →
+V1-139,Espacio,button,Configurar rutina,1,0,sección Rutinas,"se quita (repetido, E5)",P_rutina,"retirado: se quita (repetido, E5)"
+V1-140,Espacio,button,Pick an agent,1,5,Configurar › Espacios,pasa a Configurar,P_agente,Configurar › Espacios · Pick an agent
+V1-141,Espacio,button,See inbox (151),1,4,Correo filtrado por espacio,se une (F5),P08,Correo filtrado por espacio · See inbox (151)
+V1-142,Espacio,button,Open Correo,1,4,Correo filtrado por espacio,"se quita (repetido, E5)",P08,"retirado: se quita (repetido, E5)"
+V1-143,Espacio,button,fila de correo del espacio (abrir),5,4,Correo filtrado por espacio,se une (F5),P08,Correo filtrado por espacio · fila de correo del espacio (abrir)
+V1-144,Espacio,button,Iterate with AI (por elemento),9,0,«Pedir cambios al agente» del elemento,se integra,SP_F03,«Pedir cambios al agente» del elemento · Iterate with AI (por elemento)
+V1-145,Espacio,button,Previous,1,0,paginación de la lista,se queda,—,paginación de la lista · Previous
+V1-146,Espacio,button,Next,1,0,paginación de la lista,se queda,—,paginación de la lista · Next
+V1-147,Espacio,button,See all (9),1,4,Correo filtrado por espacio,se une (F5),P08,Correo filtrado por espacio · See all (9)
+V1-148,Espacio,button,See in Correo,1,4,Correo filtrado por espacio,"se quita (repetido, E5)",P08,"retirado: se quita (repetido, E5)"
+V1-149,Espacio,input,Search files…,1,0,página del espacio › Documentos (D7): buscar,se queda,P_documento,página del espacio › Documentos (D7): buscar · Search files…
+V1-150,Espacio,button,archivo (abrir),4,0,"página del espacio › Documentos (novena sección, D7)",se queda,P_documento,"página del espacio › Documentos (novena sección, D7) · archivo (abrir)"
+V1-151,Espacio,button,Open: (por archivo),4,0,"página del espacio › Documentos (novena sección, D7)",se queda,P_documento,"página del espacio › Documentos (novena sección, D7) · Open: (por archivo)"
+V1-152,Espacio,button,Rename: (por archivo),4,2,"Documentos › menú ⋯ del archivo (Renombrar, Mover, Archivar)",pasa al menú,F28,"Documentos › menú ⋯ del archivo (Renombrar, Mover, Archivar) · Rename: (por archivo)"
+V1-153,Espacio,button,Move: (por archivo),4,2,"Documentos › menú ⋯ del archivo (Renombrar, Mover, Archivar)",pasa al menú,F28,"Documentos › menú ⋯ del archivo (Renombrar, Mover, Archivar) · Move: (por archivo)"
+V1-154,Espacio,button,Delete: (por archivo),4,2,"Documentos › menú ⋯ del archivo (Renombrar, Mover, Archivar)",pasa al menú,F28,"Documentos › menú ⋯ del archivo (Renombrar, Mover, Archivar) · Delete: (por archivo)"
+V1-155,Espacio,input,Write something the agent must remember,1,2,menú ⋯ «Recordar como regla»,se integra,P_memoria,menú ⋯ «Recordar como regla» · Write something the agent must remember
+V1-156,Espacio,button,Remember,1,2,menú ⋯ «Recordar como regla»,se integra,SP_F26 / P_memoria,menú ⋯ «Recordar como regla» · Remember
+V1-157,Espacio,button,View the full memory: (por recuerdo),2,3,«Lo que aprendió» → detalle,se queda,D_Lecciones / P_memoria,«Lo que aprendió» → detalle · View the full memory: (por recuerdo)
+V1-158,Espacio,button,Delete: (por recuerdo),2,3,«Lo que aprendió» → detalle,se queda,D_Lecciones / P_memoria,«Lo que aprendió» → detalle · Delete: (por recuerdo)
+V1-159,Espacio,button,Revisar propuestas,1,4,Mesa filtrada por espacio,se une,MesaEspacio,Mesa filtrada por espacio · Revisar propuestas
+V1-160,Espacio,input,Search something written in a session,1,K,Ctrl+K › «frase dentro de sesiones del espacio»,pasa a Ctrl+K,F29/sesion,Ctrl+K › «frase dentro de sesiones del espacio» · Search something written in a session
+V1-161,Espacio,button,Search,1,K,Ctrl+K › «frase dentro de sesiones del espacio»,pasa a Ctrl+K,F29/sesion,Ctrl+K › «frase dentro de sesiones del espacio» · Search
+V1-162,Espacio,input,Search a Space,1,5,Configurar › Espacios conectados,pasa a Configurar,P_espacio,Configurar › Espacios conectados · Search a Space
+V1-163,Espacio,input,on,8,5,Configurar › Espacios,pasa a Configurar,P_espacio,Configurar › Espacios · on
+V1-164,Espacio,button,New sub-space,2,5,Configurar › Espacios,pasa a Configurar,SP_F25,Configurar › Espacios · New sub-space
+V1-165,Espacio,input,SICOP (nombre),1,5,Configurar › Espacios,pasa a Configurar,P_espacio,Configurar › Espacios · SICOP (nombre)
+V1-166,Espacio,select,Parent space,1,5,Configurar › Espacios,pasa a Configurar,P_espacio,Configurar › Espacios · Parent space
+V1-167,Espacio,select,Responsible agent,1,5,Configurar › Espacios,pasa a Configurar,P_espacio,Configurar › Espacios · Responsible agent
+V1-168,Espacio,select,Inherit from parent / Do not inherit,1,5,Configurar › Espacios,pasa a Configurar,P_espacio,Configurar › Espacios · Inherit from parent / Do not inherit
+V1-169,Espacio,textarea,Directive,1,5,Configurar › Espacios,pasa a Configurar,P_espacio,Configurar › Espacios · Directive
+V1-170,Espacio,button,Save,1,5,Configurar › Espacios,pasa a Configurar,P_espacio,Configurar › Espacios · Save
+V1-171,Espacio,button,Delete,1,5,Configurar › Espacios (archivar),pasa a Configurar,SP_F25,Configurar › Espacios (archivar) · Delete
+V1-172,Espacio,button,Share,1,5,Configurar › Espacios,se oculta con un solo usuario (E12),—,retirado: se oculta con un solo usuario (E12)
+V1-173,Caso,button,Show the left panel,1,4,navegación,se queda,—,navegación · Show the left panel
+V1-174,Caso,button,Focus,1,0,Vista y filtro (1 control),se une (F2),MesaEspacio / P01,Vista y filtro (1 control) · Focus
+V1-175,Caso,button,Kanban,1,0,Vista y filtro (1 control),se une (F2),MesaEspacio / P01,Vista y filtro (1 control) · Kanban
+V1-176,Caso,button,List,1,0,Vista y filtro (1 control),se une (F2),MesaEspacio / P01,Vista y filtro (1 control) · List
+V1-177,Caso,button,New task,1,0,visible en la Mesa,se queda,SP_F27,visible en la Mesa · New task
+V1-178,Caso,select,Space,2,0,dos controles: filtro → Vista y filtro; espacio de la tarea → ⋯ «Mover de espacio»,se une / se integra,MesaEspacio + F07/mover,dos controles: filtro → Vista y filtro; espacio de la tarea → ⋯ «Mover de espacio» · Space
+V1-179,Caso,select,Account,1,0,Vista y filtro (1 control),se une (F2),MesaEspacio / P01,Vista y filtro (1 control) · Account
+V1-180,Caso,select,Priority,2,0,dos controles: filtro → Vista y filtro; prioridad de la tarea → ⋯ «Prioridad»,se une / se integra,P01 + F06/ajustar,dos controles: filtro → Vista y filtro; prioridad de la tarea → ⋯ «Prioridad» · Priority
+V1-181,Caso,button,Classify pending,1,1,aviso «N sin clasificar»,se integra (aviso),F06/clasificar-severidad,aviso «N sin clasificar» · Classify pending
+V1-182,Caso,button,tarjeta de tarea (prioridad + título),60,0,lista de la Mesa,se queda,Mesa,lista de la Mesa · tarjeta de tarea (prioridad + título)
+V1-183,Caso,button,Show more · 2044,1,0,paginación de la lista,se queda,—,paginación de la lista · Show more · 2044
+V1-184,Caso,select,Agent,1,2,"encabezado del caso muestra el agente; ⋯ «Reasignar agente de esta tarea» → elegir (3); cambiar la definición del agente es otra cosa (F13/agente, página del agente)",se integra,sin pieza v2: brecha B11,"encabezado del caso muestra el agente; ⋯ «Reasignar agente de esta tarea» → elegir (3); cambiar la definición del agente es otra cosa (F13/agente, página del agente) · Agent"
+V1-185,Caso,input,on,1,0,formulario de Nueva tarea,se queda,SP_F27,formulario de Nueva tarea · on
+V1-186,Caso,button,Create task,1,0,formulario de Nueva tarea,se queda,SP_F27,formulario de Nueva tarea · Create task
+V1-187,Caso,textarea,③ Draft,1,0,pieza principal P13 Z3,se queda,P_propuesta,pieza principal P13 Z3 · ③ Draft
+V1-188,Caso,button,Field instruction,1,0,«Editar» sobre la pieza,se une con Editar,SP_F02,«Editar» sobre la pieza · Field instruction
+V1-189,Caso,button,Approve,1,1,barra de acción,se queda,SP_F01,barra de acción · Approve
+V1-190,Caso,button,Save,1,2,menú ⋯ («Guardar sin aprobar»),pasa al menú,SP_F02,menú ⋯ («Guardar sin aprobar») · Save
+V1-191,Caso,button,Iterate,1,0,ventana flotante «Pedir cambios al agente»,se queda,SP_F03,ventana flotante «Pedir cambios al agente» · Iterate
+V1-192,Caso,button,Skip,1,1,barra de acción («Siguiente»),se queda,SP_F01 regreso,barra de acción («Siguiente») · Skip
+V1-193,Caso,button,Discard,1,1,barra de acción,se queda,SP_F04,barra de acción · Discard
+V1-194,Barra izquierda,button,FaberLoom — New session,1,4,navegación,se queda,—,navegación · FaberLoom — New session
+V1-195,Barra izquierda,button,Collapse,1,4,navegación,se queda,—,navegación · Collapse
+V1-196,Barra izquierda,button,New session,1,0,«Conversar»,se une (F3),N-03,«Conversar» · New session
+V1-197,Barra izquierda,button,Work (desplegar),1,4,navegación,se quita (grupos sin uso al unir modos),—,retirado: se quita (grupos sin uso al unir modos)
+V1-198,Barra izquierda,button,Chat,1,0,«Conversar»,se quita (E7),N-03,retirado: se quita (E7)
+V1-199,Barra izquierda,button,Mesa de trabajo,1,4,navegación,se queda,Mesa,navegación · Mesa de trabajo
+V1-200,Barra izquierda,button,Spaces,1,4,lista de espacios,se quita (E2),Main,retirado: se quita (E2)
+V1-201,Barra izquierda,button,Files,1,0,Documentos del espacio y Ctrl+K,se integra,P_documento,Documentos del espacio y Ctrl+K · Files
+V1-202,Barra izquierda,button,Tools (desplegar),1,4,navegación,se quita (grupos sin uso al unir modos),—,retirado: se quita (grupos sin uso al unir modos)
+V1-203,Barra izquierda,button,Routines,1,5,Configurar,pasa a Configurar (F1),—,Configurar · Routines
+V1-204,Barra izquierda,button,Workflows,1,5,Configurar,pasa a Configurar (F1),—,Configurar · Workflows
+V1-205,Barra izquierda,button,Memory,1,5,Configurar,pasa a Configurar (F1),—,Configurar · Memory
+V1-206,Barra izquierda,button,Context,1,5,Configurar,pasa a Configurar (F1),—,Configurar · Context
+V1-207,Barra izquierda,button,Approvals,1,5,Configurar,se oculta con un solo usuario (E1),—,retirado: se oculta con un solo usuario (E1)
+V1-208,Barra izquierda,button,Agents & Skills,1,5,Configurar,pasa a Configurar (F1),—,Configurar · Agents & Skills
+V1-209,Barra izquierda,button,Connections,1,5,Configurar,pasa a Configurar (F1),—,Configurar · Connections
+V1-210,Barra izquierda,button,Emails (desplegar),1,4,navegación,se quita (grupos sin uso al unir modos),—,retirado: se quita (grupos sin uso al unir modos)
+V1-211,Barra izquierda,button,Email,1,4,navegación,se queda,P08,navegación · Email
+V1-212,Barra izquierda,button,Search sessions,1,K,Ctrl+K,pasa a Ctrl+K,—,Ctrl+K · Search sessions
+V1-213,Barra izquierda,input,Search sessions...,1,K,Ctrl+K,pasa a Ctrl+K,—,Ctrl+K · Search sessions...
+V1-214,Barra izquierda,button,View options,1,4,navegación,se queda,—,navegación · View options
+V1-215,Barra izquierda,button,Add workspace,1,5,Configurar › Espacios,pasa a Configurar,SP_F25,Configurar › Espacios · Add workspace
+V1-216,Barra izquierda,treeitem,espacio,10,4,lista de espacios,se queda,Main,lista de espacios · espacio
+V1-217,Barra izquierda,button,Workspace actions (por espacio),10,2,menú ⋯ del espacio,se queda,—,menú ⋯ del espacio · Workspace actions (por espacio)
+V1-218,Barra izquierda,button,New session in (por espacio),10,2,menú ⋯ del espacio («Conversar aquí»),pasa al menú,N-03,menú ⋯ del espacio («Conversar aquí») · New session in (por espacio)
+V1-219,Barra izquierda,treeitem,sesión,4,K,Ctrl+K (sesiones),pasa a Ctrl+K,—,Ctrl+K (sesiones) · sesión
+V1-220,Barra izquierda,button,Session actions (por sesión),3,K,Ctrl+K (sesiones),pasa a Ctrl+K,—,Ctrl+K (sesiones) · Session actions (por sesión)
+V1-221,Barra izquierda,button,Sign out,1,4,navegación › menú de la cuenta (Salir),se queda,—,navegación › menú de la cuenta (Salir) · Sign out
+V1-222,Barra izquierda,button,Settings,1,4,«Configurar» (entrada única),se une (F1),—,«Configurar» (entrada única) · Settings
+V1-223,Settings,button,General,1,5,Configurar › General,pasa a Configurar (F1),—,Configurar › General · General
+V1-224,Settings,button,Models,1,5,Configurar › Modelos y costos,pasa a Configurar (F1),—,Configurar › Modelos y costos · Models
+V1-225,Settings,button,Plugins,1,5,Configurar › Modelos y costos,pasa a Configurar (F1),—,Configurar › Modelos y costos · Plugins
+V1-226,Settings,button,Agent presets,1,5,Configurar › Agentes y skills,pasa a Configurar (F1),—,Configurar › Agentes y skills · Agent presets
+V1-227,Settings,button,Language,1,5,Configurar › General,pasa a Configurar (F1),—,Configurar › General · Language
+V1-228,Settings,button,MCP servers,1,5,Configurar › Conexiones,pasa a Configurar (F1),—,Configurar › Conexiones · MCP servers
+V1-229,Settings,button,Close,1,5,Configurar › General,pasa a Configurar (F1),—,Configurar › General · Close
+V1-230,Settings,button,Permission: Full access,1,5,Configurar › General,pasa a Configurar (F1),—,Configurar › General · Permission: Full access
+V1-231,Settings,button,Tema Faber Warm,1,5,Configurar › Apariencia y lectura,pasa a Configurar (F1),—,Configurar › Apariencia y lectura · Tema Faber Warm
+V1-232,Settings,button,Tema Slate,1,5,Configurar › Apariencia y lectura,pasa a Configurar (F1),—,Configurar › Apariencia y lectura · Tema Slate
+V1-233,Settings,button,Tema Ink,1,5,Configurar › Apariencia y lectura,pasa a Configurar (F1),—,Configurar › Apariencia y lectura · Tema Ink
+V1-234,Settings,button,Tema Paper,1,5,Configurar › Apariencia y lectura,pasa a Configurar (F1),—,Configurar › Apariencia y lectura · Tema Paper
+V1-235,Settings,button,Tema Bond,1,5,Configurar › Apariencia y lectura,pasa a Configurar (F1),—,Configurar › Apariencia y lectura · Tema Bond
+V1-236,Settings,button,Increase font size,1,5,Configurar › Apariencia y lectura,pasa a Configurar (F1),—,Configurar › Apariencia y lectura · Increase font size
+V1-237,Settings,button,Decrease font size,1,5,Configurar › Apariencia y lectura,pasa a Configurar (F1),—,Configurar › Apariencia y lectura · Decrease font size
+V1-238,Settings,button,Conversation display: Compact,1,5,Configurar › General,pasa a Configurar (F1),—,Configurar › General · Conversation display: Compact
+V1-239,Settings,button,Send behavior while busy: Queue,1,5,Configurar › General,pasa a Configurar (F1),—,Configurar › General · Send behavior while busy: Queue

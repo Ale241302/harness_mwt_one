@@ -583,7 +583,9 @@ export class FaberLoomExecutions extends Service {
   async health(): Promise<FaberLoomHealth> {
     const ownerId = this.config.ownerId ?? ''
     const routines = await this.ctx.faberloomRoutines.listRoutines(ownerId)
-    const executions = await this.ctx.faberloomRoutines.listExecutions()
+    // A shadow run is an observation, not work the routine did; counting it in
+    // liveness would move the promotion evidence without a real run.
+    const executions = (await this.ctx.faberloomRoutines.listExecutions()).filter(execution => execution.shadow !== true)
     const rows = routines.map(routine => healthOf(routine, executions.filter(execution => execution.routineId === routine.id)))
     const sum = (pick: (row: RoutineHealth) => number): number => rows.reduce((total, row) => total + pick(row), 0)
     return {

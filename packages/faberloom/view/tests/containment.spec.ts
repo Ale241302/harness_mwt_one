@@ -40,10 +40,11 @@ function harness() {
 }
 
 describe('W1.3 containment', () => {
-  it('refuses to convert work into a routine and creates nothing', async () => {
+  it('converts work into an inactive draft and creates nothing that runs', async () => {
     const { view, routines } = harness()
-    await expect(view.createRoutineFromWork('procedimiento', 'Rutina nueva')).rejects.toThrow('bloqueado hasta E5')
-    expect(routines.createRoutine).not.toHaveBeenCalled()
+    vi.spyOn(view, 'overview').mockResolvedValue({} as never)
+    await view.createRoutineFromWork('procedimiento', 'Rutina nueva')
+    expect(routines.createRoutine).toHaveBeenCalledOnce()
     expect(routines.activateRoutine).not.toHaveBeenCalled()
   })
 

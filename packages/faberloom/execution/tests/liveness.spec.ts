@@ -265,6 +265,23 @@ describe('FaberLoomExecutions liveness', () => {
     expect(health.routines[0]).toMatchObject({ name: 'nunca', lastStatus: null, lastAt: null, runs: 0, retries: 0, deadlineAt: null })
   })
 
+  it('F8 — a shadow run never moves the health counter', async () => {
+    const { ctx, routines, dispatcher } = await harness()
+    routines.registerHandler('step', () => 'ok')
+    const routine = await routines.createRoutine(OWNER, {
+      name: 'sombra',
+      definition: { intent: '', triggers: [{ kind: 'manual' }], steps: [{ id: 's1', instruction: 'x', handler: 'step', effect: true }], expectedResult: '', permissions: [], failurePolicy: 'stop' },
+    })
+    await routines.activateRoutine(OWNER, routine.id)
+    await routines.startExecution({ routineId: routine.id, idempotencyKey: 'shadow-1', channel: 'manual', shadow: true })
+
+    expect((await dispatcher.health()).routines[0]?.runs).toBe(0)
+
+    await ctx.faberloomAccess.grant(OWNER, { action: 'mwt', context: String(routine.id) })
+    await routines.startExecution({ routineId: routine.id, idempotencyKey: 'real-1', channel: 'manual' })
+    expect((await dispatcher.health()).routines[0]?.runs).toBe(1)
+  })
+
   it('F8 — a metrics write failure is warned, not thrown', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'faberloom-metrics-bad-'))
     const blocker = join(dir, 'blocker')

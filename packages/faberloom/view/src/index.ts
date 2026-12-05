@@ -7343,7 +7343,7 @@ export class FaberLoomViewService extends TypertRemoteService {
       name: parsed.name.length > 0 ? parsed.name : title,
       ...spaceId === undefined || spaceId.length === 0 ? {} : { spaceId },
       definition: {
-        intent: parsed.intent,
+        intent: `correo:${uid} · ${parsed.intent}`,
         triggers: parsed.triggers,
         steps: parsed.steps,
         expectedResult: parsed.expectedResult,
@@ -7519,11 +7519,11 @@ export class FaberLoomViewService extends TypertRemoteService {
   }
 
   /**
-   * Create a routine from a confirmed proposal and activate it; the owner
-   * clicked the create action, so the routine should be usable immediately.
-   * @param _text - the procedure the conversation described.
-   * @param _name - display name for the routine.
-   * @param _spaceId - Space the routine belongs to; absent for the personal scope.
+   * Create an inactive draft from a confirmed proposal. The owner still
+   * reviews and activates it on the routine page; nothing runs here.
+   * @param text - the procedure the conversation described.
+   * @param name - display name for the routine.
+   * @param spaceId - Space the routine belongs to; absent for the personal scope.
    * @returns the refreshed overview.
    */
   @Remote('createRoutineFromWork')
@@ -9584,8 +9584,7 @@ export class FaberLoomViewService extends TypertRemoteService {
    * Test the saved draft without effects. The routine engine simulates the
    * declared steps; no handler, write, send, or notification runs.
    * @param id - routine id.
-   * @param cases - cases to simulate; one empty case when omitted.
-   * @returns the simulated runs and the comparable real executions.
+   * @returns the simulated run and the comparable real execution.
    */
   @Remote('testRoutineDraft')
   async testRoutineDraft(id: string): Promise<FaberLoomRoutineDraftTestRow> {
@@ -9764,6 +9763,7 @@ export class FaberLoomViewService extends TypertRemoteService {
       routineId: String(execution.routineId),
       routineName: names.get(String(execution.routineId)) ?? String(execution.routineId),
       routineVersion: execution.routineVersion,
+      shadow: execution.shadow === true,
       status: execution.status,
       waitingFor: execution.waitingFor,
       deadlineAt: execution.deadlineAt ?? null,

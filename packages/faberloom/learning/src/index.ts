@@ -1186,6 +1186,7 @@ export class FaberLoomMemory extends Service {
    * Read one stored certainty record without recomputing it.
    * @param ownerId - the owning identity.
    * @param proposalId - proposal to read.
+   * @param proposalVersion - version whose record is read; absent reads the proposal's latest.
    * @returns the record, or undefined.
    */
   async certaintyOf(
@@ -1206,6 +1207,7 @@ export class FaberLoomMemory extends Service {
    * @param value - percentage the person chose, 0..100.
    * @param reason - why the person moved it, or null.
    * @param by - identity that moved it.
+   * @param proposalVersion - version the adjustment belongs to; absent uses the latest.
    * @returns the record with both values.
    */
   async adjustCertainty(
@@ -1232,6 +1234,7 @@ export class FaberLoomMemory extends Service {
    * Remove one human adjustment, keeping the estimate and its history.
    * @param ownerId - the owning identity.
    * @param proposalId - proposal whose adjustment is removed.
+   * @param proposalVersion - version the adjustment belongs to; absent uses the latest.
    * @returns the record with the estimate only.
    */
   async clearCertaintyAdjustment(

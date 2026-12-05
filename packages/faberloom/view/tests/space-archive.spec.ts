@@ -88,6 +88,8 @@ describe('archiveSpaceEntries', () => {
 
     await expect(view.archiveSpaceEntries('sp1', ['.faberloom/harness.json']))
       .rejects.toThrow(/carpeta de servicio/u)
+    await expect(view.archiveSpaceEntries('sp1', ['.FABERLOOM/harness.json']))
+      .rejects.toThrow(/carpeta de servicio/u)
     await expect(view.archiveSpaceEntries('sp1', ['../fuera.md']))
       .rejects.toThrow(/fuera de la carpeta|ruta segura/u)
   })

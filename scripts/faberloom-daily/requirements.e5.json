@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "pending",
+  "revision": "057fbeb206498cd38b2e0d13bbbe2b0e71645d59",
   "entrega": "E5",
   "generated_from": [
     "PLAN_OLAS_v1.md §9.4 y §11",
@@ -28,7 +28,7 @@
       "fuente": "PLAN_ACORDADO.md F3.2",
       "obligacion": "Cada acción de la página reproduce el resultado y las denegaciones del servidor; cambiar el caso mientras está abierto invalida la aprobación",
       "propietario": "faberloom-learning",
-      "prueba": "packages/faberloom/view/tests/archive-not-delete.spec.ts",
+      "prueba": "packages/faberloom/view/tests/space-archive.spec.ts",
       "negativo": "una identidad sin autoridad no archiva ni mueve",
       "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W5/CLOSE_E5.md"
@@ -76,7 +76,7 @@
       "fuente": "PLAN_ACORDADO.md F4.1",
       "obligacion": "El dibujo sale de la definición y la versión; el mismo input da el mismo dibujo; una corrida vieja conserva su mapa; lo no instrumentado se declara ausente",
       "propietario": "faberloom-learning",
-      "prueba": "packages/client/ui-faberloom/tests/routine-drawing.spec.ts",
+      "prueba": "packages/client/ui-faberloom/tests/routine-drawing.client.spec.ts",
       "negativo": "una corrida de otra versión no se superpone",
       "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W5/CLOSE_E5.md"
@@ -88,7 +88,7 @@
       "fuente": "PLAN_ACORDADO.md F4.2",
       "obligacion": "Una llamada observada no declarada se marca con ejecución, paso y versión; la ausencia de instrumentación no produce «todo declarado»",
       "propietario": "faberloom-learning",
-      "prueba": "packages/client/ui-faberloom/tests/routine-drawing.spec.ts",
+      "prueba": "packages/client/ui-faberloom/tests/routine-drawing.client.spec.ts",
       "negativo": "sin corrida no se afirma que todo esté declarado",
       "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W5/CLOSE_E5.md"
@@ -136,7 +136,7 @@
       "fuente": "ANEXO_C_CASOS_v0.6.md CA-19; CA-35 tramo E5",
       "obligacion": "Los controles de la página alcanzan 44 px y el foco es visible; Configurar y la vuelta desde un caso conservan el estado recordado",
       "propietario": "faberloom-ui",
-      "prueba": "apps/web/tests/mesa-panel.e2e.ts",
+      "prueba": "packages/client/ui-faberloom/tests/registration.client.spec.tsx",
       "negativo": "un control por debajo de 44 px o sin foco visible falla",
       "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W5/CLOSE_E5.md"

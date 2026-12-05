@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /* oxlint-disable typescript/no-unsafe-assignment -- the spec injects framework-shaped service doubles through `as never`. */
 /** FaberLoom surface: identity tokens, brand name, real workspace reads, and panel switching. */
+import { readFileSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
@@ -928,6 +929,13 @@ describe('faberloom surface', () => {
     expect(await view.findByRole('button', { name: 'Marluvas' })).toBeTruthy()
   })
 
+  it('keeps the Space page controls at the 44px touch target with a visible focus', () => {
+    const css = readFileSync('packages/client/ui-faberloom/src/client/faberloom.module.css', 'utf8')
+    expect(css).toMatch(/\.tableroBtn\s*\{[^}]*min-height:\s*44px/u)
+    expect(css).toMatch(/\.tableroLinkBtn\s*\{[^}]*min-height:\s*44px/u)
+    expect(css).toMatch(/\.tableroLinkBtn:focus-visible/u)
+  })
+
   it('shows the nine Space sections with no filled button and one Configurar entry', async () => {
     const { runtime, view } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
@@ -1153,7 +1161,7 @@ describe('faberloom surface', () => {
   })
 
   it('archives a Space document from its row menu instead of deleting it', async () => {
-    const { runtime, spaceTree, archiveSpaceEntries, view } = await bench()
+    const { runtime, spaceTree, archiveSpaceEntries, restoreSpaceEntries, view } = await bench()
     spaceTree.mockResolvedValue({
       ok: true,
       value: {
@@ -1174,6 +1182,8 @@ describe('faberloom surface', () => {
     fireEvent.click(confirms[confirms.length - 1] as HTMLButtonElement)
 
     await waitFor(() => { expect(archiveSpaceEntries).toHaveBeenCalledWith('space-1', ['AGENTS.md']) })
+    fireEvent.click(await view.findByRole('button', { name: 'Restore archive' }))
+    await waitFor(() => { expect(restoreSpaceEntries).toHaveBeenCalledWith('space-1', 'batch', ['doc.md']) })
   })
 
   it('pages the routine table five rows at a time', async () => {

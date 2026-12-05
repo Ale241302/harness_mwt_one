@@ -2692,6 +2692,7 @@ export class FaberLoomBoard extends Service {
    * new one. The read is scoped to the actor by `list`, so the comparison only
    * counts what the person can open.
    * @param writer - the acting identity.
+   * @param options - Spaces the reader can still open; absent reads every Space.
    * @returns the three id lists, or an incomplete comparison when no visit exists.
    */
   async lastVisit(
@@ -2714,6 +2715,7 @@ export class FaberLoomBoard extends Service {
    * central board exposes a visit row. The limitation is recorded in the
    * package README.
    * @param writer - the acting identity.
+   * @param options - Spaces the reader can still open; absent reads every Space.
    * @returns what changed since the previous visit.
    */
   async markVisit(

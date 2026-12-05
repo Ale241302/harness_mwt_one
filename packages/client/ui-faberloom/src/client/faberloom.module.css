@@ -5636,7 +5636,7 @@ tr:hover .spaceOpenHint {
 }
 
 .tableroBtn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: 8px;
   border: 1px solid #4a443c;
@@ -5691,6 +5691,9 @@ tr:hover .spaceOpenHint {
 }
 
 .tableroLinkBtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
@@ -5700,6 +5703,11 @@ tr:hover .spaceOpenHint {
   text-underline-offset: 3px;
   cursor: pointer;
   align-self: flex-start;
+}
+
+.tableroLinkBtn:focus-visible {
+  outline: 2px solid #e8833a;
+  outline-offset: 2px;
 }
 
 .tableroLinkBtn:hover {

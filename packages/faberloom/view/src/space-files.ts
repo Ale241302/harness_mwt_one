@@ -218,13 +218,18 @@ export async function archiveSpaceEntries(
   const archived: string[] = []
   for (const path of paths) {
     const relativePath = plainRelativePath(path)
-    if (relativePath === '.faberloom' || relativePath.startsWith('.faberloom/')) {
+    // Windows and macOS compare paths without case; `.FABERLOOM` is the same
+    // service folder as `.faberloom` there.
+    const lowerPath = relativePath.toLowerCase()
+    if (lowerPath === '.faberloom' || lowerPath.startsWith('.faberloom/')) {
       throw new Error('faberloom: no se puede archivar la carpeta de servicio del espacio')
     }
     const source = resolveSpacePath(root, relativePath)
     await assertSpaceRealPath(root, source)
     const destination = resolveSpacePath(root, `${SPACE_ARCHIVE_DIR}/${archiveId}/${relativePath}`)
+    await assertNoLinkedAncestor(root, destination)
     await mkdir(dirname(destination), { recursive: true })
+    await assertSpaceParentRealPath(root, destination)
     await rename(source, destination)
     archived.push(relativePath)
   }
@@ -253,7 +258,9 @@ export async function restoreSpaceEntries(
     const destination = resolveSpacePath(root, relativePath)
     await assertSpaceRealPath(root, source)
     if (existsSync(destination)) throw new Error(`faberloom: '${relativePath}' ya existe; no se reemplaza`)
+    await assertNoLinkedAncestor(root, destination)
     await mkdir(dirname(destination), { recursive: true })
+    await assertSpaceParentRealPath(root, destination)
     await rename(source, destination)
     restored.push(relativePath)
   }

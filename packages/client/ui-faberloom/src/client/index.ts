@@ -785,7 +785,7 @@ function registerSurface(ctx: ClientContext): void {
       boardSignatureStatus: actionType => viewRemote().boardSignatureStatus(actionType),
       boardSignatureIssue: input => viewRemote().boardSignatureIssue(input),
       boardSignatureRevoke: signatureId => viewRemote().boardSignatureRevoke(signatureId),
-      createRoutine: (name, spaceId) => { write(() => viewRemote().createRoutine(name, name, spaceId ?? undefined)) },
+      createRoutine: (name, spaceId, source) => { write(() => viewRemote().createRoutine(name, source ?? name, spaceId ?? undefined)) },
       setRoutineActive: (id, active) => write(() => viewRemote().setRoutineActive(id, active)),
       remember: (text, spaceId) => { write(() => viewRemote().remember(text, spaceId ?? undefined)) },
       spaceMemory: spaceId => viewRemote().spaceMemory(spaceId),

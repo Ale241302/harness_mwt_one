@@ -500,7 +500,7 @@ export interface FaberloomPanelInjected {
   /** Revoke one CEO signature. */
   boardSignatureRevoke: (signatureId: string) => Promise<Result<readonly FaberLoomSignatureRow[]>>
   /** Create a draft routine, optionally scoped to a Space. */
-  createRoutine: (name: string, spaceId: string | null) => void
+  createRoutine: (name: string, spaceId: string | null, source?: string) => void
   /** Activate or pause one routine. */
   setRoutineActive: (id: string, active: boolean) => Promise<Result<FaberLoomOverview>>
   /** Remember one statement, attached to a space or to no space. */
@@ -1868,7 +1868,7 @@ function matchesSpaceMailText(
 function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const {
     t, spaceDetail, spaceTree, openSpaceFile, readSpaceFile, renameSpaceEntry, archiveSpaceEntries,
-    moveSpaceEntry, openSpaceChat,
+    restoreSpaceEntries, moveSpaceEntry, openSpaceChat,
     saveSpace, deleteSpace, createSpace, spaceWorkspace, sessionsShare, setSpacePermissions, workflows,
     spaceMemory, emailDrafts, emailInbox, emailRead, emailAttachment, emailImage, emailMarkSeen, emailTrash,
     openMailChat, openDraftChat, openEmail, executions, spaceAutonomy, spaceAutonomyUsage, routineDetail, costs,
@@ -1923,6 +1923,9 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
       case 'settings':
       case 'permissions':
         setConfigure(true)
+        window.setTimeout(() => {
+          document.getElementById(kind === 'settings' ? 'ajustes' : 'permisos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }, 0)
         break
       case 'mail':
         openEmail?.()
@@ -1989,6 +1992,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   // Configurar is the one place that owns this Space's settings and permissions;
   // the tablero reads them and links here instead of editing them in place (D8).
   const [configure, setConfigure] = useState(false)
+  const [lastArchive, setLastArchive] = useState<{ readonly archiveId: string; readonly paths: readonly string[] } | null>(null)
   // The first approval-ready pieces of this Space, read only to show which
   // controls their artifact type declares; the Mesa owns the decision itself.
   const [controlChecks, setControlChecks] = useState<readonly { title: string; declared: readonly string[] }[]>([])
@@ -2137,7 +2141,8 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const scopedRuns = useMemo(() => {
     if (runs.kind !== 'ready') return []
     const ids = new Set(scopedRoutines.map(routine => routine.id))
-    return runs.value.filter(run => ids.has(run.routineId))
+    // A shadow observation never advances the measured promotion counter.
+    return runs.value.filter(run => ids.has(run.routineId) && run.shadow !== true)
   }, [runs, scopedRoutines])
   // Autonomy levels the engine holds for this Space's units, read from the
   // service that promotes and suspends them instead of from a decoration.
@@ -2461,6 +2466,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
         if (!result.ok) { setMessage(result.error.message); return }
         setRemoving(null)
         setSelected(null)
+        setLastArchive({ archiveId: result.value.archiveId, paths: result.value.archived })
         setReload(current => current + 1)
         setNotice(t('spaces.home.archive'))
       })
@@ -2979,6 +2985,12 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   // instead of rendering as an empty list.
   const spaceDetailValue = detail.kind === 'ready' ? detail.value : undefined
   const executionRows = runs.kind === 'ready' ? runs.value : undefined
+  /** The read line every summary card carries: source, coverage, and read date. */
+  const cardSource = (source: string, coverage: string): ReactNode => (
+    <div className={styles.tableroWhy}>
+      {t('spaces.home.cardSource', { source, coverage, date: new Date().toLocaleDateString() })}
+    </div>
+  )
 
   return (
     <section className={styles.screen}>
@@ -3024,7 +3036,23 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
         </header>
 
         <Feedback t={t} message={message} />
-        {notice === null ? null : <p className={styles.treeNotice} role="status">{notice}</p>}
+        {notice === null ? null : (
+          <div className={styles.tableroBtns}>
+            <p className={styles.treeNotice} role="status">{notice}</p>
+            {lastArchive === null ? null : (
+              <button className={styles.tableroBtn} type="button" onClick={() => {
+                const batch = lastArchive
+                setMessage(null)
+                void restoreSpaceEntries(spaceId, batch.archiveId, batch.paths).then((result) => {
+                  if (!result.ok) { setMessage(result.error.message); return }
+                  setLastArchive(null)
+                  setNotice(null)
+                  setReload(current => current + 1)
+                }).catch((cause: unknown) => { setMessage(String(cause)) })
+              }}>{t('spaces.home.restoreArchive')}</button>
+            )}
+          </div>
+        )}
 
         {configure
           ? null
@@ -3245,7 +3273,9 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   : (() => {
                     const detailRow = routineDetails[featuredRoutine.id]
                     if (detailRow === undefined) return <p className={styles.tableroSub}>{t('spaces.home.flowNoSteps')}</p>
-                    const run = executionRows?.find(row => row.routineId === featuredRoutine.id)
+                    const run = executionRows
+                      ?.filter(row => row.routineId === featuredRoutine.id && row.routineVersion === detailRow.version && row.shadow !== true)
+                      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0]
                     const drawing = routineDrawing(
                       {
                         id: featuredRoutine.id,
@@ -3302,6 +3332,13 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   })()}
               </section>
             </div>
+          )}
+
+        {configure
+          ? null
+          : cardSource(
+            spaceTitle,
+            `${String(scopedRoutines.length)} ${t('spaces.home.routinesTitle')} · ${String(files.length)} ${t('spaces.home.docsCardTitle')} · ${String(memoryRows.length)} ${t('spaces.home.rulesTitle')}`,
           )}
 
         {configure ? (<>
@@ -11011,7 +11048,7 @@ function ProposalCard(props: {
         pauseRoutine: (routineId) => { setRoutineActive(routineId, false) },
         remind: (preset) => { openReminder(row, preset) },
         toRoutine: () => {
-          createRoutine(row.title, row.spaceId)
+          createRoutine(row.title, row.spaceId, `tablero:${row.id}`)
           openSurface?.('routines')
         },
       }, known === undefined ? undefined : {
@@ -12780,6 +12817,7 @@ function routinesScreen() {
       })
         .then((result) => {
           if (!result.ok) { setMessage(result.error.message); return }
+          setDraftReport(null)
           setReload(current => current + 1)
           setMessage(t('routines.draftSaved'))
         })
@@ -12886,7 +12924,7 @@ function routinesScreen() {
                               <span className={styles.tableroWhy}>{t('routines.testHash', { hash: draft.value.hash.slice(0, 12) })}</span>
                             </div>
                             <p className={styles.tableroSub}>{t('routines.draftHint')}</p>
-                            {draftReport === null ? null : (
+                            {draftReport === null || draftReport.hash !== draft.value.hash ? null : (
                               <div data-routine-test>
                                 <strong>{t('routines.testTitle')}</strong>
                                 {draftReport.cases.map((entry, index) => (
@@ -15801,7 +15839,7 @@ interface FileGroup {
 /** Files: a Space's folder grouped by the Session that wrote each file, or as a plain tree. */
 function filesScreen() {
   return function FaberloomFiles(props: ScreenProps) {
-    const { t, spaceTree, openSpaceFile, renameSpaceEntry, deleteSpaceEntries, createSpaceFromFolder, useSessions, useWorkspaces } = props
+    const { t, spaceTree, openSpaceFile, renameSpaceEntry, archiveSpaceEntries, createSpaceFromFolder, useSessions, useWorkspaces } = props
     const { overview } = useOverview(props)
     const sessionsById = useSessions(state => state.byId)
     const sessions = useMemo(() => Object.values(sessionsById), [sessionsById])
@@ -16048,7 +16086,7 @@ function filesScreen() {
     const submitDelete = (): void => {
       if (removing === null) return
       const groups = removing
-      void Promise.all(groups.map(group => deleteSpaceEntries(group.spaceId, group.paths)))
+      void Promise.all(groups.map(group => archiveSpaceEntries(group.spaceId, group.paths)))
         .then((results) => {
           const failed = results.find(result => !result.ok)
           if (failed !== undefined) {
@@ -16247,7 +16285,7 @@ function filesScreen() {
                 {t('spaces.convertFolder')}
               </button>
             )}
-            <button type="button" className={styles.ghost} onClick={beginDelete}>{t('panel.files.delete')}</button>
+            <button type="button" className={styles.ghost} onClick={beginDelete}>{t('spaces.home.archive')}</button>
             <button type="button" className={styles.ghost} onClick={() => { setSelected(new Set()) }}>{t('panel.files.clearSelection')}</button>
           </div>
         )}
@@ -16285,16 +16323,16 @@ function filesScreen() {
         <Modal
           open={removing !== null}
           onClose={() => { setRemoving(null) }}
-          title={t('panel.files.deleteTitle')}
+          title={t('spaces.home.archiveTitle')}
           closeLabel={t('action.close')}
           footer={(
             <>
               <button className={styles.ghost} type="button" onClick={() => { setRemoving(null) }}>{t('action.cancel')}</button>
-              <button className={styles.primary} type="button" onClick={submitDelete}>{t('panel.files.delete')}</button>
+              <button className={styles.tableroBtn} type="button" onClick={submitDelete}>{t('spaces.home.archive')}</button>
             </>
           )}
         >
-          <p>{removing?.reduce((total, group) => total + group.paths.length, 0) ?? 0} · {t('panel.files.deleteQuestion')}</p>
+          <p>{removing?.reduce((total, group) => total + group.paths.length, 0) ?? 0} · {t('spaces.home.archiveQuestion')}</p>
         </Modal>
       </Screen>
     )
