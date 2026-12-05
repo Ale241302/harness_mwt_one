@@ -4026,6 +4026,32 @@
   flex-wrap: wrap;
 }
 
+.mesaArchivedList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mesaArchivedRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.mesaArchivedBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .linkButton {
   padding: 0;
   border: 0;

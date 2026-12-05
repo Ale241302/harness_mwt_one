@@ -10,6 +10,30 @@
   ],
   "requirements": [
     {
+      "id": "F08",
+      "entrega": "E3",
+      "ola": "W3.2",
+      "fuente": "PLAN_OLAS_v1.md §6.3 y §9.2; FICHAS_E3/F08-archivar.md; W3.2",
+      "obligacion": "«Archivados» lista lo archivado y lo reabre sin borrar; la vista vacía dice que no hay nada y el menú del elemento ofrece Archivar",
+      "propietario": "faberloom-ui",
+      "prueba": "packages/client/ui-faberloom/tests/registration.client.spec.tsx",
+      "negativo": "reabrir quita la fila de la lista y devuelve el pedido a la Mesa; una lista vacía muestra el estado vacío y no una tabla con encabezados",
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.2.md"
+    },
+    {
+      "id": "CA-06",
+      "entrega": "E3",
+      "ola": "W3.4",
+      "fuente": "ANEXO_C_CASOS_v0.6.md · CA-06; PLAN_OLAS_v1.md §11; V3_09 · avisos por estado",
+      "obligacion": "Corregir una falla en un gesto: el aviso de rutina ofrece Pausar y Ver dónde falla, la rutina en pausa se lee «En pausa» con Reactivar, y el estado bloqueado conserva candado y motivo sin abrir nada",
+      "propietario": "faberloom-ui",
+      "prueba": "packages/client/ui-faberloom/tests/registration.client.spec.tsx",
+      "negativo": "una rutina activa no ofrece Reactivar y una pausada no ofrece Pausar; Pausar y Ver dónde falla navegan a la rutina y nunca ejecutan un efecto (notices-v3.client.spec.tsx)",
+      "estado": "demostrada",
+      "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.4-ui.md"
+    },
+    {
       "id": "M02",
       "entrega": "E4",
       "ola": "W4.2",
@@ -419,8 +443,8 @@
     },
     {
       "id": "CA-14",
-      "entrega": "E3",
-      "ola": "W3.3",
+      "entrega": "E5",
+      "ola": "W5.4",
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Ctrl+K alcanza cada capacidad de INVENTARIO_V1 con destino Ctrl+K, solo con acceso",
       "propietario": "faberloom-mail",
@@ -431,8 +455,8 @@
     },
     {
       "id": "CA-34",
-      "entrega": "E3",
-      "ola": "W3.4",
+      "entrega": "E6",
+      "ola": "W6.1",
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Los avisos B3 completos muestran solo acciones válidas y no compiten con las tarjetas",
       "propietario": "faberloom-ui",
@@ -527,8 +551,8 @@
     },
     {
       "id": "CA-30",
-      "entrega": "E3",
-      "ola": "W3.5",
+      "entrega": "E7",
+      "ola": "W7.2",
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "En teléfono la barra fija se despliega con efectos, destinatarios y si se deshace",
       "propietario": "faberloom-ui",
@@ -551,12 +575,12 @@
     },
     {
       "id": "F07",
-      "entrega": "E3",
-      "ola": "W3.6",
+      "entrega": "E6",
+      "ola": "W6.1",
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Mover de espacio, o bloqueado con dueño hasta E6",
       "propietario": "faberloom-mail",
-      "prueba": "packages/faberloom/view/tests/move-space-v3.spec.ts",
+      "prueba": "sin prueba en E3: el movimiento entre espacios se construye en E6 · W6.1",
       "negativo": "un movimiento sin autoridad de origen y destino falla",
       "estado": "no-comprobada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6.md"
@@ -587,12 +611,12 @@
     },
     {
       "id": "F26",
-      "entrega": "E3",
-      "ola": "W3.6",
+      "entrega": "E7",
+      "ola": "W7.2",
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Memoria: no aplica o retirar uso, o bloqueado con dueño hasta E7",
       "propietario": "faberloom-learning",
-      "prueba": "packages/faberloom/learning/tests/memory-use-v3.spec.ts",
+      "prueba": "sin prueba en E3: el archivo de memoria se construye en E7 · W7.2",
       "negativo": "una memoria retirada que siga en uso falla",
       "estado": "no-comprobada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6.md"
@@ -611,12 +635,12 @@
     },
     {
       "id": "N1",
-      "entrega": "E3",
-      "ola": "W3.6",
+      "entrega": "E5",
+      "ola": "W5.3",
       "fuente": "PLAN_OLAS_v1.md §9.2 y §11; ESPEC_MESA_ACORDADA.md §13",
       "obligacion": "Correr una rutina a mano, o bloqueado con dueño hasta E5",
       "propietario": "faberloom-learning",
-      "prueba": "packages/faberloom/routines/tests/manual-run-v3.spec.ts",
+      "prueba": "sin prueba en E3: la corrida manual con versión se construye en E5 · W5.3",
       "negativo": "una corrida manual sin la capacidad del motor falla",
       "estado": "no-comprobada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W3/W3.6.md"

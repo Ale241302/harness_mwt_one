@@ -38,6 +38,8 @@ export interface FaberLoomNoticeBanner {
   readonly where: string
   /** Exactly the actions valid in this state. */
   readonly actions: readonly FaberLoomNoticeBannerAction[]
+  /** Board item a case-shaped action focuses, or null when it names none. */
+  readonly itemId?: string | null
 }
 
 /** One row of the flat reassign menu (B11). */
@@ -392,6 +394,8 @@ export interface FaberLoomBoardRow {
    * instead of naming one. Absent reads as confirmed (W1.6).
    */
   readonly spacePending?: boolean
+  /** When the item was archived, or null while it stays on the Mesa. */
+  readonly archivedAt?: string | null
 }
 
 /** Channel a Mesa item cites as its source. */

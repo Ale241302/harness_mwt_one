@@ -2096,6 +2096,7 @@ export class FaberLoomViewService extends TypertRemoteService {
       hasDraft: false,
       origin: boardOrigin(item.evidence ?? []),
       spacePending: spacePendingOf(item),
+      archivedAt: item.archivedAt,
       priority: this.priorityRowOf(item),
     }
   }
@@ -9788,6 +9789,7 @@ export class FaberLoomViewService extends TypertRemoteService {
         icon: banner.icon,
         text: banner.text,
         where: banner.where,
+        itemId: banner.itemId,
         actions: banner.actions.map(action => ({
           id: action.id,
           label: action.label,

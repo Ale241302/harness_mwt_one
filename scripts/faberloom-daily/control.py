@@ -111,6 +111,12 @@ def revisar(
         elif estado == "no-comprobada":
             if rid not in nombrados:
                 defectos.append(Defecto("CA-08", f"{rid}: excepción heredada, no figura en el inventario de aplicabilidad"))
+            # A row that names a test path must name one that exists. The only
+            # accepted alternative is the explicit placeholder, so a promise can
+            # never pass as a proof.
+            prueba = requisito.get("prueba", "").strip()
+            if not prueba.startswith("sin prueba en E3") and not (raiz / prueba).exists():
+                defectos.append(Defecto("CA-02", f"{rid}: la prueba declarada no existe"))
         elif estado == "no-aplicable":
             defectos.append(Defecto("CA-08", f"{rid}: no-aplicable declarado sin las cuatro piezas"))
 

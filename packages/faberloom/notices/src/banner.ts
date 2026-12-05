@@ -99,6 +99,8 @@ export interface NoticeBannerSource {
   readonly body: string
   /** ISO-8601 instant the state resolved, or null while it applies. */
   readonly resolvedAt?: string | null
+  /** Board item the notice is about, when the notice names one. */
+  readonly itemId?: string | null
 }
 
 /** The banner one notice renders. */
@@ -113,6 +115,8 @@ export interface NoticeBanner {
   readonly where: string
   /** Exactly the actions valid in this state, in display order. */
   readonly actions: readonly NoticeBannerAction[]
+  /** Board item a case-shaped action focuses, or null when it names none. */
+  readonly itemId: string | null
 }
 
 /** One action definition in the catalog. */
@@ -322,6 +326,7 @@ export function noticeBannerFor(notice: NoticeBannerSource): NoticeBanner | null
     icon: definition.icon,
     text: notice.title,
     where: notice.body,
+    itemId: notice.itemId ?? null,
     actions: definition.actions.map(action => ({
       id: action.id,
       label: action.label,

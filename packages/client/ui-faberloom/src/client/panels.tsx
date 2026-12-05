@@ -311,6 +311,10 @@ export interface FaberloomPanelInjected {
   boardMarkVisit: () => Promise<Result<FaberLoomSinceLastVisit>>
   /** Open one of the three visit lists, already scoped to the reader's Spaces. */
   boardVisitList: (kind: 'new' | 'resolved' | 'priority') => Promise<Result<readonly FaberLoomBoardRow[]>>
+  /** Read the archived items this reader can reopen (F08). */
+  boardArchivedItems: () => Promise<Result<readonly FaberLoomBoardRow[]>>
+  /** Put one archived item back on the Mesa. */
+  boardRestoreItem: (itemId: string) => Promise<Result<readonly FaberLoomBoardRow[]>>
   /** Assign the catalog agent responsible for one item. */
   boardAssignAgent: (
     id: string,
@@ -8650,6 +8654,7 @@ function ProposalCard(props: {
     const {
       t, boardDetail, caseP13, boardRouteInstruction, boardClassify, boardAccounts, boardAssignAgent, boardArtifactUrl,
       boardSetSeverity, boardSetPriorityAdjustment, boardLastVisit, boardMarkVisit, boardVisitList,
+      boardArchivedItems, boardRestoreItem,
       boardSaveEdits, boardApprove, boardApproveWithEdits,
       boardDiscard, boardResolveCandidate, boardAssignWorkspace, boardTakeDraft, boardRevalidate,
       boardSaveDraft, openTaskChat, goToWorkspace, openTaskEntry, openEmail, createSpace,
@@ -8707,6 +8712,9 @@ function ProposalCard(props: {
       readonly kind: 'new' | 'resolved' | 'priority'
       readonly rows: readonly FaberLoomBoardRow[]
     } | null>(null)
+    // The archived list is its own read: the Mesa never mixes hidden work into
+    // the queue, and the recovery list only loads when its view is in force.
+    const [archived, setArchived] = useState<readonly FaberLoomBoardRow[] | null>(null)
     const visitClose = useRef<(() => void) | null>(null)
     // Whether the next agent assignment also records the account rule (O5-02C).
     const [assignRemember, setAssignRemember] = useState(false)
@@ -8765,6 +8773,28 @@ function ProposalCard(props: {
       if (!result.ok) { setMessage(result.error.message); return }
       setVisitList({ kind, rows: result.value })
       await new Promise<void>((resolve) => { visitClose.current = resolve })
+    }
+    // The archived view reads the recovery list on its own channel, so the
+    // queue's read never has to ask for hidden work (F08).
+    useEffect(() => {
+      if (view !== 'archivados') return
+      let live = true
+      void boardArchivedItems().then((result) => {
+        if (!live) return
+        if (result.ok) setArchived(result.value)
+        else setMessage(result.error.message)
+      })
+      return () => { live = false }
+    }, [view, tick])
+    /** Put one archived item back on the Mesa and drop it from the list. */
+    const restoreArchived = (row: FaberLoomBoardRow): void => {
+      setMessage(null)
+      void boardRestoreItem(row.id).then((result) => {
+        if (!result.ok) { setMessage(result.error.message); return }
+        setArchived(rows => rows === null ? null : rows.filter(entry => entry.id !== row.id))
+        setMessage(t('mesa.archived.restored', { title: row.title }))
+        setTick(count => count + 1)
+      })
     }
     // Items Saltar and ArrowRight left behind in this round. Skipping never
     // reorders the queue, it only moves the reader on (G7).
@@ -11884,10 +11914,17 @@ function ProposalCard(props: {
       <V3NoticeBanners
         banners={openNotices}
         labels={noticeLabels}
-        onChoose={(_banner, action, route) => {
+        onChoose={(banner, action, route) => {
           // The space-less notice opens the confirmation list with the rows the
           // board returned; every other action only moves the reader (F18).
           if (action.id === 'confirm-spaces') { openSpaceLess(); return }
+          // A notice that names the item opens that case, so "Lleva a Decidir"
+          // lands on the decision instead of the top of the Mesa (CA-34).
+          if (route.surface === 'case' && banner.itemId !== null && banner.itemId !== undefined) {
+            openCase(banner.itemId, route.decision ? 'decide' : 'case')
+            setTick(count => count + 1)
+            return
+          }
           followNotice(route)
         }}
       />
@@ -11949,7 +11986,34 @@ function ProposalCard(props: {
                   {list}
                 </div>
               )
-              : <StateBlock kind="empty" title={t('mesa.view.notBuilt')} />
+              : view === 'archivados'
+                ? (archived === null
+                  ? <StateBlock kind="loading" title={t('state.loading')} />
+                  : archived.length === 0
+                    ? <StateBlock kind="empty" title={t('mesa.archived.empty')} text={t('mesa.archived.emptyText')} />
+                    : (
+                      <div className={styles.mesaRail} ref={cardRef}>
+                        <ul className={styles.mesaArchivedList} aria-label={t('mesa.view.archivados')}>
+                          {archived.map(row => (
+                            <li key={row.id} className={styles.mesaArchivedRow}>
+                              <div className={styles.mesaArchivedBody}>
+                                <span className={styles.cellName}>{row.title}</span>
+                                <span className={styles.mesaQueueMeta}>
+                                  {`${row.accountRef ?? t('mesa.none')} · ${row.spaceId === null ? t('mesa.noSpace') : spaceName(row.spaceId)}`}
+                                  {row.archivedAt === null || row.archivedAt === undefined
+                                    ? null
+                                    : ` · ${t('mesa.archived.since', { date: dayOf(row.archivedAt) })}`}
+                                </span>
+                              </div>
+                              <button className={styles.secondary} type="button" onClick={() => { restoreArchived(row) }}>
+                                {t('mesa.archived.restore')}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))
+                : null
 
     return (
       <Screen title={t('panel.board.title')} subtitle={t('panel.board.intro')} trailing={tabs}>
@@ -12021,6 +12085,13 @@ function ProposalCard(props: {
 }
 
 /** Rutinas: routines with the full definition editor. */
+function routineStatusKey(status: string): FaberloomKey {
+  if (status === 'active') return 'routines.status.active'
+  if (status === 'paused') return 'routines.status.paused'
+  if (status === 'draft') return 'routines.status.draft'
+  return 'routines.status.unknown'
+}
+
 function routinesScreen() {
   return function FaberloomRoutines(props: ScreenProps) {
     const {
@@ -12147,7 +12218,7 @@ function routinesScreen() {
           <DataTable columns={columns} rows={rows} selectedId={selected} onSelect={(id) => { setDrafting(false); setSelected(id) }}
             emptyTitle={t('state.empty.title')} emptyText={t('state.empty.text')} labels={tableLabels(t)} />
           <Inspector title={drafting ? t('routines.newTitle') : detail.kind === 'ready' && detail.value !== undefined ? detail.value.name : t('routines.detail')}
-            status={drafting || chosen === null ? undefined : <Chip>{chosen.status}</Chip>}
+            status={drafting || chosen === null ? undefined : <Chip>{t(routineStatusKey(chosen.status))}</Chip>}
             footer={selected === null && !drafting ? undefined : (
               <>
                 <span className={styles.tools}>
@@ -12167,8 +12238,11 @@ function routinesScreen() {
                           if (selected !== null) setRoutineVisibility(selected, chosen?.visibility === 'private' ? 'shared' : 'private')
                         }}>{chosen?.visibility === 'private' ? t('action.makeShared') : t('action.makePrivate')}</button>
                       ) : null}
-                      <button className={styles.primary} type="button" onClick={() => { if (selected !== null) setRoutineActive(selected, true) }}>{t('action.activate')}</button>
-                      <button className={styles.secondary} type="button" onClick={() => { if (selected !== null) setRoutineActive(selected, false) }}>{t('action.pause')}</button>
+                      {chosen?.status === 'active' ? (
+                        <button className={styles.secondary} type="button" onClick={() => { if (selected !== null) setRoutineActive(selected, false) }}>{t('action.pause')}</button>
+                      ) : (
+                        <button className={styles.primary} type="button" onClick={() => { if (selected !== null) setRoutineActive(selected, true) }}>{t(chosen?.status === 'paused' ? 'action.resume' : 'action.activate')}</button>
+                      )}
                       <button className={styles.primary} type="button" onClick={() => { if (selected !== null) applyRun(startRoutine(selected)) }}>{t('routines.start')}</button>
                       <button className={styles.secondary} type="button" onClick={() => { if (selected !== null) applyRun(tickRoutine(selected)) }}>{t('routines.tick')}</button>
                     </>

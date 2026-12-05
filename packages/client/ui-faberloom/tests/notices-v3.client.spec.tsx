@@ -250,6 +250,17 @@ describe('aviso por estado · V3_09', () => {
     expect(onChoose).toHaveBeenCalledTimes(1)
   })
 
+  it('routes a routine failure to the routine surface and never to an effect', () => {
+    const repeat = CATALOG.find(fixture => fixture.state === 'routine-repeat') as BannerFixture
+    const actions = bannerOf(repeat).actions
+    // CA-06: Pausar and Ver dónde falla cost one gesture and both land on the
+    // routine; neither carries an approval, a send, or an execution.
+    expect(actions.map(action => noticeRouteOf(action))).toEqual([
+      { kind: 'navigate', surface: 'routine', decision: false },
+      { kind: 'navigate', surface: 'routine', decision: false },
+    ])
+  })
+
   it('fills only the first [F] action, and none where the brief marks none', () => {
     for (const fixture of CATALOG) {
       const { unmount } = render(renderStrip([bannerOf(fixture)]))

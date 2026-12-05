@@ -238,6 +238,18 @@ async function bench(
     value: { at: '2026-11-26T18:10:00.000Z', complete: true, newIds: [], resolvedIds: [], priorityChangedIds: [], counts: { new: 0, resolved: 0, priority: 0 } },
   }))
   const boardVisitList = vi.fn(async (): Promise<unknown> => ({ ok: true, value: [] }))
+  const ARCHIVED_ROW = {
+    ...OVERVIEW.board[0], id: 'item-archived', title: 'Pedido archivado',
+    archivedAt: '2026-11-20T10:00:00.000Z',
+  }
+  // Reopening an item removes it from the recovery list, as the board's next
+  // read answers; a static list would let a restored row reappear.
+  let restored = false
+  const boardArchivedItems = vi.fn(async (): Promise<unknown> => ({ ok: true, value: restored ? [] : [ARCHIVED_ROW] }))
+  const boardRestoreItem = vi.fn(async (): Promise<unknown> => {
+    restored = true
+    return { ok: true, value: OVERVIEW.board }
+  })
   const boardSaveEdits = vi.fn(async (): Promise<unknown> => ({
     ok: true, value: { detail: null, correctionError: null },
   }))
@@ -459,6 +471,7 @@ async function bench(
     noticeBanners, boardReassignMenu, boardReassignTaskAgent,
     boardArtifactUrl, setBoardRoutine, prepareHarness,
     boardSetSeverity, boardSetPriorityAdjustment, boardLastVisit, boardMarkVisit, boardVisitList,
+    boardArchivedItems, boardRestoreItem,
     boardSaveEdits, boardApprove, boardApproveWithEdits, boardDiscard, boardResolveCandidate,
     boardAssignWorkspace, boardEvents, boardGetDraft, boardSaveDraft, boardTakeDraft, boardDiscardDraft, boardRevalidate,
     boardSetReminder, boardSpaceLessRows, boardAssignWorkspaceBatch, boardReviewTogether, boardDecideReviewRow,
@@ -593,6 +606,7 @@ async function bench(
     noticeBanners, boardReassignMenu, boardReassignTaskAgent,
     boardTakeDraft, boardRevalidate, boardApprove, boardApproveWithEdits,
     boardSetSeverity, boardSetPriorityAdjustment, boardLastVisit, boardMarkVisit, boardVisitList,
+    boardArchivedItems, boardRestoreItem,
     boardSaveDraft, boardAssignWorkspace, boardDiscard, boardResolveCandidate,
     boardSetReminder, boardSpaceLessRows, boardAssignWorkspaceBatch, boardReviewTogether, boardDecideReviewRow,
     boardIteration, boardIterationContext, boardIterationStart, boardIterationSaveDraft, boardIterationApply,
@@ -2025,6 +2039,32 @@ describe('faberloom surface', () => {
       { id: 'item-9', spaceId: 'space-1', expectedVersion: 4 },
     ])
     expect(await within(list).findByText(faberloomEn['w36.spaces.result.applied'])).toBeTruthy()
+  })
+
+  it('opens the case a notice names, on its Decidir surface', async () => {
+    const { runtime, view, noticeBanners, boardDetail } = await bench()
+    noticeBanners.mockResolvedValue({
+      ok: true,
+      value: [{
+        state: 'send-unverified',
+        icon: 'verify',
+        text: 'El servidor no confirmó el envío a Calzados Serra Alta · PF 7521-2026',
+        where: 'Caso y Mesa · el plazo de cancelar sigue abierto',
+        itemId: 'item-1',
+        actions: [{
+          id: 'verify-sent',
+          label: 'Verificar si se envió',
+          filled: true,
+          blocked: null,
+          destination: { kind: 'navigate', to: 'case' },
+        }],
+      }],
+    })
+    boardDetail.mockResolvedValue({ ok: true, value: DETAIL } as never)
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    fireEvent.click(await view.findByRole('button', { name: 'Verificar si se envió' }))
+    await view.findByRole('button', { name: faberloomEn['mesa.backToQueue'] })
+    expect(boardDetail).toHaveBeenCalledWith('item-1')
   })
 
   it('names the channel an item arrived through instead of an uninformative account', async () => {
@@ -3599,6 +3639,23 @@ describe('faberloom panel editors', () => {
   })
 })
 
+describe('faberloom archived view · F08', () => {
+  it('lists the archived items and reopens one from the list', async () => {
+    const { runtime, view, boardRestoreItem } = await bench()
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await view.findByText('Preparar proforma')
+    chooseView(view, faberloomEn['mesa.view.archivados'])
+    const list = await view.findByRole('list', { name: faberloomEn['mesa.view.archivados'] })
+    expect(within(list).getByText('Pedido archivado')).toBeTruthy()
+    expect(within(list).getByText(/Archived on/u)).toBeTruthy()
+    fireEvent.click(within(list).getByRole('button', { name: faberloomEn['mesa.archived.restore'] }))
+    await waitFor(() => { expect(boardRestoreItem).toHaveBeenCalledWith('item-archived') })
+    await waitFor(() => { expect(view.queryByText('Pedido archivado')).toBeNull() })
+    expect(view.getByText(faberloomEn['mesa.archived.empty'])).toBeTruthy()
+    expect(view.getByText(faberloomEn['mesa.archived.restored'].replace('{title}', 'Pedido archivado'))).toBeTruthy()
+  })
+})
+
 describe('faberloom routines visibility', () => {
   it('marks a routine private from the inspector', async () => {
     const { runtime, view, setRoutineVisibility } = await bench()
@@ -3670,6 +3727,39 @@ describe('faberloom routines visibility', () => {
     fireEvent.change(await view.findByRole('combobox', { name: 'Space' }), { target: { value: 'space-1' } })
     fireEvent.click(view.getByRole('button', { name: 'Save' }))
     await waitFor(() => { expect(saveRoutine).toHaveBeenCalledWith('routine-1', expect.objectContaining({ spaceId: 'space-1' })) })
+  })
+})
+
+describe('faberloom routine failure · CA-06', () => {
+  const pausedOverview = {
+    ok: true,
+    value: { ...OVERVIEW, routines: [{ ...OVERVIEW.routines[0], status: 'paused' }] },
+  }
+
+  it('shows a paused routine as paused and offers Reactivar, not Pausar', async () => {
+    const { runtime, view, setRoutineActive } = await bench(pausedOverview)
+    act(() => { runtime.panelInfo.set({ activePanelId: ROUTINES }) })
+    await view.findByText('Pedido a proforma')
+    fireEvent.click((await view.findAllByRole('row'))[1] as HTMLTableRowElement)
+    const inspector = view.container.querySelector(`.${css.inspector}`) as HTMLElement
+    expect(within(inspector).getByText(faberloomEn['routines.status.paused'])).toBeTruthy()
+    const resume = within(inspector).getByRole('button', { name: faberloomEn['action.resume'] })
+    expect(within(inspector).queryByRole('button', { name: faberloomEn['action.pause'] })).toBeNull()
+    fireEvent.click(resume)
+    await waitFor(() => { expect(setRoutineActive).toHaveBeenCalledWith('routine-1', true) })
+  })
+
+  it('offers Pausar only while the routine runs', async () => {
+    const { runtime, view, setRoutineActive } = await bench()
+    act(() => { runtime.panelInfo.set({ activePanelId: ROUTINES }) })
+    await view.findByText('Pedido a proforma')
+    fireEvent.click((await view.findAllByRole('row'))[1] as HTMLTableRowElement)
+    const inspector = view.container.querySelector(`.${css.inspector}`) as HTMLElement
+    expect(within(inspector).getByText(faberloomEn['routines.status.active'])).toBeTruthy()
+    const pause = within(inspector).getByRole('button', { name: faberloomEn['action.pause'] })
+    expect(within(inspector).queryByRole('button', { name: faberloomEn['action.resume'] })).toBeNull()
+    fireEvent.click(pause)
+    await waitFor(() => { expect(setRoutineActive).toHaveBeenCalledWith('routine-1', false) })
   })
 })
 

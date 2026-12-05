@@ -132,6 +132,15 @@ Medido en la app real: `REAL CASE CHAT {"opened":true,"seeded":true,"staleMailCa
 
 Medido: `ui-faberloom/tests` 564/564; `mesa-panel.e2e.ts` 10/10; la captura real deja `REAL CASE CHAT {"opened":true,"seeded":true,"staleMailCard":false}`, la hoja del teléfono a 390/390 y el contraste con solo el logotipo y los dos controles deshabilitados del Espacio.
 
+## Undécima iteración: lo que el acta dejó abierto
+
+- **«Archivados» ya no promete una pantalla que no existe.** La sexta vista lee `boardArchivedItems`, lista lo archivado con su cuenta, espacio y fecha, y cada fila se reabre con `boardRestoreItem`; la lista vacía dice que no hay nada archivado y no dibuja encabezados. Antes caía en un bloque que decía «Esta vista se construye en W3.6», con W3.6 cerrada.
+- **Una rutina en pausa se lee «En pausa» y ofrece Reactivar.** El inspector mostraba siempre Activar y Pausar juntos y el chip imprimía el token crudo. Ahora el estado se localiza y solo se ofrece la acción que corresponde: Pausar mientras corre, Reactivar mientras está en pausa (CA-06).
+- **Un aviso que nombra el ítem abre ese caso.** La proyección del banner conserva `itemId` y el panel abre el caso con su intención de Decidir, en vez de dejar al lector en la Mesa. «Lleva a Decidir» ya lleva al pedido (CA-34, tramo E3).
+- **El arnés dejó de aceptar promesas como pruebas.** `control.py` valida la ruta declarada también en `no-comprobada`; solo acepta el hueco explícito «sin prueba en E3». Los seis requisitos que se habían quedado con la ola que los encontró ahora declaran su ola de cierre; CA-06 y F08 entraron al conjunto exigido de E3, y la aplicabilidad dejó de listar como pendientes 19 requisitos que el registro ya daba por demostrados.
+
+Medido: `ui-faberloom` + `view` + `board` + `notices` 1582 pruebas (3 omitidas, 0 fallan); `mesa-panel.e2e.ts` 10/10; `tsc` cliente y host 0; `build:lib:client` y `build:lib:host` 0; `check-v22` OK en los tres registros; `control.py` en `inventario íntegro` con el control negativo de una ruta inexistente.
+
 ## Deuda encontrada, no introducida por este cambio
 
 - `apps/web/tests/mesa-panel.e2e.ts` falla hoy en la siembra (`board.setSeverity` → `BoardRemoteError NETWORK`) y su selector `Mesa de trabajo|Work bench` ya no coincide con la navegación plegable («Work» → «Mesa de trabajo»). Queda como deuda del carril e2e.

@@ -46,9 +46,11 @@ El único rojo es `packages/faberloom/access/tests/effect-census.spec.ts`, que f
 
 ## Registro v2.2 y compuertas
 
-E3 tiene registro propio con 51 requisitos: **30 demostrados** y **21 no comprobados** con dueño y ola escritos.
+E3 tiene registro propio con 53 requisitos: **32 demostrados** y **21 no comprobados** con dueño y ola de cierre escritos.
 
 - Los 21 no comprobados se reparten así: M02-M19 movidos por el reencuadre de W3.1 (15), CA-14 (cierra en E5), CA-30 (E7), CA-34 (E6) y F07, F26 y N1 (E6, E7 y E5).
+- Los dos requisitos que el acta original no tenía: **CA-06** (aviso de falla → rutina en pausa con Reactivar) y **F08** («Archivados» construida, lista y reabre). Ambos son `demostrada` con prueba en `registration.client.spec.tsx`.
+- La ola de cierre de los seis restos vive en el registro, no solo en la prosa; `control.py` valida que una fila `no-comprobada` no nombre una prueba inexistente.
 - El digest está en `requirements.e3.digest`; las seis actas están en `evidence/W3/closure-W3.x.json`, todas con el mismo commit medido.
 - `control.py` exige que cada no comprobado figure en `evidence/W3/aplicabilidad.md`; lo hace.
 
@@ -76,6 +78,13 @@ En `evidence/W3/captures/`, 39 capturas: Mesa 1440 claro/oscuro, 1024, 390, zoom
 - `verify-client-ui-i18n` sigue rojo por copy anterior en `panels.tsx`, ajeno a E3.
 - El catálogo Cordis no se regeneró; `cordis_inspect` no lista los remotes nuevos.
 - No se corrieron cobertura por archivo, contraste medido ni la aprobación visual de Astra.
+
+## Revisión del 5-dic-2026
+
+- Se construyó «Archivados» (F08) y se cerraron CA-06 y el tramo E3 de CA-34; el detalle está en `MESA_FIX.md`, undécima iteración.
+- El registro pasó a 53 requisitos: 32 demostrados y 21 no comprobados. Cada no comprobado declara su ola de cierre en el registro y el inventario dejó de sobre-reportar pendientes.
+- `control.py` rechaza una prueba declarada inexistente también en `no-comprobada`; CA-06 y F08 entraron al conjunto exigido de E3.
+- Sigue abierto: Astra y la aprobación visual del CEO, los 21 requisitos que viajan a E4–E7 con su dueño, y la medición formal del presupuesto de clics.
 
 ## Retroceso
 

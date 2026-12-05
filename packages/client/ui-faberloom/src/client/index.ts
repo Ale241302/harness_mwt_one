@@ -611,6 +611,12 @@ function registerSurface(ctx: ClientContext): void {
       boardLastVisit: () => viewRemote().boardLastVisit(),
       boardMarkVisit: () => viewRemote().boardMarkVisit(),
       boardVisitList: kind => viewRemote().boardVisitList(kind),
+      boardArchivedItems: () => viewRemote().boardArchivedItems(),
+      boardRestoreItem: (itemId) => {
+        const run = viewRemote().boardRestoreItem(itemId)
+        void run.then((result) => { if (result.ok) refresh() })
+        return run
+      },
       boardAssignAgent: (id, agentId, rowVersion, remember) => {
         const run = viewRemote().boardAssignAgent(id, agentId, rowVersion, remember ?? false)
         void run.then((result) => { if (result.ok) refresh() })

@@ -34,7 +34,11 @@ Cumple el brief: diálogo de 760 px sobre la Mesa atenuada, campo con icono y �
 
 ### Avisos · V3_09
 
-La Mesa pinta los avisos vivos en una banda (V3_09) y el Espacio tiene su tarjeta de avisos. El catálogo de dieciséis estados del brief no existe como pantalla; sus textos son ficción de diseño. Construirlo sin los productores de esos estados sería teatro. Dueña: E5/E6, con los productores de cada aviso.
+La Mesa pinta los avisos vivos en una banda (V3_09) y el Espacio tiene su tarjeta de avisos. El aviso que nombra el ítem abre ese caso con su intención de Decidir, no la Mesa. El catálogo de dieciséis estados del brief no existe como pantalla; sus textos son ficción de diseño. Construirlo sin los productores de esos estados sería teatro. Dueña: E5/E6, con los productores de cada aviso.
+
+### Archivados · F08
+
+Cumple la ficha: la sexta vista de Vista lista lo archivado con su cuenta, espacio y fecha, reabre con un botón por fila y declara el vacío sin encabezados. Antes su cuerpo decía «Esta vista se construye en W3.6» con W3.6 ya cerrada. Medido en `registration.client.spec.tsx`; no hay captura de producción porque el tablero real no tenía filas archivadas al medir.
 
 ### Teléfono · V3_10
 
