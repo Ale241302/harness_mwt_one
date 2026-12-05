@@ -3640,6 +3640,32 @@ describe('faberloom panel editors', () => {
 })
 
 describe('faberloom archived view · F08', () => {
+  it('states a failed archived read instead of an empty recovery list', async () => {
+    const { runtime, view, boardArchivedItems } = await bench()
+    boardArchivedItems.mockResolvedValue({ ok: false, error: { code: 'NETWORK', message: 'No se pudo leer lo archivado' } })
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await view.findByText('Preparar proforma')
+    chooseView(view, faberloomEn['mesa.view.archivados'])
+    expect(await view.findByText('No se pudo leer lo archivado')).toBeTruthy()
+    expect(view.queryByText(faberloomEn['mesa.archived.empty'])).toBeNull()
+  })
+
+  it('shows one block of archived rows and appends the rest on request', async () => {
+    const { runtime, view, boardArchivedItems } = await bench()
+    const rows = Array.from({ length: 65 }, (_, index) => ({
+      ...OVERVIEW.board[0], id: `archived-${String(index)}`, title: `Archivado ${String(index)}`,
+      archivedAt: '2026-11-20T10:00:00.000Z',
+    }))
+    boardArchivedItems.mockResolvedValue({ ok: true, value: rows })
+    act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })
+    await view.findByText('Preparar proforma')
+    chooseView(view, faberloomEn['mesa.view.archivados'])
+    const list = await view.findByRole('list', { name: faberloomEn['mesa.view.archivados'] })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(60)
+    fireEvent.click(view.getByRole('button', { name: new RegExp(`^${faberloomEn['mesa.showMore']}`, 'u') }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(65)
+  })
+
   it('lists the archived items and reopens one from the list', async () => {
     const { runtime, view, boardRestoreItem } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: BOARD }) })

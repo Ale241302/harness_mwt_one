@@ -219,6 +219,21 @@ try {
       await page.keyboard.press('Escape')
       await page.waitForTimeout(400)
     }
+
+    // F08: the recovery list is a read, so opening it never changes the queue.
+    await page.getByRole('button', { name: /^Vista:/u }).first().click()
+    await page.getByRole('dialog').getByRole('radio', { name: /^Archivados/u }).evaluate(node => node.click())
+    await page.waitForTimeout(4000)
+    console.log('REAL ARCHIVED', JSON.stringify(await page.evaluate(() => {
+      const list = document.querySelector('ul[aria-label="Archivados"]')
+      const empty = [...document.querySelectorAll('p')].some(node => node.textContent?.includes('No hay nada archivado'))
+      const pending = [...document.querySelectorAll('p')].some(node => node.textContent === 'Cargando…')
+      return { list: list !== null, rows: list === null ? 0 : list.children.length, empty, pending }
+    })))
+    await page.screenshot({ path: join(OUT, 'real-board-archivados.png'), fullPage: false })
+    await page.getByRole('button', { name: /^Vista:/u }).first().click()
+    await page.getByRole('dialog').getByRole('radio', { name: /Por prioridad/u }).evaluate(node => node.click())
+    await page.waitForTimeout(400)
   } catch (error) {
     console.log('REAL VIEWS', JSON.stringify({ error: String(error).slice(0, 140) }))
     await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => undefined)

@@ -8715,6 +8715,8 @@ function ProposalCard(props: {
     // The archived list is its own read: the Mesa never mixes hidden work into
     // the queue, and the recovery list only loads when its view is in force.
     const [archived, setArchived] = useState<readonly FaberLoomBoardRow[] | null>(null)
+    const [archivedError, setArchivedError] = useState<string | null>(null)
+    const [archivedLimit, setArchivedLimit] = useState(60)
     const visitClose = useRef<(() => void) | null>(null)
     // Whether the next agent assignment also records the account rule (O5-02C).
     const [assignRemember, setAssignRemember] = useState(false)
@@ -8779,10 +8781,16 @@ function ProposalCard(props: {
     useEffect(() => {
       if (view !== 'archivados') return
       let live = true
+      setArchivedError(null)
       void boardArchivedItems().then((result) => {
         if (!live) return
-        if (result.ok) setArchived(result.value)
-        else setMessage(result.error.message)
+        if (result.ok) {
+          setArchived(result.value)
+          return
+        }
+        // A failed read is stated, not painted as an empty recovery list.
+        setArchivedError(result.error.message)
+        setArchived([])
       })
       return () => { live = false }
     }, [view, tick])
@@ -11987,32 +11995,39 @@ function ProposalCard(props: {
                 </div>
               )
               : view === 'archivados'
-                ? (archived === null
-                  ? <StateBlock kind="loading" title={t('state.loading')} />
-                  : archived.length === 0
-                    ? <StateBlock kind="empty" title={t('mesa.archived.empty')} text={t('mesa.archived.emptyText')} />
-                    : (
-                      <div className={styles.mesaRail} ref={cardRef}>
-                        <ul className={styles.mesaArchivedList} aria-label={t('mesa.view.archivados')}>
-                          {archived.map(row => (
-                            <li key={row.id} className={styles.mesaArchivedRow}>
-                              <div className={styles.mesaArchivedBody}>
-                                <span className={styles.cellName}>{row.title}</span>
-                                <span className={styles.mesaQueueMeta}>
-                                  {`${row.accountRef ?? t('mesa.none')} · ${row.spaceId === null ? t('mesa.noSpace') : spaceName(row.spaceId)}`}
-                                  {row.archivedAt === null || row.archivedAt === undefined
-                                    ? null
-                                    : ` · ${t('mesa.archived.since', { date: dayOf(row.archivedAt) })}`}
-                                </span>
-                              </div>
-                              <button className={styles.secondary} type="button" onClick={() => { restoreArchived(row) }}>
-                                {t('mesa.archived.restore')}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))
+                ? (archivedError !== null
+                  ? <StateBlock kind="error" title={t('state.error')} text={archivedError} />
+                  : archived === null
+                    ? <StateBlock kind="loading" title={t('state.loading')} />
+                    : archived.length === 0
+                      ? <StateBlock kind="empty" title={t('mesa.archived.empty')} text={t('mesa.archived.emptyText')} />
+                      : (
+                        <div className={styles.mesaRail} ref={cardRef}>
+                          <ul className={styles.mesaArchivedList} aria-label={t('mesa.view.archivados')}>
+                            {archived.slice(0, archivedLimit).map(row => (
+                              <li key={row.id} className={styles.mesaArchivedRow}>
+                                <div className={styles.mesaArchivedBody}>
+                                  <span className={styles.cellName}>{row.title}</span>
+                                  <span className={styles.mesaQueueMeta}>
+                                    {`${row.accountRef ?? t('mesa.none')} · ${row.spaceId === null ? t('mesa.noSpace') : spaceName(row.spaceId)}`}
+                                    {row.archivedAt === null || row.archivedAt === undefined
+                                      ? null
+                                      : ` · ${t('mesa.archived.since', { date: dayOf(row.archivedAt) })}`}
+                                  </span>
+                                </div>
+                                <button className={styles.secondary} type="button" onClick={() => { restoreArchived(row) }}>
+                                  {t('mesa.archived.restore')}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                          {archived.length > archivedLimit ? (
+                            <button className={styles.more} type="button" onClick={() => { setArchivedLimit(count => count + 60) }}>
+                              {`${t('mesa.showMore')} · ${String(archived.length - archivedLimit)}`}
+                            </button>
+                          ) : null}
+                        </div>
+                      ))
                 : null
 
     return (
