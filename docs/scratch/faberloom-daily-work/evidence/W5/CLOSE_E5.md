@@ -40,7 +40,7 @@ Pruebas: `packages/faberloom/view/tests/donde-quedo-e1.spec.ts`, `packages/faber
 
 ## Medición
 
-Sobre `10e8e876a0d25ca34ea5e1fc70d1acca2e9fb79e`:
+Sobre `e098f3ec7d41e3a353145a50c0557c8d26fe9a18`:
 
 - 120 archivos de prueba, **1324 pasan**, **3 omitidas de plataforma**, **0 fallan**; incluye `ui-faberloom`, `view`, `routines`, `execution`, `workflows` y `harness-projection`.
 - `mesa-panel.e2e.ts` **11/11**.
