@@ -11053,30 +11053,6 @@ function ProposalCard(props: {
                       <span className={styles.mesaHintLine}>{t(severitySourceKey(value.severitySource))}</span>
                     )}
                   </label>
-                  {value.priority === undefined ? null : (
-                    <PriorityScale
-                      system={value.priority.system}
-                      coverage={value.priority.coverage}
-                      base={value.priority.base}
-                      adjustment={value.priority.adjustment}
-                      blocked={value.priority.blocked}
-                      disabled={!editable}
-                      onSave={async (next, reason) => {
-                        const result = await boardSetPriorityAdjustment(value.id, next, reason, value.rowVersion)
-                        const item = result.ok ? result.value : undefined
-                        const saved = item?.priority?.adjustment
-                        return saved === undefined || saved === null ? null : { version: saved.version }
-                      }}
-                      onClear={async () => {
-                        const result = await boardSetPriorityAdjustment(value.id, null, null, value.rowVersion)
-                        const item = result.ok ? result.value : undefined
-                        // Removing the adjustment has no adjustment version; the
-                        // row version the server returned is the confirmation.
-                        return item === undefined ? null : { version: item.rowVersion }
-                      }}
-                      t={t}
-                    />
-                  )}
                   <label className={styles.mesaProperty}>
                     <span>{t('mesa.agent')}</span>
                     <select
@@ -11152,6 +11128,32 @@ function ProposalCard(props: {
                       ))}
                     </select>
                   </label>
+                  {value.priority === undefined ? null : (
+                    <div className={styles.mesaPriorityBlock}>
+                      <PriorityScale
+                        system={value.priority.system}
+                        coverage={value.priority.coverage}
+                        base={value.priority.base}
+                        adjustment={value.priority.adjustment}
+                        blocked={value.priority.blocked}
+                        disabled={!editable}
+                        onSave={async (next, reason) => {
+                          const result = await boardSetPriorityAdjustment(value.id, next, reason, value.rowVersion)
+                          const item = result.ok ? result.value : undefined
+                          const saved = item?.priority?.adjustment
+                          return saved === undefined || saved === null ? null : { version: saved.version }
+                        }}
+                        onClear={async () => {
+                          const result = await boardSetPriorityAdjustment(value.id, null, null, value.rowVersion)
+                          const item = result.ok ? result.value : undefined
+                          // Removing the adjustment has no adjustment version; the
+                          // row version the server returned is the confirmation.
+                          return item === undefined ? null : { version: item.rowVersion }
+                        }}
+                        t={t}
+                      />
+                    </div>
+                  )}
                 </div>
               </header>
 

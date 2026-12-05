@@ -3582,16 +3582,27 @@
 .mesaProperties {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
-  align-items: center;
+  gap: 10px 20px;
+  align-items: flex-start;
   font: var(--dsw-font-caption);
 }
 
+/* Each property stacks its label over its control: a label beside the select
+   turns the row into one run-on line and hides where a field starts. */
 .mesaProperty {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
   color: var(--dsw-alias-label-tertiary);
+}
+
+/* The score block explains one field and carries its own actions; it takes a
+   full line instead of wedging between the labeled controls. */
+.mesaPriorityBlock {
+  flex: 1 0 100%;
+  min-width: 0;
 }
 
 .mesaProperty select {

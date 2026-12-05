@@ -237,6 +237,30 @@ describe('web e2e: WorkLoom Mesa', () => {
     expect(await page.locator('[data-case-frame]').count()).toBe(0)
   }, 120_000)
 
+  it('stacks each property label over its control', async () => {
+    onTestFailed(() => saveFailureShot(page, 'web-e2e-mesa-properties'))
+    // The critical item declares no prepared piece, so it opens the classic
+    // detail: the one that shows the labeled property row.
+    await openCase('PF 9007-2026')
+    const stacked = await page.evaluate(() => {
+      const container = document.querySelector('[class*="mesaProperties"]')
+      if (container === null) return null
+      return [...container.querySelectorAll(':scope > label')].map((label) => {
+        const caption = label.querySelector('span')
+        const control = label.querySelector('select, input')
+        if (caption === null || control === null) return { caption: null, stacked: false }
+        const top = caption.getBoundingClientRect()
+        const below = control.getBoundingClientRect()
+        return { caption: caption.textContent, stacked: below.top >= top.bottom - 1 }
+      })
+    })
+    expect(stacked).not.toBeNull()
+    expect(stacked!.length).toBeGreaterThan(0)
+    // A label beside its select reads as one run-on line and hides where each
+    // field starts, so every caption must sit above its control.
+    expect(stacked!.filter(entry => !entry.stacked).map(entry => entry.caption)).toEqual([])
+  }, 120_000)
+
   it('opens the card menu inside the viewport and returns focus on Escape', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-mesa-menu'))
     await openQueue()
