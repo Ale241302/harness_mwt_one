@@ -26,6 +26,8 @@
 - `verify-client-ui-i18n`: **0 textos fijos**.
 - `check-v22` y `control.py`: **OK** con el registro E4 y el inventario íntegro.
 - Evidencia de la aguja: `packages/client/ui-faberloom/tests/case-p13.client.spec.tsx` y `packages/client/ui-faberloom/tests/a34-correction.client.spec.tsx`.
+- Captura de la aguja en la app ensamblada: `evidence/W4/captures/aguja.png`.
+- Captura del costo en produccion: `evidence/W4/captures/costo.png`; el Space muestra «Costo no disponible» y «Sin limite configurado» como estados distintos.
 - Evidencia del costo y de los estados: `packages/faberloom/autonomy/tests/a16-cost.spec.ts`.
 
 ## Controles negativos ejecutados
