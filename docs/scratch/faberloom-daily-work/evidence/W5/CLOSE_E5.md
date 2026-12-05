@@ -50,6 +50,8 @@ Sobre `f6c829b681624c6f7ba289bfc8a9a348652e3af7`:
 
 Los comandos completos están en `run.json`; los controles negativos, en `evals.md`.
 
+Capturas locales sobre un Space sintético «Calzados Serra Alta»: `captures/space-nine.png` (las nueve tarjetas) y `captures/space-configure.png` (Configurar).
+
 ## Límites
 
 - La aprobación visual del CEO sobre las nueve secciones y Configurar sigue siendo una puerta humana.

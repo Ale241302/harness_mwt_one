@@ -4259,6 +4259,18 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'how many entries were removed.',
       },
       {
+        signature: '@Remote(\'archiveSpaceEntries\') async archiveSpaceEntries(id: string, paths: readonly string[]): Promise<{ archiveId: string; archived: readonly string[] }>',
+        description: 'Move documents into the Space\'s recoverable archive. The bytes stay inside the area; nothing is destroyed.',
+        parameters: [{ name: 'id', description: 'space id.' }, { name: 'paths', description: 'workspace-relative document paths.' }],
+        returns: 'the archive batch and the paths moved into it.',
+      },
+      {
+        signature: '@Remote(\'restoreSpaceEntries\') async restoreSpaceEntries(id: string, archiveId: string, paths: readonly string[]): Promise<{ restored: readonly string[] }>',
+        description: 'Restore one archived batch into the Space. It refuses to overwrite a file that now occupies the destination.',
+        parameters: [{ name: 'id', description: 'space id.' }, { name: 'archiveId', description: 'archive batch.' }, { name: 'paths', description: 'workspace-relative document paths.' }],
+        returns: 'the restored paths.',
+      },
+      {
         signature: '@Remote(\'openSpaceFile\') async openSpaceFile(id: string, path: string): Promise<{ opened: boolean }>',
         description: 'Open one file of a Space\'s area with the application the operating system associates with it, so Word, Excel, PDF, images, and video open the way the user\'s file manager opens them. The path is workspace-relative and may not leave the area; a deployment with no native opener (the Web) reports that instead of pretending it opened anything.',
         parameters: [{ name: 'id', description: 'space id.' }, { name: 'path', description: 'workspace-relative file path.' }],
@@ -4484,9 +4496,27 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: '@Remote(\'saveRoutine\') async saveRoutine(id: string, input: RoutineSaveInput): Promise<FaberLoomOverview>',
-        description: 'Save one routine\'s editable definition as a new version.',
+        description: 'Save one routine\'s editable definition as a draft over the running version. The active definition and version do not change until the draft is activated.',
         parameters: [{ name: 'id', description: 'routine id.' }, { name: 'input', description: 'the fields to replace; absent fields keep the current value.' }],
         returns: 'the refreshed overview.',
+      },
+      {
+        signature: '@Remote(\'routineDraft\') async routineDraft(id: string): Promise<FaberLoomRoutineDraftRow | undefined>',
+        description: 'Read the draft saved over the running version, or undefined when the routine has none.',
+        parameters: [{ name: 'id', description: 'routine id.' }],
+        returns: 'the draft metadata and its proposed fields.',
+      },
+      {
+        signature: '@Remote(\'testRoutineDraft\') async testRoutineDraft(id: string): Promise<FaberLoomRoutineDraftTestRow>',
+        description: 'Simulate the saved draft without calling a handler, writing an effect, sending, or notifying. The run is inert and does not count.',
+        parameters: [{ name: 'id', description: 'routine id.' }],
+        returns: 'the simulated run and the comparable real execution, when one exists.',
+      },
+      {
+        signature: '@Remote(\'discardRoutineDraft\') async discardRoutineDraft(id: string): Promise<boolean>',
+        description: 'Discard the saved draft and keep the running version untouched.',
+        parameters: [{ name: 'id', description: 'routine id.' }],
+        returns: 'whether a draft was removed.',
       },
       {
         signature: '@Remote(\'removeRoutine\') async removeRoutine(id: string): Promise<FaberLoomOverview>',
