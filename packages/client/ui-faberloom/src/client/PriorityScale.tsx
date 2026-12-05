@@ -311,7 +311,7 @@ export function PriorityScale({
   return (
     <div className={styles.priority} data-blocked={blocked ?? 'none'}>
       <div className={styles.row}>
-        <span className={styles.label}>{t('mesa.severity')}</span>
+        <span className={styles.label}>{t('mesa.priority.title')}</span>
         {system === null ? (
           <span className={styles.none}>{t('mesa.priority.none')}</span>
         ) : (
