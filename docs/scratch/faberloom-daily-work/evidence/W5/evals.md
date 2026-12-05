@@ -4,8 +4,8 @@
 
 | Comando | Resultado |
 |---|---|
-| `corepack pnpm exec vitest run packages/client/ui-faberloom/tests` | 46 archivos, 584 pruebas, 0 fallan |
-| `corepack pnpm exec vitest run packages/client/ui-faberloom/tests packages/faberloom/view/tests packages/faberloom/routines/tests packages/faberloom/execution/tests/liveness.spec.ts packages/faberloom/execution/tests/dispatcher.spec.ts packages/faberloom/workflows/tests packages/faberloom/harness-projection/tests` | 120 archivos, 1323 pasan, 3 omitidas de plataforma, 0 fallan |
+| `corepack pnpm exec vitest run packages/client/ui-faberloom/tests` | 46 archivos, 585 pruebas, 0 fallan |
+| `corepack pnpm exec vitest run packages/client/ui-faberloom/tests packages/faberloom/view/tests packages/faberloom/routines/tests packages/faberloom/execution/tests/liveness.spec.ts packages/faberloom/execution/tests/dispatcher.spec.ts packages/faberloom/workflows/tests packages/faberloom/harness-projection/tests` | 120 archivos, 1324 pasan, 3 omitidas de plataforma, 0 fallan |
 | `DSH_SNAPSHOT=replay corepack pnpm exec vitest run --config vitest.web.config.ts apps/web/tests/mesa-panel.e2e.ts` | 11/11 |
 | `corepack pnpm exec tsc -b tsconfig.host.json` | 0 |
 | `corepack pnpm exec tsc -b tsconfig.client.json` | 0 |
