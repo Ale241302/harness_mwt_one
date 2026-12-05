@@ -48,7 +48,7 @@ describe('A08 · puerto de resultados del tablero', () => {
       entry('a', { state: 'EJECUTADO', executionOutcome: 'CONFIRMADO' }),
       entry('b', {
         state: 'EJECUTADO',
-        executionOutcome: 'CONFIRMADO',
+        executionOutcome: null,
         events: [{ id: 'e', command: 'effect.reversed', actor: 'x', fromState: 'EJECUTADO', toState: 'EJECUTADO', revision: 1, artifactHash: null, reason: null, at: '2026-10-02T00:00:00.000Z', data: null }],
       }),
       entry('c', { state: 'ERROR_RECUPERABLE', executionOutcome: 'FALLIDO' }),

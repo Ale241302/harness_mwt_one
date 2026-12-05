@@ -108,6 +108,23 @@ describe('A16 · costo medido o no disponible', () => {
     expect(unknown.pending).toBe(3)
   })
 
+  it('sin entradas el límite no bloquea la primera corrida y la moneda distinta se rechaza', async () => {
+    const empty = await harness({ amount: 1, currency: 'USD' })
+    const first = await empty.budgetDecision(OWNER, {
+      spaceId: 'compras', routineId: 'proveedores', routineVersion: 3, source: 'dispatcher', pending: 1,
+    })
+    expect(first).toMatchObject({ allowed: true, spent: 0, remaining: 1, reason: 'WITHIN_LIMIT', pending: 1 })
+
+    const other = await harness({ amount: 1, currency: 'USD' })
+    await other.recordUsage(OWNER, usage({ cost: 0.5, currency: 'EUR' }))
+    const mismatch = await other.budgetDecision(OWNER, {
+      spaceId: 'compras', routineId: 'proveedores', routineVersion: 3, source: 'manual', pending: 2,
+    })
+    expect(mismatch.reason).toBe('CURRENCY_MISMATCH')
+    expect(mismatch.allowed).toBe(false)
+    expect(mismatch.pending).toBe(2)
+  })
+
   it('un límite configurado se evalúa en dispatcher, inbound, manual y sombra conservando pendientes', async () => {
     const autonomy = await harness({ amount: 1, currency: 'USD' })
     const sources: AutonomyUsageInput['source'][] = ['dispatcher', 'inbound', 'manual', 'shadow']

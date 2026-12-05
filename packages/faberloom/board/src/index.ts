@@ -5905,7 +5905,7 @@ export class FaberLoomBoard extends Service {
           actorId: actor.id,
         })
       }
-      await this.enforceAutonomy(item, writer, held.executionId, id)
+      await this.enforceAutonomy(item, held.executionId, id)
       return item
     })
   }
@@ -5916,7 +5916,6 @@ export class FaberLoomBoard extends Service {
    * «propone» and pause its active routines. The board owns no scheduler; this
    * is the production caller that makes the suspension happen without a human.
    * @param item - the item whose effect settled.
-   * @param writer - the identity that settled it.
    */
   private async enforceAutonomy(
     item: {
@@ -5928,13 +5927,24 @@ export class FaberLoomBoard extends Service {
       readonly routineId: string | null
       readonly routineVersion: number | null
       readonly title: string
+      readonly origin?: { readonly kind: string } | null
     },
-    writer: BoardWriter,
     executionId: string,
     itemId: FaberLoomBoardItemId,
   ): Promise<void> {
     if (item.spaceId === null || item.assigneeId === null || item.companyId === null) return
     const autonomy = this.ctx.get('faberloomAutonomy') as {
+      ensureUnit?: (
+        actor: { readonly id: string; readonly companyId?: string },
+        ref: {
+          readonly tenantId: string
+          readonly spaceId: string
+          readonly agentId: string
+          readonly actionType: string
+          readonly routineId?: string | null
+          readonly routineVersion?: number | null
+        },
+      ) => Promise<unknown>
       recordUsage?: (
         actor: { readonly id: string; readonly companyId?: string },
         input: {
@@ -5964,6 +5974,19 @@ export class FaberLoomBoard extends Service {
       ): Promise<{ readonly suspension: { readonly cause?: string | null } | null }>
     } | undefined
     if (autonomy === undefined) return
+    // A normal item has no registered unit yet; registration is idempotent and
+    // makes the assessment below find the unit instead of swallowing UNIT_NOT_FOUND.
+    await autonomy.ensureUnit?.(
+      { id: 'automatic', companyId: item.companyId },
+      {
+        tenantId: item.companyId,
+        spaceId: item.spaceId,
+        agentId: item.assigneeId,
+        actionType: item.actionType,
+        routineId: item.routineId,
+        routineVersion: item.routineVersion,
+      },
+    ).catch(() => undefined)
     // The settled effect is one measured unit of work. The board has no real
     // cost from the destination, so it records the absence instead of a zero.
     if (autonomy.recordUsage !== undefined && item.routineId !== null && item.routineVersion !== null) {
@@ -5975,10 +5998,13 @@ export class FaberLoomBoard extends Service {
           routineId: item.routineId,
           routineVersion: item.routineVersion,
           executionId,
-          stepId: 'effect',
+          // One effect per item: two items of the same execution are two rows.
+          stepId: `item:${itemId}`,
           agentId: item.assigneeId,
           actionType: item.actionType,
-          source: 'dispatcher',
+          source: item.origin !== null && item.origin !== undefined && item.origin.kind === 'manual'
+            ? 'manual'
+            : item.origin !== null && item.origin !== undefined ? 'inbound' : 'dispatcher',
           cost: null,
           currency: null,
         },
@@ -6032,10 +6058,12 @@ export class FaberLoomBoard extends Service {
       ) => Promise<unknown>
     } | undefined
     if (spaces?.agentPermission === undefined || spaces.setAgentPermission === undefined) return
-    const actor = this.actorOf(writer)
-    const current = await spaces.agentPermission(actor, item.spaceId, item.assigneeId).catch(() => 'propone')
+    // The effect consumer is not the Space owner; permission changes run as the
+    // item's owner with its tenant, so the Space's own authority accepts them.
+    const owner = { id: item.ownerId, companyId: item.companyId }
+    const current = await spaces.agentPermission(owner, item.spaceId, item.assigneeId).catch(() => undefined)
     if (current === 'propone') return
-    await spaces.setAgentPermission(actor, item.spaceId, item.assigneeId, 'propone').catch(() => undefined)
+    await spaces.setAgentPermission(owner, item.spaceId, item.assigneeId, 'propone').catch(() => undefined)
     const routines = this.ctx.get('faberloomRoutines') as {
       listRoutines?: (ownerId: string) => Promise<readonly { readonly id: string; readonly spaceId: string | null; readonly status: string }[]>
       pauseRoutine?: (ownerId: string, id: string) => Promise<unknown>
@@ -6783,6 +6811,9 @@ export class FaberLoomBoard extends Service {
       result.ref ?? null,
     )
     await this.settleReservation(reservationKey, result.status)
+    // The normal settlement path is dispatch, not only reconcile: a delegated
+    // failure or reversal here must also return the agent to «propone».
+    await this.enforceAutonomy(item, message.executionId, id)
     return {
       dispatched: true,
       code: 'DISPATCHED',

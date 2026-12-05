@@ -15,6 +15,8 @@ function harness(report: { level: string; suspension: { cause: string } | null }
   const ctx = {
     faberloomSpaces: {
       list: vi.fn(async () => []),
+      get: vi.fn(async () => ({ id: 'sp-1' })),
+      canManage: vi.fn(async () => true),
       agentPermission: vi.fn(async () => 'automatico'),
       setAgentPermission,
     },
@@ -56,6 +58,16 @@ describe('A12 · la suspensión vuelve a Propone', () => {
     const result = await view.assessAutonomy('sp-1', 'agent-proforma', 'board.decide', 'routine-1', 3)
     expect(setAgentPermission).toHaveBeenCalledWith(expect.anything(), 'sp-1', 'agent-proforma', 'propone')
     expect(result.cause).toBe('delegation-rate')
+  })
+
+  it('un miembro sin gestión del Space no suspende', async () => {
+    const { view, suspendForIncident } = harness({ level: 'SUPERVISADO', suspension: { cause: 'incident' } })
+    const spaces = (view as unknown as { ctx: { faberloomSpaces: { canManage: unknown } } }).ctx.faberloomSpaces
+    spaces.canManage = vi.fn(async () => false)
+    await expect(view.suspendAutonomyForIncident('sp-1', 'agent-proforma', 'board.decide', {
+      incidentKey: 'incident:1', kind: 'incident', reason: 'x', itemId: 'case-1',
+    })).rejects.toThrow('NO_ACCESS')
+    expect(suspendForIncident).not.toHaveBeenCalled()
   })
 
   it('si el agente ya está en Propone no escribe una segunda vez', async () => {

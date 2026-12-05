@@ -276,6 +276,7 @@ function toNotice(id: string, record: NoticeRecord): FaberLoomNotice {
   // same incident key receive their own notice.
   const parts = (record.dedupeKey ?? '').split('\u0000')
   const incidentKey = incident ? (parts.length > 1 ? parts[1] ?? null : record.dedupeKey ?? null) : null
+  const caseShaped = incident || record.kind === 'routine-contained'
   return {
     id,
     ownerId: record.ownerId,
@@ -284,7 +285,7 @@ function toNotice(id: string, record: NoticeRecord): FaberLoomNotice {
     body: record.body,
     source: record.source,
     incidentKey,
-    itemId: incident ? record.source : null,
+    itemId: caseShaped ? record.source : null,
     actions: incident ? [VIEW_DETAILS] : [],
     createdAt: record.createdAt,
     readAt: record.readAt,

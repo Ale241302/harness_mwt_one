@@ -3,7 +3,7 @@
 - Estado: `CLOSED` (técnico); la aprobación visual del CEO queda como puerta humana externa.
 - Entrega: E4.
 - Olas: W4.1, W4.2 y W4.3.
-- SHA integrado: `0000000000000000000000000000000000000000` (se reemplaza al cerrar el commit medido).
+- SHA integrado: `4dbcfb10b2f252b7d490c6dfe2e2d0d911faace4` (se reemplaza al cerrar el commit medido).
 - Contratos: `evidence/W4/contracts/W4.1.md`, `W4.2.md` y `W4.3.md`.
 - Evals: `evidence/W4/evals.md` y `evidence/W4/skills.md`.
 - Registro: `scripts/faberloom-daily/requirements.e4.json` y su digest.
@@ -19,7 +19,7 @@
 
 ## Medido
 
-- `ui-faberloom` más `autonomy`, `learning`, `board`, `view` y `notices`: **1707 pruebas pasan, 3 omitidas, 0 fallan, 157 archivos**.
+- `ui-faberloom` más `autonomy`, `learning`, `board`, `view` y `notices`: **1709 pruebas pasan, 3 omitidas, 0 fallan, 157 archivos**.
 - `mesa-panel.e2e.ts`: **10/10** sobre la app ensamblada.
 - `tsc` cliente y host: **0**.
 - `build:lib:host` y `build:lib:client`: **0**.

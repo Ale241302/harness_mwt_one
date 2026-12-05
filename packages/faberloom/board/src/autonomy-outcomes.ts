@@ -67,7 +67,10 @@ function hadIntervention(record: BoardItemRecord): boolean {
  */
 function settledAt(record: BoardItemRecord): string {
   const closing = record.events.filter(event =>
-    CLOSED.has(event.toState) || event.command === 'discard' || event.command === 'approve',
+    CLOSED.has(event.toState)
+    || event.command === 'discard'
+    || event.command === 'approve'
+    || /revert|revers|fail|reconcil/iu.test(event.command),
   )
   const last = closing[closing.length - 1] ?? record.events[record.events.length - 1]
   return last?.at ?? record.updatedAt
@@ -92,10 +95,12 @@ export function autonomyOutcomeOf(entry: BoardOutcomeEntry): BoardAutonomyOutcom
     routineVersion: record.routineVersion,
     source: 'board:item',
   }
-  if (reverted(record)) return { ...base, kind: 'delegated-reversed' }
+  // The current outcome wins over a historical reversal event: an item that
+  // was reverted and later confirmed is confirmed, not reversed.
   if (record.executionOutcome === 'CONFIRMADO') return { ...base, kind: 'delegated-confirmed' }
   if (record.executionOutcome === 'FALLIDO') return { ...base, kind: 'delegated-failed' }
   if (record.executionOutcome === 'DESCONOCIDO') return null
+  if (reverted(record)) return { ...base, kind: 'delegated-reversed' }
   if (record.state === 'DESCARTADO') return { ...base, kind: 'discarded' }
   if (record.state === 'ERROR_SIN_SALIDA' || record.status === 'failed') {
     return { ...base, kind: 'technical-failure', reason: 'board:failed' }

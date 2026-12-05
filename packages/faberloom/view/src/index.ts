@@ -9270,9 +9270,17 @@ export class FaberLoomViewService extends TypertRemoteService {
       readonly itemId?: string | null
       readonly routineId?: string | null
       readonly routineVersion?: number | null
+      readonly tenantId?: string | null
+      readonly ownerId?: string | null
     },
   ): Promise<FaberLoomAutonomySuspensionResult> {
     const actor = this.requireWriter('suspend an autonomy unit')
+    // Only an identity that can manage the Space may suspend its unit.
+    if (!await this.ctx.faberloomSpaces.canManage(actor, spaceId as FaberLoomSpaceId)) {
+      throw new Error('faberloom: NO_ACCESS - identity cannot manage this space')
+    }
+    const tenantId = input.tenantId ?? actor.companyId
+    const ownerId = input.ownerId ?? actor.id
     const service = this.ctx.get('faberloomAutonomy') as {
       suspendForIncident(
         actor: { readonly id: string; readonly companyId?: string },
@@ -9288,13 +9296,13 @@ export class FaberLoomViewService extends TypertRemoteService {
       ): Promise<{ readonly level: string; readonly suspension: { readonly cause?: string | null } | null }>
     } | undefined
     if (service === undefined) throw new Error('faberloom: AUTONOMY_UNAVAILABLE - no autonomy service is mounted')
-    if (actor.companyId === undefined || actor.companyId.length === 0) {
+    if (tenantId === undefined || tenantId.length === 0) {
       throw new Error('faberloom: TENANT_REQUIRED - the identity carries no company')
     }
     const unit = await service.suspendForIncident(
-      { id: actor.id, companyId: actor.companyId },
+      { id: actor.id, companyId: tenantId },
       {
-        tenantId: actor.companyId,
+        tenantId,
         spaceId,
         agentId,
         actionType,
@@ -9305,6 +9313,15 @@ export class FaberLoomViewService extends TypertRemoteService {
     )
     const current = await this.ctx.faberloomSpaces.agentPermission(actor, spaceId as FaberLoomSpaceId, agentId)
     const lowered = current === 'propone' ? 0 : (await this.setAgentPermission(spaceId, agentId, 'propone')).pausedRoutines
+    // `setAgentPermission` pauses the actor's routines; a manager acting on
+    // another owner's item must also pause the owner's routines.
+    if (ownerId !== actor.id) {
+      const routines = await this.ctx.faberloomRoutines.listRoutines(ownerId).catch(() => [])
+      for (const routine of routines) {
+        if ((routine.spaceId ?? null) !== spaceId || routine.status !== 'active') continue
+        await this.ctx.faberloomRoutines.pauseRoutine(ownerId, routine.id).catch(() => undefined)
+      }
+    }
     // The incident leaves the retained proposals visible with the one action
     // that asks for a correction, without re-activating the routine (CA-34).
     const notices = this.ctx.get('faberloomNotices') as {
@@ -9319,7 +9336,7 @@ export class FaberLoomViewService extends TypertRemoteService {
     } | undefined
     if (notices?.publish !== undefined && input.itemId !== undefined && input.itemId !== null) {
       await notices.publish({
-        ownerId: actor.id,
+        ownerId,
         kind: 'routine-contained',
         title: 'Una rutina quedó contenida',
         body: 'El incidente dejó propuestas retenidas; podés pedir una corrección sin reanudar.',
@@ -9354,6 +9371,9 @@ export class FaberLoomViewService extends TypertRemoteService {
     routineVersion?: number,
   ): Promise<FaberLoomAutonomySuspensionResult> {
     const actor = this.requireWriter('assess an autonomy unit')
+    if (!await this.ctx.faberloomSpaces.canManage(actor, spaceId as FaberLoomSpaceId)) {
+      throw new Error('faberloom: NO_ACCESS - identity cannot manage this space')
+    }
     const service = this.ctx.get('faberloomAutonomy') as {
       assess(
         actor: { readonly id: string; readonly companyId?: string },
@@ -10250,6 +10270,8 @@ export class FaberLoomViewService extends TypertRemoteService {
         itemId,
         routineId: item.routineId,
         routineVersion: item.routineVersion,
+        tenantId: item.companyId,
+        ownerId: item.ownerId,
       }).catch(() => undefined)
     }
     return { ...result, ...await this.boardOperations(itemId) }

@@ -3270,6 +3270,9 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                         ? ` · ${String(unit.technicalFailures)} ${t('spaces.home.autonomyTechnical')}`
                         : null}
                       {unit.coverage === null || unit.coverage === undefined ? null : ` · ${t('spaces.home.autonomyCoverage')} ${String(unit.coverage.read)}`}
+                      {unit.period === null || unit.period === undefined
+                        ? null
+                        : ` · ${unit.period.label ?? `${unit.period.from.slice(0, 10)}..${unit.period.until.slice(0, 10)}`}`}
                     </span>
                   ))}
                 </div>
@@ -8742,6 +8745,7 @@ function ProposalCard(props: {
     // The open notices above the queue, one line each (V3_09), and the flat
     // reassign menu the card "⋯" embeds once its read for the row version lands.
     const [openNotices, setOpenNotices] = useState<readonly FaberLoomNoticeBanner[]>([])
+    const [mineOnly, setMineOnly] = useState(false)
     const [correctionNotice, setCorrectionNotice] = useState<FaberLoomNoticeBanner | null>(null)
     const [correctionReason, setCorrectionReason] = useState('')
     const [correctionPending, setCorrectionPending] = useState(false)
@@ -9013,7 +9017,9 @@ function ProposalCard(props: {
       && (severityFilter.length === 0 || row.severity === severityFilter)
       && (!unclassified || row.severity === null)
       && (!overdue || (row.dueAt !== null && Date.parse(row.dueAt) < Date.now()))
-    const visible = rows.filter(matchesFilters)
+    const visible = rows
+      .filter(matchesFilters)
+      .filter(row => !mineOnly || overview?.ownerId === undefined || row.ownerId === overview.ownerId)
     const hidden = rows.filter(row => !matchesFilters(row))
     const queueEmpty = visible.length === 0
     // Identity of the visible queue, so a board view notices a row that left it
@@ -10369,6 +10375,14 @@ function ProposalCard(props: {
             cardFocusPending.current = true
           }}
         />
+        <button
+          className={mineOnly ? styles.primary : styles.secondary}
+          type="button"
+          aria-pressed={mineOnly}
+          onClick={() => { setMineOnly(value => !value) }}
+        >
+          {t('mesa.onlyMine')}
+        </button>
         <button className={styles.secondary} type="button" onClick={() => { setEntryRef(randomUUID()); setEntryOpen(true) }}>{t('task.new')}</button>
         {entryOpen ? (
           <CreateEntry
