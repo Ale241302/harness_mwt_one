@@ -934,6 +934,7 @@ describe('faberloom surface', () => {
     expect(css).toMatch(/\.tableroBtn\s*\{[^}]*min-height:\s*44px/u)
     expect(css).toMatch(/\.tableroLinkBtn\s*\{[^}]*min-height:\s*44px/u)
     expect(css).toMatch(/\.tableroLinkBtn:focus-visible/u)
+    expect(css).toMatch(/\.homeFileAction\s*\{[^}]*width:\s*44px/u)
   })
 
   it('shows the nine Space sections with no filled button and one Configurar entry', async () => {
@@ -951,6 +952,7 @@ describe('faberloom surface', () => {
     const home = view.container.querySelector('[data-space-sections="nine"]')
     expect(home).not.toBeNull()
     expect([...(home?.querySelectorAll('button') ?? [])].filter(button => button.className.includes('primary'))).toHaveLength(0)
+    expect(view.container.querySelectorAll('[data-card-source]')).toHaveLength(9)
 
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
     expect(await view.findByRole('heading', { name: /Configure · Marluvas/u })).toBeTruthy()

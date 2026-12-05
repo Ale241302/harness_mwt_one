@@ -2987,7 +2987,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const executionRows = runs.kind === 'ready' ? runs.value : undefined
   /** The read line every summary card carries: source, coverage, and read date. */
   const cardSource = (source: string, coverage: string): ReactNode => (
-    <div className={styles.tableroWhy}>
+    <div className={styles.tableroWhy} data-card-source>
       {t('spaces.home.cardSource', { source, coverage, date: new Date().toLocaleDateString() })}
     </div>
   )
@@ -3088,6 +3088,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       })}
                     </div>
                   )}
+                {cardSource('rutinas', `${String(scopedRoutines.length)}`)}
               </section>
 
               <section id="contexto" className={styles.tableroCard} data-space-section="contexto">
@@ -3114,6 +3115,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       ))}
                     </div>
                   )}
+                {cardSource('contexto', `${String(spaceDetailValue?.contextKeys.length ?? 0)}`)}
               </section>
 
               <section id="documentos" className={styles.tableroCard} data-space-section="documentos">
@@ -3165,6 +3167,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   )}
                 <TablePager page={filePage} pages={filePages} onChange={setFilePage}
                   previous={t('spaces.home.previous')} next={t('spaces.home.next')} of={t('spaces.home.docsLabel')} />
+                {cardSource('documentos', `${String(files.length)}`)}
               </section>
 
               <section id="controles" className={styles.tableroCard} data-space-section="controles">
@@ -3189,6 +3192,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       </div>
                     </div>
                   ))}
+                {cardSource('controles', `${String(controlChecks.length)}`)}
               </section>
 
               <section id="conexiones" className={styles.tableroCard} data-space-section="conexiones">
@@ -3210,6 +3214,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       ))}
                     </div>
                   )}
+                {cardSource('conexiones', `${String(links.length)}`)}
               </section>
 
               <section id="agentes" className={styles.tableroCard} data-space-section="agente">
@@ -3228,6 +3233,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   <span className={styles.tableroChip}>{agentCatalogRows.length} {t('spaces.home.agentsLabel')}</span>
                   <span className={styles.tableroChip}>{skillCatalogRows.length} {t('spaces.home.skillsLabel')}</span>
                 </div>
+                {cardSource('agentes', `${String(agentCatalogRows.length)} · ${String(skillCatalogRows.length)}`)}
               </section>
 
               <section id="permisos" className={styles.tableroCard} data-space-section="permisos">
@@ -3243,6 +3249,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                 <button className={styles.tableroLinkBtn} type="button" onClick={() => { setConfigure(true) }}>
                   {t('spaces.home.openPermissions')}
                 </button>
+                {cardSource('permisos', `${String(grants.length)}`)}
               </section>
 
               <section id="memoria" className={styles.tableroCard} data-space-section="aprendio">
@@ -3261,6 +3268,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       ))}
                     </div>
                   )}
+                {cardSource('memoria', `${String(memoryRows.length)}`)}
               </section>
 
               <section id="proceso" className={styles.tableroCard} data-space-section="trabaja">
@@ -3330,15 +3338,9 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       </div>
                     )
                   })()}
+                {cardSource('definición', `${String(routineDetails[featuredRoutine?.id ?? '']?.version ?? 0)}`)}
               </section>
             </div>
-          )}
-
-        {configure
-          ? null
-          : cardSource(
-            spaceTitle,
-            `${String(scopedRoutines.length)} ${t('spaces.home.routinesTitle')} · ${String(files.length)} ${t('spaces.home.docsCardTitle')} · ${String(memoryRows.length)} ${t('spaces.home.rulesTitle')}`,
           )}
 
         {configure ? (<>

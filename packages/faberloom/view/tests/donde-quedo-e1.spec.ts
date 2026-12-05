@@ -59,7 +59,7 @@ describe('W1.7 ¿Dónde quedó?', () => {
     const csv = readFileSync(new URL('../../../../docs/scratch/faberloom-v2.2/INVENTARIO_V1.csv', import.meta.url), 'utf8')
     const ids = csv.trim().split(/\r?\n/u).slice(1).map(line => line.split(',')[0] ?? '')
     expect(ids).toHaveLength(239)
-    expect(V1_WHERE_IT_WENT.map(row => row.id)).toEqual(ids.map((_, index) => `v1-${String(index + 1).padStart(3, '0')}`))
+    expect(V1_WHERE_IT_WENT.map(row => row.id.toUpperCase())).toEqual(ids)
   })
 
   it('points Automático at the Permisos section, where the autonomy levels live', () => {
