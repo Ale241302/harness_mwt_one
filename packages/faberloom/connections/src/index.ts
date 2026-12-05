@@ -15,10 +15,12 @@ import { join } from 'node:path'
 import { connect as connectTcp, type Socket } from 'node:net'
 import { connect as connectTls } from 'node:tls'
 import { Context, Service } from '@deepseek-ai/cordis'
-import { connectionsDomainSpec, type CatalogResourceRecord, type ConnectionRecord, type ConnectionRegistryRecord, type DraftRecord, type DraftRevisionRecord, type EmailPolicyRecord, type MailThreadRecord, type SendIntentRecord, type SignatureRecord } from './spec.ts'
+import { connectionsDomainSpec, type CatalogResourceRecord, type ConnectionRecord, type ConnectionRegistryRecord, type CopyRecordSchema, type DeliveryTraceRecord, type DraftRecord, type DraftRevisionRecord, type EmailPolicyRecord, type MailThreadRecord, type ProvenanceReceiptRecord, type ResourceValuesRecord, type SendIntentRecord, type SignatureRecord } from './spec.ts'
 import { DomainError, type Domain, type KvTable } from '@deepseek-ai/dsh-storage-domain'
-import { catalogPage, type CatalogPage, type CatalogRequester, type CatalogResource, type CatalogResourceInput } from './catalog.ts'
+import { catalogPage, classifyResource, projectableFields, type CatalogPage, type CatalogRequester, type CatalogResource, type CatalogResourceInput } from './catalog.ts'
 import { applyRegistryEvent, type ConnectionRegistryEntry, type ConnectionRegistryInput } from './registry.ts'
+import { connectionDecisionFact, connectionRequestFact, connectionRevocationFact, connectionStateAt, validateProjection, validateRequestScope, ConnectionFlowError, type ConnectionDecisionInput, type ConnectionRequestInput } from './flow.ts'
+import { copyDigest, decideCopy, decideDelivery, singleUseConsumed, type CopyRecord, type DeliveryDecision, type DeliveryRequest, type DeliveryTrace, type ProvenanceRecord } from './delivery.ts'
 import { probeSmtp, sendSmtp, SmtpDeliveryError } from './smtp.ts'
 import { DRAFT_HTML_MAX_CHARS, messageHtml, plainTextFromHtml, sanitizeMailHtml } from './signature.ts'
 import { assertEgressAllowed, checkEgress, egressPolicyFromEnv } from './egress.ts'
@@ -28,6 +30,8 @@ import type { ConnectionInput, ConnectionProbe, DraftDelivery, EmailAutoPolicy, 
 export type * from './types.ts'
 export type * from './catalog.ts'
 export type * from './registry.ts'
+export * from './flow.ts'
+export * from './delivery.ts'
 export { draftHtml } from './signature.ts'
 export * from './mwt-oauth.ts'
 export * from './mwt-onboarding.ts'
@@ -1609,26 +1613,656 @@ export class FaberLoomConnections extends Service {
    */
   async recordConnectionEvent(ownerId: string, input: ConnectionRegistryInput): Promise<ConnectionRegistryEntry> {
     const key = `${ownerId}|${input.connectionId}`
+    return await this.serializeRegistry(key, () => this.writeRegistryFact(ownerId, input))
+  }
+
+  /** The immutable history of every connection revision. */
+  private async historyTable(): Promise<KvTable<string, ConnectionRegistryRecord>> {
+    return (await this.domain()).table('connection_history')
+  }
+
+  /** Values the origin registered for one resource and version. */
+  private async valuesTable(): Promise<KvTable<string, ResourceValuesRecord>> {
+    return (await this.domain()).table('resource_values')
+  }
+
+  /** Delivery traces, reserved before values leave. */
+  private async traceTable(): Promise<KvTable<string, DeliveryTraceRecord>> {
+    return (await this.domain()).table('delivery_traces')
+  }
+
+  /** Provenance receipts on destination lines. */
+  private async provenanceTable(): Promise<KvTable<string, ProvenanceReceiptRecord>> {
+    return (await this.domain()).table('provenance')
+  }
+
+  /** Materialized copies. */
+  private async copyTable(): Promise<KvTable<string, CopyRecordSchema>> {
+    return (await this.domain()).table('copies')
+  }
+
+  /**
+   * Apply one registry fact and append its revision to the immutable history.
+   * The caller owns the per-connection serialization slot.
+   * @param ownerId - the owning identity.
+   * @param input - the fact.
+   * @returns the row kept after the write.
+   */
+  private async writeRegistryFact(ownerId: string, input: ConnectionRegistryInput): Promise<ConnectionRegistryEntry> {
+    const table = await this.registryTable()
+    const key = `${ownerId}|${input.connectionId}`
+    const current = table.get(key)
+    const decision = applyRegistryEvent(current, ownerId, input, new Date().toISOString())
+    if (decision.accepted) {
+      const entry: ConnectionRegistryRecord = {
+        ...decision.entry,
+        fields: [...decision.entry.fields],
+        resourceIds: [...decision.entry.resourceIds],
+        resourceVersions: { ...decision.entry.resourceVersions },
+      }
+      await table.put(key, entry)
+      await (await this.historyTable()).put(`${key}|${String(entry.revision)}`, entry)
+    }
+    return decision.entry
+  }
+
+  /** One catalog resource as the origin stored it. */
+  private async catalogRecord(ownerId: string, resourceId: string): Promise<CatalogResourceRecord | undefined> {
+    return (await this.catalogTable()).get(`${ownerId}|${resourceId}`)
+  }
+
+  /**
+   * The identity that owns the origin Space. The single-user installation still
+   * resolves it through the spaces service when one is mounted; without it, the
+   * product owner is the origin owner.
+   * @param ownerId - the product owner.
+   * @param originSpaceId - the origin Space.
+   * @returns the identity allowed to approve.
+   */
+  private async originOwnerOf(ownerId: string, originSpaceId: string): Promise<string> {
+    const spaces = this.ctx.get('faberloomSpaces') as {
+      readonly get?: (actor: { id: string; role: string; companyId: undefined; readOnly: boolean }, id: string) => Promise<{ readonly ownerId?: string }>
+    } | undefined
+    if (spaces?.get === undefined) return ownerId
+    try {
+      const space = await spaces.get({ id: ownerId, role: 'admin', companyId: undefined, readOnly: false }, originSpaceId)
+      return space.ownerId ?? ownerId
+    } catch {
+      // The origin Space is not readable by the product owner: the request is
+      // still stored, and only a resolved owner may approve it.
+      return ownerId
+    }
+  }
+
+  /** One stored connection or a stable refusal. */
+  private async requireEntry(ownerId: string, connectionId: string): Promise<ConnectionRegistryEntry> {
+    const entry = (await this.registryTable()).get(`${ownerId}|${connectionId}`)
+    if (entry === undefined) throw new ConnectionFlowError('INVALID_SCOPE', `connection ${connectionId} was not found`)
+    return entry
+  }
+
+  /**
+   * Register the values the origin may export for one resource version. Values
+   * outside the reviewed projection are discarded; the catalog stays metadata.
+   * @param ownerId - the owning identity.
+   * @param input - resource, version, and the named values.
+   * @returns the stored row.
+   */
+  async registerResourceValues(
+    ownerId: string,
+    input: { readonly resourceId: string; readonly version: string; readonly values: Readonly<Record<string, string>> },
+  ): Promise<ResourceValuesRecord> {
+    const resource = await this.catalogRecord(ownerId, input.resourceId)
+    if (resource === undefined) throw new ConnectionFlowError('INVALID_SCOPE', 'unknown resource')
+    if (resource.version !== input.version) throw new ConnectionFlowError('INVALID_SCOPE', 'resource version mismatch')
+    if (!classifyResource(resource).exportable) throw new ConnectionFlowError('INVALID_SCOPE', 'resource is not exportable')
+    const allowed = new Set(resource.exportableFields)
+    const values: Record<string, string> = {}
+    for (const [field, value] of Object.entries(input.values)) {
+      if (allowed.has(field)) values[field] = value
+    }
+    const table = await this.valuesTable()
+    const key = `${ownerId}|${input.resourceId}|${input.version}`
+    const record: ResourceValuesRecord = {
+      ownerId,
+      resourceId: input.resourceId,
+      version: input.version,
+      values,
+      updatedAt: new Date().toISOString(),
+    }
+    if (table.get(key) === undefined) await table.put(key, record)
+    else await table.update(key, () => record)
+    return record
+  }
+
+  /**
+   * Open one connection request with its exact scope. The request is inert: it
+   * grants nothing until the origin owner approves the version it saw.
+   * @param ownerId - the owning identity.
+   * @param requester - the actor fixed by the server.
+   * @param input - the requested scope.
+   * @returns the stored request.
+   */
+  async requestConnection(
+    ownerId: string,
+    requester: CatalogRequester,
+    input: ConnectionRequestInput,
+  ): Promise<ConnectionRegistryEntry> {
+    if (requester.ownerId !== ownerId) throw new ConnectionFlowError('INVALID_SCOPE', 'requester owner mismatch')
+    const key = `${ownerId}|${input.connectionId}`
     return await this.serializeRegistry(key, async () => {
-      const table = await this.registryTable()
-      const current = table.get(key)
-      const decision = applyRegistryEvent(current, ownerId, input, new Date().toISOString())
-      if (decision.accepted) await table.put(key, { ...decision.entry, fields: [...decision.entry.fields] })
-      return decision.entry
+      if ((await this.registryTable()).get(key) !== undefined) {
+        throw new ConnectionFlowError('ALREADY_EXISTS', input.connectionId)
+      }
+      const now = new Date().toISOString()
+      const fact = connectionRequestFact(ownerId, { ...input, requesterId: requester.actorId }, now)
+      const scope = validateRequestScope({ ...input, requesterId: requester.actorId }, now)
+      const projectable: Record<string, readonly string[]> = {}
+      for (const resourceId of scope.resourceIds) {
+        const resource = await this.catalogRecord(ownerId, resourceId)
+        if (resource === undefined || resource.spaceId !== scope.originSpaceId) {
+          throw new ConnectionFlowError('INVALID_SCOPE', `resource ${resourceId} is not in the origin`)
+        }
+        if (!classifyResource(resource).exportable) {
+          throw new ConnectionFlowError('INVALID_SCOPE', `resource ${resourceId} is not exportable`)
+        }
+        if (resource.version !== scope.resourceVersions[resourceId]) {
+          throw new ConnectionFlowError('INVALID_SCOPE', `resource ${resourceId} changed since the request`)
+        }
+        projectable[resourceId] = projectableFields(resource, requester)
+      }
+      validateProjection(scope, projectable)
+      const originOwnerId = await this.originOwnerOf(ownerId, scope.originSpaceId)
+      return await this.writeRegistryFact(ownerId, { ...fact.input, originOwnerId })
     })
   }
 
   /**
-   * List one owner's registered connections, oldest id first.
+   * Approve, approve with less scope, or reject one request. Only the origin
+   * owner may decide, and only against the exact revision and fingerprint seen.
+   * @param ownerId - the owning identity.
+   * @param approverId - the actor deciding.
+   * @param connectionId - the request.
+   * @param decision - the decision and the version it saw.
+   * @returns the advanced row.
+   */
+  async decideConnection(
+    ownerId: string,
+    approverId: string,
+    connectionId: string,
+    decision: ConnectionDecisionInput,
+  ): Promise<ConnectionRegistryEntry> {
+    const key = `${ownerId}|${connectionId}`
+    return await this.serializeRegistry(key, async () => {
+      const current = (await this.registryTable()).get(key)
+      if (current === undefined) throw new ConnectionFlowError('INVALID_SCOPE', `connection ${connectionId} was not found`)
+      const originOwnerId = current.originOwnerId ?? ownerId
+      if (approverId !== originOwnerId) {
+        throw new ConnectionFlowError('NOT_ORIGIN_OWNER', 'only the origin owner approves')
+      }
+      const fact = connectionDecisionFact(current, decision, approverId, new Date().toISOString())
+      if (fact.state === 'approved') {
+        const requester: CatalogRequester = {
+          ownerId,
+          actorId: current.requesterId ?? ownerId,
+          companyId: '',
+          audiences: ['owner'],
+        }
+        const projectable: Record<string, readonly string[]> = {}
+        for (const resourceId of current.resourceIds) {
+          const resource = await this.catalogRecord(ownerId, resourceId)
+          if (resource === undefined) continue
+          projectable[resourceId] = projectableFields(resource, requester)
+        }
+        validateProjection(validateRequestScope({
+          connectionId,
+          requesterId: current.requesterId ?? ownerId,
+          originSpaceId: current.originSpaceId,
+          destinationSpaceId: current.destinationSpaceId,
+          form: current.form,
+          fields: fact.fields,
+          resourceIds: current.resourceIds,
+          resourceVersions: current.resourceVersions,
+          purpose: current.purpose,
+          caseId: current.caseId,
+          validUntil: fact.validUntil ?? null,
+          singleUse: current.singleUse,
+        }, new Date().toISOString()), projectable)
+      }
+      return await this.writeRegistryFact(ownerId, fact)
+    })
+  }
+
+  /**
+   * Revoke one connection. Revocation is terminal, advances the revision, and
+   * marks every receipt and copy derived from it as revoked.
+   * @param ownerId - the owning identity.
+   * @param revokedBy - the actor revoking.
+   * @param connectionId - the connection.
+   * @returns the revoked row.
+   */
+  async revokeConnection(ownerId: string, revokedBy: string, connectionId: string): Promise<ConnectionRegistryEntry> {
+    const key = `${ownerId}|${connectionId}`
+    const entry = await this.serializeRegistry(key, async () => {
+      const current = (await this.registryTable()).get(key)
+      if (current === undefined) throw new ConnectionFlowError('INVALID_SCOPE', `connection ${connectionId} was not found`)
+      const originOwnerId = current.originOwnerId ?? ownerId
+      if (revokedBy !== originOwnerId && revokedBy !== ownerId) {
+        throw new ConnectionFlowError('NOT_ORIGIN_OWNER', 'only the origin owner revokes')
+      }
+      return await this.writeRegistryFact(ownerId, connectionRevocationFact(current, revokedBy, new Date().toISOString()))
+    })
+    await this.markDerivatives(ownerId, connectionId)
+    return entry
+  }
+
+  /** Mark every receipt and copy of one connection as revoked. */
+  private async markDerivatives(ownerId: string, connectionId: string): Promise<void> {
+    const provenance = await this.provenanceTable()
+    for (const [key, record] of provenance.entries()) {
+      if (record.ownerId !== ownerId || record.connectionId !== connectionId || record.state === 'revoked') continue
+      await provenance.update(key, () => ({ ...record, state: 'revoked' }))
+    }
+    const copies = await this.copyTable()
+    for (const [key, record] of copies.entries()) {
+      if (record.ownerId !== ownerId || record.connectionId !== connectionId || record.state === 'revoked') continue
+      await copies.update(key, () => ({ ...record, state: 'revoked' }))
+    }
+  }
+
+  /**
+   * List one revision and the current one, so a surface can show a stale
+   * version's state and link to the live one.
+   * @param ownerId - the owning identity.
+   * @param connectionId - the connection.
+   * @param revision - the revision asked for.
+   * @returns the stored revision and the current row.
+   */
+  async connectionVersion(
+    ownerId: string,
+    connectionId: string,
+    revision: number,
+  ): Promise<{ readonly entry: ConnectionRegistryEntry; readonly current: ConnectionRegistryEntry; readonly isCurrent: boolean }> {
+    const current = await this.requireEntry(ownerId, connectionId)
+    const entry = (await this.historyTable()).get(`${ownerId}|${connectionId}|${String(revision)}`) ?? current
+    return { entry, current, isCurrent: entry.revision === current.revision }
+  }
+
+  /**
+   * List every stored revision of one connection, oldest first.
+   * @param ownerId - the owning identity.
+   * @param connectionId - the connection.
+   * @returns the immutable revisions.
+   */
+  async connectionHistory(ownerId: string, connectionId: string): Promise<readonly ConnectionRegistryEntry[]> {
+    const out: ConnectionRegistryEntry[] = []
+    for (const [key, record] of (await this.historyTable()).entries()) {
+      if (!key.startsWith(`${ownerId}|${connectionId}|`)) continue
+      out.push(record)
+    }
+    out.sort((left, right) => left.revision - right.revision)
+    return out
+  }
+
+  /**
+   * List one owner's registered connections, oldest id first, with the state
+   * computed at this instant (an approved connection past its date is expired).
    * @param ownerId - the owning identity.
    * @returns the registry rows.
    */
   async connectionRegistry(ownerId: string): Promise<readonly ConnectionRegistryEntry[]> {
+    const now = new Date().toISOString()
     const out: ConnectionRegistryEntry[] = []
     for (const [, record] of (await this.registryTable()).entries()) {
-      if (record.ownerId === ownerId) out.push(record)
+      if (record.ownerId === ownerId) out.push({ ...record, state: connectionStateAt(record, now) })
     }
     out.sort((left, right) => left.connectionId.localeCompare(right.connectionId))
+    return out
+  }
+
+  /** The requests still waiting for the origin owner. */
+  async connectionRequests(ownerId: string): Promise<readonly ConnectionRegistryEntry[]> {
+    return (await this.connectionRegistry(ownerId)).filter(entry => entry.state === 'requested')
+  }
+
+  /** The traces of one connection, oldest first. */
+  private async tracesOf(ownerId: string, connectionId: string): Promise<DeliveryTrace[]> {
+    const out: DeliveryTrace[] = []
+    for (const [, record] of (await this.traceTable()).entries()) {
+      if (record.ownerId !== ownerId || record.connectionId !== connectionId) continue
+      out.push({
+        traceId: record.traceId,
+        reason: record.reason as DeliveryTrace['reason'],
+        allowed: record.allowed,
+        fields: record.fields,
+        resourceId: record.resourceId,
+        resourceVersion: record.resourceVersion,
+        caseId: record.caseId,
+        revision: record.revision,
+        at: record.at,
+      })
+    }
+    out.sort((left, right) => left.at.localeCompare(right.at) || left.traceId.localeCompare(right.traceId))
+    return out
+  }
+
+  /**
+   * Deliver the approved fields of one resource version. The trace is written
+   * before any value is returned; a revoked, expired, stale, or out-of-scope
+   * delivery is refused and still audited. The call is serialized with
+   * revocation for the same connection.
+   * @param ownerId - the owning identity.
+   * @param requester - the actor fixed by the server.
+   * @param connectionId - the connection.
+   * @param request - trace, case, resource, version, and fields.
+   * @returns the decision, values, missing fields, and trace.
+   */
+  async deliverConnection(
+    ownerId: string,
+    requester: CatalogRequester,
+    connectionId: string,
+    request: DeliveryRequest,
+  ): Promise<{
+    readonly decision: DeliveryDecision
+    readonly values: Readonly<Record<string, string>>
+    readonly missing: readonly string[]
+    readonly trace: DeliveryTrace
+  }> {
+    const key = `${ownerId}|${connectionId}`
+    return await this.serializeRegistry(key, async () => {
+      const entry = await this.requireEntry(ownerId, connectionId)
+      const resource = await this.catalogRecord(ownerId, request.resourceId) ?? null
+      const traceTable = await this.traceTable()
+      const traceKey = `${ownerId}|${request.traceId}`
+      const priorRecord = traceTable.get(traceKey)
+      if (priorRecord !== undefined && priorRecord.connectionId !== connectionId) {
+        throw new ConnectionFlowError('ALREADY_DECIDED', 'trace id belongs to another connection')
+      }
+      const prior: DeliveryTrace | null = priorRecord === undefined ? null : {
+        traceId: priorRecord.traceId,
+        reason: priorRecord.reason as DeliveryTrace['reason'],
+        allowed: priorRecord.allowed,
+        fields: priorRecord.fields,
+        resourceId: priorRecord.resourceId,
+        resourceVersion: priorRecord.resourceVersion,
+        caseId: priorRecord.caseId,
+        revision: priorRecord.revision,
+        at: priorRecord.at,
+      }
+      let decision = decideDelivery(entry, resource, request, requester, new Date().toISOString(), prior, 'extract')
+      if (prior === null && entry.singleUse && singleUseConsumed(await this.tracesOf(ownerId, connectionId))) {
+        decision = { allowed: false, reason: 'SINGLE_USE_CONSUMED', fields: [] }
+      }
+      const now = new Date().toISOString()
+      const trace: DeliveryTrace = {
+        traceId: request.traceId,
+        reason: decision.reason,
+        allowed: decision.allowed,
+        fields: decision.fields,
+        resourceId: request.resourceId,
+        resourceVersion: request.resourceVersion,
+        caseId: request.caseId,
+        revision: entry.revision,
+        at: now,
+      }
+      if (prior === null) await traceTable.put(traceKey, { ownerId, ...trace, connectionId, fields: [...trace.fields] })
+      if (!decision.allowed) return { decision, values: {}, missing: [], trace }
+      const values = (await this.valuesTable()).get(`${ownerId}|${request.resourceId}|${request.resourceVersion}`)?.values ?? {}
+      const delivered: Record<string, string> = {}
+      const missing: string[] = []
+      for (const field of decision.fields) {
+        const value = values[field]
+        if (value === undefined) missing.push(field)
+        else delivered[field] = value
+      }
+      if (prior === null) {
+        const receipt: ProvenanceRecord = {
+          ownerId,
+          receiptId: request.traceId,
+          caseId: entry.caseId,
+          connectionId: entry.connectionId,
+          revision: entry.revision,
+          originSpaceId: entry.originSpaceId,
+          destinationSpaceId: entry.destinationSpaceId,
+          resourceId: request.resourceId,
+          resourceVersion: request.resourceVersion,
+          fields: decision.fields,
+          state: 'active',
+          createdAt: now,
+        }
+        await (await this.provenanceTable()).put(`${ownerId}|${request.traceId}`, { ...receipt, fields: [...receipt.fields] })
+      }
+      return { decision, values: delivered, missing, trace }
+    })
+  }
+
+  /**
+   * Read one referenced value live. Every call revalidates the connection, the
+   * resource, and its exact version, and writes its own trace; a revoked or
+   * stale reference is refused even when an earlier read succeeded.
+   * @param ownerId - the owning identity.
+   * @param requester - the actor fixed by the server.
+   * @param connectionId - the reference connection.
+   * @param request - trace, case, resource, version, and fields.
+   * @returns the decision, live values, and the receipt when it was delivered.
+   */
+  async readReference(
+    ownerId: string,
+    requester: CatalogRequester,
+    connectionId: string,
+    request: DeliveryRequest,
+  ): Promise<{
+    readonly decision: DeliveryDecision
+    readonly values: Readonly<Record<string, string>>
+    readonly missing: readonly string[]
+    readonly receipt: ProvenanceRecord | null
+  }> {
+    const key = `${ownerId}|${connectionId}`
+    return await this.serializeRegistry(key, async () => {
+      const entry = await this.requireEntry(ownerId, connectionId)
+      const resource = await this.catalogRecord(ownerId, request.resourceId) ?? null
+      const traceTable = await this.traceTable()
+      const priorRecord = traceTable.get(`${ownerId}|${request.traceId}`)
+      const prior: DeliveryTrace | null = priorRecord === undefined ? null : {
+        traceId: priorRecord.traceId,
+        reason: priorRecord.reason as DeliveryTrace['reason'],
+        allowed: priorRecord.allowed,
+        fields: priorRecord.fields,
+        resourceId: priorRecord.resourceId,
+        resourceVersion: priorRecord.resourceVersion,
+        caseId: priorRecord.caseId,
+        revision: priorRecord.revision,
+        at: priorRecord.at,
+      }
+      const now = new Date().toISOString()
+      const decision = decideDelivery(entry, resource, request, requester, now, prior, 'reference')
+      if (prior === null) {
+        await traceTable.put(`${ownerId}|${request.traceId}`, {
+          ownerId,
+          traceId: request.traceId,
+          connectionId: entry.connectionId,
+          revision: entry.revision,
+          reason: decision.reason,
+          allowed: decision.allowed,
+          fields: [...decision.fields],
+          resourceId: request.resourceId,
+          resourceVersion: request.resourceVersion,
+          caseId: request.caseId,
+          at: now,
+        })
+      }
+      if (!decision.allowed) return { decision, values: {}, missing: [], receipt: null }
+      const values = (await this.valuesTable()).get(`${ownerId}|${request.resourceId}|${request.resourceVersion}`)?.values ?? {}
+      const delivered: Record<string, string> = {}
+      const missing: string[] = []
+      for (const field of decision.fields) {
+        const value = values[field]
+        if (value === undefined) missing.push(field)
+        else delivered[field] = value
+      }
+      const receipt: ProvenanceRecord = {
+        ownerId,
+        receiptId: request.traceId,
+        caseId: entry.caseId,
+        connectionId: entry.connectionId,
+        revision: entry.revision,
+        originSpaceId: entry.originSpaceId,
+        destinationSpaceId: entry.destinationSpaceId,
+        resourceId: request.resourceId,
+        resourceVersion: request.resourceVersion,
+        fields: decision.fields,
+        state: 'active',
+        createdAt: now,
+      }
+      await (await this.provenanceTable()).put(`${ownerId}|${request.traceId}`, { ...receipt, fields: [...receipt.fields] })
+      return { decision, values: delivered, missing, receipt }
+    })
+  }
+
+  /**
+   * Materialize one exact resource version as a copy. A copy has its own gate:
+   * the connection must be of form `copy` and the content is hashed and sized
+   * before it is stored.
+   * @param ownerId - the owning identity.
+   * @param requester - the actor fixed by the server.
+   * @param connectionId - the copy connection.
+   * @param input - trace, case, resource, version, fields, and content.
+   * @returns the copy, including its content.
+   */
+  async copyConnection(
+    ownerId: string,
+    requester: CatalogRequester,
+    connectionId: string,
+    input: DeliveryRequest & { readonly copyId: string; readonly content: string },
+  ): Promise<{ readonly decision: DeliveryDecision; readonly copy: CopyRecord | null }> {
+    const key = `${ownerId}|${connectionId}`
+    return await this.serializeRegistry(key, async () => {
+      const entry = await this.requireEntry(ownerId, connectionId)
+      const resource = await this.catalogRecord(ownerId, input.resourceId) ?? null
+      const traceTable = await this.traceTable()
+      const traceKey = `${ownerId}|${input.traceId}`
+      const priorRecord = traceTable.get(traceKey)
+      const prior: DeliveryTrace | null = priorRecord === undefined ? null : {
+        traceId: priorRecord.traceId,
+        reason: priorRecord.reason as DeliveryTrace['reason'],
+        allowed: priorRecord.allowed,
+        fields: priorRecord.fields,
+        resourceId: priorRecord.resourceId,
+        resourceVersion: priorRecord.resourceVersion,
+        caseId: priorRecord.caseId,
+        revision: priorRecord.revision,
+        at: priorRecord.at,
+      }
+      const decision = decideCopy(entry, resource, input, requester, new Date().toISOString(), prior)
+      if (prior === null) {
+        await traceTable.put(traceKey, {
+          ownerId,
+          traceId: input.traceId,
+          connectionId,
+          revision: entry.revision,
+          reason: decision.reason,
+          allowed: decision.allowed,
+          fields: [...decision.fields],
+          resourceId: input.resourceId,
+          resourceVersion: input.resourceVersion,
+          caseId: input.caseId,
+          at: new Date().toISOString(),
+        })
+      }
+      if (!decision.allowed) return { decision, copy: null }
+      const existing = (await this.copyTable()).get(`${ownerId}|${input.copyId}`)
+      if (existing !== undefined) return { decision, copy: { ...existing } }
+      const digest = copyDigest(input.content)
+      const copy: CopyRecord = {
+        ownerId,
+        copyId: input.copyId,
+        connectionId,
+        revision: entry.revision,
+        caseId: entry.caseId,
+        originSpaceId: entry.originSpaceId,
+        destinationSpaceId: entry.destinationSpaceId,
+        resourceId: input.resourceId,
+        resourceVersion: input.resourceVersion,
+        sha256: digest.sha256,
+        bytes: digest.bytes,
+        state: 'active',
+        createdAt: new Date().toISOString(),
+        content: input.content,
+      }
+      await (await this.copyTable()).put(`${ownerId}|${input.copyId}`, copy)
+      await (await this.provenanceTable()).put(`${ownerId}|${input.traceId}`, {
+        ownerId,
+        receiptId: input.traceId,
+        caseId: entry.caseId,
+        connectionId,
+        revision: entry.revision,
+        originSpaceId: entry.originSpaceId,
+        destinationSpaceId: entry.destinationSpaceId,
+        resourceId: input.resourceId,
+        resourceVersion: input.resourceVersion,
+        fields: [...decision.fields],
+        state: 'active',
+        createdAt: copy.createdAt,
+      })
+      return { decision, copy }
+    })
+  }
+
+  /**
+   * Read one materialized copy. A copy whose connection was revoked is marked
+   * and refused; the stored bytes and digest never change.
+   * @param ownerId - the owning identity.
+   * @param copyId - the copy.
+   * @returns the copy, or null when it is not readable.
+   */
+  async readCopy(ownerId: string, copyId: string): Promise<CopyRecord | null> {
+    const table = await this.copyTable()
+    const record = table.get(`${ownerId}|${copyId}`)
+    if (record === undefined) return null
+    if (record.state === 'revoked') return null
+    const entry = (await this.registryTable()).get(`${ownerId}|${record.connectionId}`)
+    if (entry === undefined || connectionStateAt(entry, new Date().toISOString()) !== 'approved') {
+      await table.update(`${ownerId}|${copyId}`, () => ({ ...record, state: 'revoked' }))
+      return null
+    }
+    return { ...record }
+  }
+
+  /**
+   * The provenance receipts of one case, oldest first. A line shows where its
+   * value came from without opening the origin Space.
+   * @param ownerId - the owning identity.
+   * @param caseId - the case.
+   * @returns the receipts.
+   */
+  async provenanceForCase(ownerId: string, caseId: string): Promise<readonly ProvenanceRecord[]> {
+    const out: ProvenanceRecord[] = []
+    for (const [, record] of (await this.provenanceTable()).entries()) {
+      if (record.ownerId !== ownerId || record.caseId !== caseId) continue
+      out.push(record)
+    }
+    out.sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+    return out
+  }
+
+  /**
+   * The provenance receipts of one connection.
+   * @param ownerId - the owning identity.
+   * @param connectionId - the connection.
+   * @returns the receipts.
+   */
+  async provenanceForConnection(ownerId: string, connectionId: string): Promise<readonly ProvenanceRecord[]> {
+    const out = (await this.allProvenance(ownerId)).filter(record => record.connectionId === connectionId)
+    out.sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+    return out
+  }
+
+  /** Every provenance receipt of one owner. */
+  private async allProvenance(ownerId: string): Promise<readonly ProvenanceRecord[]> {
+    const out: ProvenanceRecord[] = []
+    for (const [, record] of (await this.provenanceTable()).entries()) {
+      if (record.ownerId === ownerId) out.push(record)
+    }
     return out
   }
 }

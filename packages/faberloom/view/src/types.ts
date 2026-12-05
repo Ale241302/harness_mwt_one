@@ -1154,7 +1154,88 @@ export interface FaberLoomMemoryRow {
 /** Consumer-facing types of the product connections service, re-exported so the
  * Remote boundary resolves them from this package's own public type subpath. */
 export type { FaberLoomConnection, ConnectionInput, ConnectionProbe } from '@deepseek-ai/dsh-faberloom-connections'
-export type { CatalogItem, CatalogPage, CatalogRequester, ConnectionRegistryEntry, ConnectionRegistryInput } from '@deepseek-ai/dsh-faberloom-connections'
+export type { CatalogItem, CatalogPage, CatalogRequester, CatalogResourceInput, ConnectionRegistryEntry, ConnectionRegistryInput } from '@deepseek-ai/dsh-faberloom-connections'
+
+import type {
+  ConnectionRegistryEntry as ConnectionRegistryEntryType,
+  ProvenanceRecord as ProvenanceRecordType,
+  CopyRecord as CopyRecordType,
+  DeliveryDecision as DeliveryDecisionType,
+  DeliveryReason as DeliveryReasonType,
+  ConnectionForm as ConnectionFormType,
+  ConnectionState as ConnectionStateType,
+} from '@deepseek-ai/dsh-faberloom-connections'
+import type {
+  InheritanceKind as InheritanceKindType,
+  InheritanceRecord as InheritanceRecordType,
+} from '@deepseek-ai/dsh-faberloom-spaces'
+
+/** Form a cross-Space connection takes, declared on this package's type subpath. */
+export type ConnectionForm = ConnectionFormType
+/** Lifecycle of one cross-Space connection. */
+export type ConnectionState = ConnectionStateType
+/** One provenance receipt on a destination line. */
+export type ProvenanceRecord = ProvenanceRecordType
+/** One materialized copy of a resource version. */
+export type CopyRecord = CopyRecordType
+/** The decision one delivery produced. */
+export type DeliveryDecision = DeliveryDecisionType
+/** Why a delivery, reference, or copy was refused. */
+export type DeliveryReason = DeliveryReasonType
+/** Kind of material one inheritance covers. */
+export type InheritanceKind = InheritanceKindType
+/** One stored parent→child inheritance. */
+export type InheritanceRecord = InheritanceRecordType
+
+/** One connection request the destination sends; the server mints ids and actor. */
+export interface FaberLoomSpaceConnectionRequest {
+  /** Origin Space. */
+  readonly originSpaceId: string
+  /** Destination Space. */
+  readonly destinationSpaceId: string
+  /** Form the connection takes. */
+  readonly form: 'extract' | 'reference' | 'copy'
+  /** Fields the destination asks to receive. */
+  readonly fields: readonly string[]
+  /** Resources the connection names. */
+  readonly resourceIds: readonly string[]
+  /** Exact versions the request saw, by resource id. */
+  readonly resourceVersions: Readonly<Record<string, string>>
+  /** Purpose and case the connection is bound to. */
+  readonly purpose: string
+  /** Case the connection is bound to. */
+  readonly caseId: string
+  /** Hard expiry, or null while the case closes first. */
+  readonly validUntil: string | null
+  /** Whether one delivery consumes the connection. */
+  readonly singleUse: boolean
+}
+
+/** One decision over a stored connection request. */
+export interface FaberLoomConnectionDecision {
+  /** Decision kind. */
+  readonly kind: 'approve' | 'approve-reduced' | 'reject'
+  /** Revision the approver saw. */
+  readonly expectedRevision: number
+  /** Fingerprint the approver saw. */
+  readonly expectedFingerprint: string
+  /** Reduced fields, only for `approve-reduced`. */
+  readonly fields?: readonly string[]
+  /** Expiry the approver accepts, or null. */
+  readonly validUntil?: string | null
+  /** Reason for a rejection. */
+  readonly reason?: string | null
+}
+
+/** One revision of a connection plus the live row. */
+export interface FaberLoomConnectionVersion {
+  /** Revision asked for. */
+  readonly entry: ConnectionRegistryEntryType
+  /** Current stored row. */
+  readonly current: ConnectionRegistryEntryType
+  /** Whether the requested revision is the current one. */
+  readonly isCurrent: boolean
+}
 
 /** One routine step as the editor reads it. */
 export interface FaberLoomRoutineStepRow {

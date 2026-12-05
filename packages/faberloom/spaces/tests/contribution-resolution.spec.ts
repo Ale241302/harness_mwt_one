@@ -8,6 +8,7 @@ import {
   OWNER_A2,
   bootBoard,
 } from '../../board/tests/helpers/harness.ts'
+import { approvePendingInheritance } from './helpers/approve-inheritance.ts'
 
 const OWNER: SpaceActor = { id: OWNER_A, role: 'admin', companyId: COMPANY_A, readOnly: false }
 const MEMBER: SpaceActor = { id: OWNER_A2, role: 'client_b2b', companyId: COMPANY_A, readOnly: false }
@@ -44,6 +45,7 @@ describe('3B.1 contribution resolution and parent authorization', () => {
       title: 'Hijo',
       parentId: parent.id,
     })
+    await approvePendingInheritance(harness.spaces, OWNER, child.id, parent.id)
     await harness.spaces.update(OWNER, parent.id, {
       members: [OWNER_A2],
       context: { 'regla-padre': 'valor compartido' },
@@ -76,6 +78,7 @@ describe('3B.1 contribution resolution and parent authorization', () => {
     const parent = await harness.spaces.create(OWNER, { title: 'Padre' })
     await harness.spaces.update(OWNER, parent.id, { context: { 'regla-padre': 'valor compartido' } })
     const child = await harness.spaces.create(OWNER, { title: 'Hijo', parentId: parent.id })
+    await approvePendingInheritance(harness.spaces, OWNER, child.id, parent.id)
     await harness.spaces.update(OWNER, child.id, { members: [OWNER_A2] })
 
     const grant = await harness.ctx.faberloomShares.create(OWNER.id, {

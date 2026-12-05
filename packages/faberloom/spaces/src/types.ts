@@ -6,6 +6,7 @@
  */
 
 import type { Branded } from '@deepseek-ai/dsh-brand'
+import type { InheritanceKind } from './inheritance.ts'
 
 /** Identifies one space record. A generated uuid, never a path. */
 export type FaberLoomSpaceId = Branded<'FaberLoomSpaceId'>
@@ -121,8 +122,24 @@ export interface CreateSpaceInput {
   readonly workspaceId?: string
   /** Owner's directive for this Space's agent; empty keeps the agent's own persona. */
   readonly prompt?: string
-  /** Whether the new space inherits its ancestors' context; defaults to true. */
+  /** Whether the new space asks for its parent's context; defaults to true. It requests, never approves. */
   readonly inheritContext?: boolean
+  /** Express approval the parent owner may give while creating the child. */
+  readonly inheritApproval?: SpaceInheritanceApprovalInput
+}
+
+/** The express approval a parent owner may include when creating a child. */
+export interface SpaceInheritanceApprovalInput {
+  /** Kinds the child may consume; defaults to context and memory. */
+  readonly kinds?: readonly InheritanceKind[]
+  /** Named keys or fields; empty means every field of the chosen kinds. */
+  readonly fields?: readonly string[]
+  /** Why the child needs the parent's material. */
+  readonly purpose: string
+  /** Case the inheritance serves, or null for the approved all-case scope. */
+  readonly caseId?: string | null
+  /** Hard expiry, at most 90 days from creation. */
+  readonly validUntil?: string | null
 }
 
 /**

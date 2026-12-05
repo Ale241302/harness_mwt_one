@@ -874,6 +874,23 @@ function registerSurface(ctx: ClientContext): void {
       saveConnection: input => viewRemote().saveConnection(input),
       removeConnection: id => viewRemote().removeConnection(id),
       probeConnection: id => viewRemote().probeConnection(id),
+      spaceConnections: {
+        list: () => viewRemote().connectionRegistry(),
+        catalog: () => viewRemote().connectionCatalog(),
+        register: input => viewRemote().registerSpaceResource(input),
+        request: input => viewRemote().requestSpaceConnection(input),
+        decide: (id, decision) => viewRemote().decideSpaceConnection(id, decision),
+        revoke: id => viewRemote().revokeSpaceConnection(id),
+        history: id => viewRemote().connectionHistory(id),
+        version: (id, revision) => viewRemote().connectionVersion(id, revision),
+        fingerprint: id => viewRemote().connectionFingerprint(id),
+        provenance: caseId => viewRemote().connectionProvenance(caseId),
+        inheritances: spaceId => viewRemote().spaceInheritances(spaceId),
+        inheritanceFingerprint: id => viewRemote().spaceInheritanceFingerprint(id),
+        decideInheritance: (id, expectedRevision, expectedFingerprint) =>
+          viewRemote().decideSpaceInheritance(id, expectedRevision, expectedFingerprint),
+        revokeInheritance: id => viewRemote().revokeSpaceInheritance(id),
+      },
       // The Connections table merges this owner's MCP servers beside their mail
       // connections; the registry owns their records and their secrets.
       mcpServers: () => viewRemote().mcpServers(),

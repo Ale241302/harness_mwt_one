@@ -13,6 +13,7 @@ import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import { MemoryMediaPool, MemoryStorageBackend } from '../../../storage/storage-domain/tests/helpers/memory-backend.ts'
 import FaberLoomSpaces from '../src/index.ts'
 import type { SpaceActor } from '../src/index.ts'
+import { approvePendingInheritance } from './helpers/approve-inheritance.ts'
 
 const A1: SpaceActor = { id: 'a1@sondelsa.com', role: 'client_b2b', companyId: 'co-sondel', readOnly: false }
 const A2: SpaceActor = { id: 'a2@sondelsa.com', role: 'client_b2b', companyId: 'co-sondel', readOnly: false }
@@ -78,6 +79,7 @@ describe('W1.5 space read isolation', () => {
     const { spaces } = await harness()
     const a1 = await spaces.create(A1, { title: 'A1 Marluvas' })
     const child = await spaces.create(A1, { title: 'A1 Costa Rica', parentId: a1.id })
+    await approvePendingInheritance(spaces, A1, child.id, a1.id)
     await spaces.remember(A1, 'dato de A1', [a1.id])
     const b1 = await spaces.create(B1, { title: 'B1 Sonepar' })
     await spaces.remember(B1, 'dato de B1', [b1.id])

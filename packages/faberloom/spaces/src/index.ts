@@ -10,7 +10,16 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { spacesDomainSpec, type SpaceFileRecord, type SpaceLinkRecord, type SpaceMemoryRecord, type SpaceRecord } from './spec.ts'
+import { spacesDomainSpec, type InheritanceRecordShape, type SpaceFileRecord, type SpaceLinkRecord, type SpaceMemoryRecord, type SpaceRecord } from './spec.ts'
+import {
+  decideInheritance,
+  inheritanceCovers,
+  inheritanceFingerprint,
+  validateInheritanceScope,
+  InheritanceError,
+  type InheritanceKind,
+  type InheritanceRecord,
+} from './inheritance.ts'
 import type { Domain, KvTable } from '@deepseek-ai/dsh-storage-domain'
 // Type-only: pulls the shares service's Context merge for the access check.
 import type {} from '@deepseek-ai/dsh-faberloom-shares'
@@ -44,9 +53,12 @@ import type {
   SpaceMatch,
   SpaceReference,
   SpaceSource,
+  SpaceInheritanceApprovalInput,
   UpdateSpaceInput,
   WorkdirReference,
 } from './types.ts'
+
+export * from './inheritance.ts'
 
 /** Largest file this slice stores inline in the domain (1 MiB). */
 const MAX_FILE_BYTES = 1_000_000
@@ -323,6 +335,11 @@ export class FaberLoomSpaces extends Service {
     return (await this.domain()).table('links')
   }
 
+  /** The parent→child inheritance table handle. */
+  private async inheritanceTable(): Promise<KvTable<string, InheritanceRecordShape>> {
+    return (await this.domain()).table('inheritances')
+  }
+
   /** Read a record or fail loud. */
   private async requireRecord(id: FaberLoomSpaceId): Promise<{ table: KvTable<FaberLoomSpaceId, SpaceRecord>; record: SpaceRecord }> {
     const table = await this.table()
@@ -399,6 +416,26 @@ export class FaberLoomSpaces extends Service {
       version: 1,
     }
     await table.put(id, record)
+    if (record.parentId !== null && record.inheritContext) {
+      const parent = table.get(record.parentId)
+      if (input.inheritApproval !== undefined && parent?.ownerId !== actor.id) {
+        throw new Error('faberloom: only the parent owner approves inheritance')
+      }
+      const requested = await this.requestInheritance(actor, id, input.inheritApproval ?? {
+        purpose: 'Heredar contexto y memoria del padre',
+        kinds: ['context', 'memory'],
+      })
+      if (input.inheritApproval !== undefined) {
+        await this.approveInheritance(actor, requested.id, {
+          kind: 'approve',
+          expectedRevision: requested.revision,
+          expectedFingerprint: inheritanceFingerprint(requested),
+          ...(input.inheritApproval.kinds === undefined ? {} : { kinds: input.inheritApproval.kinds }),
+          ...(input.inheritApproval.fields === undefined ? {} : { fields: input.inheritApproval.fields }),
+          ...(input.inheritApproval.validUntil === undefined ? {} : { validUntil: input.inheritApproval.validUntil }),
+        })
+      }
+    }
     return toSpace(id, record)
   }
 
@@ -664,7 +701,34 @@ export class FaberLoomSpaces extends Service {
       version: record.version + 1,
     }
     await table.update(id, () => next)
+    if (moving || patch.inheritContext === false) await this.revokeChildInheritances(id, actor)
+    if (managing && next.parentId !== null && next.inheritContext
+      && (moving || (patch.inheritContext === true && !record.inheritContext))) {
+      await this.requestInheritance(actor, id, {
+        purpose: 'Heredar contexto y memoria del padre',
+        kinds: ['context', 'memory'],
+      })
+    }
     return toSpace(id, next)
+  }
+
+  /** Suspend every inheritance of one child; a later enable creates a new request. */
+  private async revokeChildInheritances(descendantId: FaberLoomSpaceId, actor: SpaceActor): Promise<void> {
+    const table = await this.inheritanceTable()
+    const now = new Date().toISOString()
+    for (const [key, row] of [...table.entries()]) {
+      if (row.descendantSpaceId !== descendantId || row.state === 'revoked' || row.state === 'rejected') continue
+      await table.put(key, {
+        ...row,
+        kinds: [...row.kinds],
+        fields: [...row.fields],
+        state: 'revoked',
+        revision: row.revision + 1,
+        revokedAt: now,
+        revokedBy: actor.id,
+        updatedAt: now,
+      })
+    }
   }
 
   /**
@@ -1007,39 +1071,209 @@ export class FaberLoomSpaces extends Service {
   }
 
   /**
-   * Resolve the memory one space sees: its own entries plus, while inheritance
-   * is on, each ancestor's entries.
+   * Request one parent→child inheritance. The row is inert until the parent
+   * owner approves the exact version and fingerprint.
+   * @param actor - the acting identity.
+   * @param descendantId - the child Space.
+   * @param input - kinds, fields, purpose, case, and optional expiry.
+   * @returns the stored request.
+   */
+  async requestInheritance(
+    actor: SpaceActor,
+    descendantId: FaberLoomSpaceId,
+    input: SpaceInheritanceApprovalInput,
+  ): Promise<InheritanceRecord> {
+    const { record } = await this.requireRecord(descendantId)
+    // The owner of the child may request; anyone else needs `manage-members`.
+    // A grantee that only created or moved a shared child does not request.
+    if (record.ownerId !== actor.id && !await this.mayManage(descendantId, record, actor)) {
+      throw new Error('faberloom: space access denied')
+    }
+    const parentId = record.parentId
+    if (parentId === null) throw new InheritanceError('INVALID_SCOPE', 'a root Space has no parent to inherit from')
+    const parent = (await this.table()).get(parentId)
+    if (parent === undefined || !tenantAdmits(parent, actor)) {
+      throw new InheritanceError('INVALID_SCOPE', 'the parent Space is not available')
+    }
+    const now = new Date().toISOString()
+    const scope = validateInheritanceScope({
+      ancestorSpaceId: parentId,
+      descendantSpaceId: descendantId,
+      kinds: input.kinds ?? ['context', 'memory'],
+      fields: input.fields ?? [],
+      purpose: input.purpose,
+      caseId: input.caseId ?? null,
+      validUntil: input.validUntil ?? null,
+    }, now)
+    const table = await this.inheritanceTable()
+    // One open inheritance per pair: a repeated request returns the pending or
+    // approved row instead of creating a second approval path.
+    for (const [, existing] of table.entries()) {
+      if (existing.ancestorSpaceId !== parentId || existing.descendantSpaceId !== descendantId) continue
+      if (existing.state === 'requested' || existing.state === 'approved') return existing
+    }
+    const id = randomUUID()
+    const row: InheritanceRecord = {
+      ownerId: record.ownerId,
+      id,
+      ...scope,
+      state: 'requested',
+      revision: 1,
+      approval: null,
+      requestedBy: actor.id,
+      createdAt: now,
+      updatedAt: now,
+      revokedAt: null,
+      revokedBy: null,
+    }
+    await table.put(`${record.ownerId}|${id}`, { ...row, kinds: [...row.kinds], fields: [...row.fields] })
+    return row
+  }
+
+  /**
+   * Approve, reduce, or reject one inheritance. Only the parent owner decides,
+   * and only against the revision and fingerprint it saw.
+   * @param actor - the parent owner.
+   * @param id - the inheritance.
+   * @param decision - decision with the observed revision and fingerprint.
+   * @returns the advanced row.
+   */
+  async approveInheritance(
+    actor: SpaceActor,
+    id: string,
+    decision: {
+      readonly kind: 'approve' | 'reject'
+      readonly expectedRevision: number
+      readonly expectedFingerprint: string
+      readonly kinds?: readonly InheritanceKind[]
+      readonly fields?: readonly string[]
+      readonly validUntil?: string | null
+    },
+  ): Promise<InheritanceRecord> {
+    const table = await this.inheritanceTable()
+    const found = [...table.entries()].find(([, row]) => row.id === id)
+    if (found === undefined) throw new InheritanceError('INVALID_SCOPE', 'inheritance was not found')
+    const [key, current] = found
+    const ancestor = (await this.table()).get(current.ancestorSpaceId)
+    if (ancestor === undefined) throw new InheritanceError('INVALID_SCOPE', 'the parent Space is gone')
+    if (ancestor.ownerId !== actor.id) {
+      throw new InheritanceError('NOT_PARENT_OWNER', 'only the parent owner approves inheritance')
+    }
+    const now = new Date().toISOString()
+    let next = decideInheritance(current as InheritanceRecord, decision, actor.id, now)
+    // An approval with no case needs a hard date; the ceiling is 90 days.
+    if (next.state === 'approved' && next.validUntil === null && next.caseId === null) {
+      next = { ...next, validUntil: new Date(Date.parse(now) + 90 * 24 * 60 * 60 * 1000).toISOString() }
+    }
+    await table.put(key, { ...next, kinds: [...next.kinds], fields: [...next.fields] })
+    if (next.state === 'approved') {
+      const childKey = current.descendantSpaceId
+      const child = (await this.table()).get(childKey)
+      if (child !== undefined && !child.inheritContext) {
+        await (await this.table()).update(childKey, record => ({
+          ...record,
+          inheritContext: true,
+          updatedAt: now,
+          version: record.version + 1,
+        }))
+      }
+    }
+    return next
+  }
+
+  /**
+   * Revoke one inheritance. Only the parent owner or the child owner may revoke;
+   * a revoked inheritance never reactivates through a later read or restore.
+   * @param actor - the acting identity.
+   * @param id - the inheritance.
+   * @returns the revoked row.
+   */
+  async revokeInheritance(actor: SpaceActor, id: string): Promise<InheritanceRecord> {
+    const table = await this.inheritanceTable()
+    const found = [...table.entries()].find(([, row]) => row.id === id)
+    if (found === undefined) throw new InheritanceError('INVALID_SCOPE', 'inheritance was not found')
+    const [key, current] = found
+    const ancestor = (await this.table()).get(current.ancestorSpaceId)
+    const descendant = (await this.table()).get(current.descendantSpaceId)
+    if (ancestor?.ownerId !== actor.id && descendant?.ownerId !== actor.id) {
+      throw new InheritanceError('NOT_PARENT_OWNER', 'only an owner revokes inheritance')
+    }
+    if (current.state === 'revoked') throw new InheritanceError('REVOKED', 'already revoked')
+    const now = new Date().toISOString()
+    const next: InheritanceRecord = {
+      ...current as InheritanceRecord,
+      state: 'revoked',
+      revision: current.revision + 1,
+      revokedAt: now,
+      revokedBy: actor.id,
+      updatedAt: now,
+    }
+    await table.put(key, { ...next, kinds: [...next.kinds], fields: [...next.fields] })
+    return next
+  }
+
+  /**
+   * List the inheritances of one owner, optionally for one Space.
+   * @param actor - the acting identity.
+   * @param spaceId - optional ancestor or descendant filter.
+   * @returns the rows, oldest first.
+   */
+  async inheritances(actor: SpaceActor, spaceId?: FaberLoomSpaceId): Promise<readonly InheritanceRecord[]> {
+    const out: InheritanceRecord[] = []
+    for (const [, row] of (await this.inheritanceTable()).entries()) {
+      if (row.ownerId !== actor.id) continue
+      if (spaceId !== undefined && row.ancestorSpaceId !== spaceId && row.descendantSpaceId !== spaceId) continue
+      out.push(row as InheritanceRecord)
+    }
+    out.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id))
+    return out
+  }
+
+  /** The latest active inheritance for one child and one kind. */
+  private async activeInheritance(
+    childId: FaberLoomSpaceId,
+    parentId: FaberLoomSpaceId,
+    kind: InheritanceKind,
+  ): Promise<InheritanceRecord | null> {
+    const now = new Date().toISOString()
+    let best: InheritanceRecord | null = null
+    for (const [, row] of (await this.inheritanceTable()).entries()) {
+      if (row.ancestorSpaceId !== parentId || row.descendantSpaceId !== childId) continue
+      if (!inheritanceCovers(row as InheritanceRecord, kind, now)) continue
+      if (best === null || row.revision > best.revision) best = row as InheritanceRecord
+    }
+    return best
+  }
+
+  /**
+   * Resolve the memory one space sees: its own entries plus the parent's own
+   * entries while an exact approval covers memory. The parent's inherited
+   * entries never travel again.
    * @param actor - the acting identity.
    * @param spaceId - the space to resolve for.
-   * @returns entries from the inheriting chain, oldest first.
+   * @returns entries from the approved pair, oldest first.
    * @throws when the space is absent or not readable.
    */
   async effectiveMemory(actor: SpaceActor, spaceId: FaberLoomSpaceId): Promise<FaberLoomSpaceMemory[]> {
-    const chain = new Set<FaberLoomSpaceId>()
-    const seen = new Set<FaberLoomSpaceId>([spaceId])
-    let current: FaberLoomSpaceId = spaceId
-    for (;;) {
-      const { record } = await this.requireRecord(current)
-      if (!await this.mayRead(current, record, actor)) {
-        if (current === spaceId) throw new Error('faberloom: space access denied')
-        break
+    const { table, record } = await this.requireRecord(spaceId)
+    if (!await this.mayRead(spaceId, record, actor)) throw new Error('faberloom: space access denied')
+    const chain = new Set<FaberLoomSpaceId>([spaceId])
+    if (record.inheritContext && record.parentId !== null) {
+      const parent = table.get(record.parentId)
+      const approved = await this.activeInheritance(spaceId, record.parentId, 'memory')
+      if (parent !== undefined && approved !== null && tenantAdmits(parent, actor) && await this.mayRead(record.parentId, parent, actor)) {
+        chain.add(record.parentId)
       }
-      chain.add(current)
-      if (!record.inheritContext) break
-      const parentId = record.parentId ?? undefined
-      if (parentId === undefined || seen.has(parentId)) break
-      seen.add(parentId)
-      current = parentId
     }
     const out: FaberLoomSpaceMemory[] = []
-    for (const [id, record] of (await this.memory()).entries()) {
-      // A shared entry from an owner the actor may read through the chain is
-      // inherited; a private entry stays with its owner.
-      if (record.ownerId !== actor.id && record.visibility === 'private') continue
-      // Inherited entries stay outside the experience until a person approves them.
-      if (record.origin === 'legacy') continue
-      if (!record.spaceIds.some(entry => chain.has(entry))) continue
-      out.push(toMemory(id, record))
+    for (const [id, entry] of (await this.memory()).entries()) {
+      // A shared entry from an owner the actor may read is inherited; a private
+      // entry stays with its owner.
+      if (entry.ownerId !== actor.id && entry.visibility === 'private') continue
+      // Legacy entries stay outside the experience until a person approves them.
+      if (entry.origin === 'legacy') continue
+      if (!entry.spaceIds.some(space => chain.has(space))) continue
+      out.push(toMemory(id, entry))
     }
     out.sort((left, right) => left.createdAt.localeCompare(right.createdAt))
     return out
@@ -1091,46 +1325,44 @@ export class FaberLoomSpaces extends Service {
     const { table, record } = await this.requireRecord(id)
     if (!await this.mayRead(id, record, actor)) throw new Error('faberloom: space access denied')
 
-    const excluded = new Set<FaberLoomSpaceId>()
+    const excluded = new Set<FaberLoomSpaceId>(record.excluded)
     const sources: FaberLoomSpaceId[] = []
     const order: string[] = []
     const candidates = new Map<string, { spaceId: FaberLoomSpaceId; value: string }[]>()
     const dataSources: SpaceSource[] = []
     const seenSource = new Set<string>()
 
-    let currentId: FaberLoomSpaceId = id
-    let current: SpaceRecord = record
-    const seen = new Set<FaberLoomSpaceId>([id])
-    for (;;) {
-      for (const excludedId of current.excluded) excluded.add(excludedId)
-      if (!excluded.has(currentId)) {
-        sources.push(currentId)
-        for (const source of current.sources) {
-          const sourceKey = `${source.kind}:${source.id}`
-          if (seenSource.has(sourceKey)) continue
-          seenSource.add(sourceKey)
-          dataSources.push(source)
-        }
-        for (const [key, value] of Object.entries(current.context)) {
-          const list = candidates.get(key)
-          if (list === undefined) {
-            candidates.set(key, [{ spaceId: currentId, value }])
-            order.push(key)
-          } else {
-            list.push({ spaceId: currentId, value })
-          }
+    /** Add one Space's own context, never its inherited context. */
+    const addOwn = (spaceId: FaberLoomSpaceId, space: SpaceRecord): void => {
+      if (excluded.has(spaceId)) return
+      sources.push(spaceId)
+      for (const source of space.sources) {
+        const sourceKey = `${source.kind}:${source.id}`
+        if (seenSource.has(sourceKey)) continue
+        seenSource.add(sourceKey)
+        dataSources.push(source)
+      }
+      for (const [key, value] of Object.entries(space.context)) {
+        const list = candidates.get(key)
+        if (list === undefined) {
+          candidates.set(key, [{ spaceId, value }])
+          order.push(key)
+        } else {
+          list.push({ spaceId, value })
         }
       }
-      if (!current.inheritContext) break
-      const parentId = current.parentId
-      if (parentId === null || seen.has(parentId)) break
-      const parent = table.get(parentId)
-      // A parent in another company never contributes context, even when the
-      // caller can read the child through a grant.
-      if (parent === undefined || !tenantAdmits(parent, actor) || !await this.mayRead(parentId, parent, actor)) break
-      seen.add(parentId)
-      currentId = parentId
-      current = parent
+    }
+
+    addOwn(id, record)
+    if (record.inheritContext && record.parentId !== null) {
+      const parent = table.get(record.parentId)
+      const approved = await this.activeInheritance(id, record.parentId, 'context')
+      // One level only: the parent's own context, and only under an active
+      // approval. What the parent inherited from an ancestor never travels.
+      if (parent !== undefined && approved !== null && tenantAdmits(parent, actor) && await this.mayRead(record.parentId, parent, actor)) {
+        for (const excludedId of parent.excluded) excluded.add(excludedId)
+        addOwn(record.parentId, parent)
+      }
     }
 
     const resolved: SpaceContext = {}
@@ -1170,60 +1402,89 @@ export class FaberLoomSpaces extends Service {
     const { table, record } = await this.requireRecord(id)
     if (!await this.mayRead(id, record, actor)) throw new Error('faberloom: space access denied')
     const candidates: SpaceContribution[] = []
-    const excluded = new Set<FaberLoomSpaceId>()
-    const seen = new Set<FaberLoomSpaceId>([id])
-    let currentId: FaberLoomSpaceId = id
-    let current: SpaceRecord = record
-    for (;;) {
-      for (const excludedId of current.excluded) excluded.add(excludedId)
-      // Exclusion hides an ancestor's context contributions. Memory is an
-      // explicit capture attached to the Space, so it remains visible while the
-      // ancestor itself is readable, as `effectiveMemory` documents.
-      const contextExcluded = excluded.has(currentId)
-      const inherited = currentId !== id
-      if (!contextExcluded) {
-        for (const [key, value] of Object.entries(current.context)) {
-          candidates.push({
-            id: `rule:${key}`,
-            kind: 'rule',
-            title: key,
-            body: value,
-            spaceId: currentId,
-            inheritable: inherited,
-            granted: true,
-          })
+    const excluded = new Set<FaberLoomSpaceId>(record.excluded)
+
+    for (const [key, value] of Object.entries(record.context)) {
+      candidates.push({
+        id: `rule:${key}`,
+        kind: 'rule',
+        title: key,
+        body: value,
+        spaceId: id,
+        inheritable: false,
+        granted: true,
+      })
+    }
+    for (const entry of await this.contextEntries(actor, id)) {
+      candidates.push({
+        id: `document:${entry.id}`,
+        kind: 'document',
+        title: entry.title,
+        body: entry.body,
+        spaceId: id,
+        inheritable: false,
+        granted: true,
+      })
+    }
+    for (const memory of await this.listMemory(actor, id)) {
+      candidates.push({
+        id: `memory:${memory.id}`,
+        kind: 'memory',
+        title: memory.id,
+        body: memory.text,
+        spaceId: id,
+        inheritable: false,
+        granted: true,
+      })
+    }
+    if (record.inheritContext && record.parentId !== null) {
+      const parent = table.get(record.parentId)
+      const approved = await this.activeInheritance(id, record.parentId, 'context')
+      const parentReadable = parent !== undefined && tenantAdmits(parent, actor) && await this.mayRead(record.parentId, parent, actor)
+      // The parent's own contributions only, under an exact approval. A kind
+      // the approval does not cover is not offered to the resolver.
+      if (parent !== undefined && approved !== null && parentReadable) {
+        for (const excludedId of parent.excluded) excluded.add(excludedId)
+        if (approved.kinds.includes('rule') || approved.kinds.includes('context')) {
+          for (const [key, value] of Object.entries(parent.context)) {
+            candidates.push({
+              id: `rule:${key}`,
+              kind: 'rule',
+              title: key,
+              body: value,
+              spaceId: record.parentId,
+              inheritable: true,
+              granted: true,
+            })
+          }
         }
-        for (const entry of await this.contextEntries(actor, currentId)) {
-          candidates.push({
-            id: `document:${entry.id}`,
-            kind: 'document',
-            title: entry.title,
-            body: entry.body,
-            spaceId: currentId,
-            inheritable: inherited,
-            granted: true,
-          })
+        if (approved.kinds.includes('document') || approved.kinds.includes('context')) {
+          for (const entry of await this.contextEntries(actor, record.parentId)) {
+            candidates.push({
+              id: `document:${entry.id}`,
+              kind: 'document',
+              title: entry.title,
+              body: entry.body,
+              spaceId: record.parentId,
+              inheritable: true,
+              granted: true,
+            })
+          }
+        }
+        if (approved.kinds.includes('memory')) {
+          for (const memory of await this.listMemory(actor, record.parentId)) {
+            candidates.push({
+              id: `memory:${memory.id}`,
+              kind: 'memory',
+              title: memory.id,
+              body: memory.text,
+              spaceId: record.parentId,
+              inheritable: true,
+              granted: true,
+            })
+          }
         }
       }
-      for (const memory of await this.listMemory(actor, currentId)) {
-        candidates.push({
-          id: `memory:${memory.id}`,
-          kind: 'memory',
-          title: memory.id,
-          body: memory.text,
-          spaceId: currentId,
-          inheritable: inherited,
-          granted: true,
-        })
-      }
-      if (!current.inheritContext) break
-      const parentId = current.parentId
-      if (parentId === null || seen.has(parentId)) break
-      const parent = table.get(parentId)
-      if (parent === undefined || !tenantAdmits(parent, actor) || !await this.mayRead(parentId, parent, actor)) break
-      seen.add(parentId)
-      currentId = parentId
-      current = parent
     }
     return resolveSpaceContributions(id, candidates, {
       excluded: [...excluded],

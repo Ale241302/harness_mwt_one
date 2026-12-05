@@ -12,6 +12,7 @@ import {
   bootBoard,
 } from '../../board/tests/helpers/harness.ts'
 import type { SpaceActor } from '../src/types.ts'
+import { approvePendingInheritance } from './helpers/approve-inheritance.ts'
 
 const OWNER: SpaceActor = { id: OWNER_A, role: 'admin', companyId: COMPANY_A, readOnly: false }
 const MEMBER: SpaceActor = { id: OWNER_A2, role: 'client_b2b', companyId: COMPANY_A, readOnly: false }
@@ -33,7 +34,7 @@ describe('W1.8 no inheritance without approval', () => {
     expect(await harness.spaces.effectiveMemory(MEMBER, child.id)).toEqual([])
   })
 
-  it('inherits only after the owner turns inheritance on and the member reads the parent', async () => {
+  it('requests inheritance when turned on and activates only after the exact approval', async () => {
     const harness = await bootBoard()
     const parent = await harness.spaces.create(OWNER, { title: 'Padre' })
     await harness.spaces.update(OWNER, parent.id, {
@@ -46,7 +47,12 @@ describe('W1.8 no inheritance without approval', () => {
     await harness.spaces.update(OWNER, child.id, { members: [OWNER_A2] })
     expect((await harness.spaces.effectiveContext(MEMBER, child.id)).resolved).toEqual({})
 
+    // Turning inheritance on only requests: it does not approve the parent's
+    // material, and the child still reads nothing.
     await harness.spaces.update(OWNER, child.id, { inheritContext: true })
+    expect((await harness.spaces.effectiveContext(MEMBER, child.id)).resolved).toEqual({})
+
+    await approvePendingInheritance(harness.spaces, OWNER, child.id, parent.id)
     expect((await harness.spaces.effectiveContext(MEMBER, child.id)).resolved['regla-padre'])
       .toBe('valor compartido')
   })

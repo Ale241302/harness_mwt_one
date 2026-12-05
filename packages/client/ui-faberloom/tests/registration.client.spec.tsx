@@ -400,6 +400,22 @@ async function bench(
   const saveConnection = vi.fn(async () => ({ ok: true, value: [] }))
   const removeConnection = vi.fn(async () => ({ ok: true, value: [] }))
   const probeConnection = vi.fn(async () => ({ ok: true, value: { ok: true, detail: 'ok' } }))
+  const spaceConnections = {
+    list: vi.fn(async (): Promise<unknown> => ({ ok: true, value: [] })),
+    catalog: vi.fn(async (): Promise<unknown> => ({ ok: true, value: { items: [], total: 0 } })),
+    register: vi.fn(async (): Promise<unknown> => ({ ok: true, value: undefined })),
+    request: vi.fn(async (): Promise<unknown> => ({ ok: true, value: undefined })),
+    decide: vi.fn(async (): Promise<unknown> => ({ ok: true, value: undefined })),
+    revoke: vi.fn(async (): Promise<unknown> => ({ ok: true, value: undefined })),
+    history: vi.fn(async (): Promise<unknown> => ({ ok: true, value: [] })),
+    version: vi.fn(async (): Promise<unknown> => ({ ok: true, value: undefined })),
+    fingerprint: vi.fn(async (): Promise<unknown> => ({ ok: true, value: 'fingerprint' })),
+    provenance: vi.fn(async (): Promise<unknown> => ({ ok: true, value: [] })),
+    inheritances: vi.fn(async (): Promise<unknown> => ({ ok: true, value: [] })),
+    inheritanceFingerprint: vi.fn(async (): Promise<unknown> => ({ ok: true, value: { fingerprint: 'fingerprint', entry: undefined } })),
+    decideInheritance: vi.fn(async (): Promise<unknown> => ({ ok: true, value: undefined })),
+    revokeInheritance: vi.fn(async (): Promise<unknown> => ({ ok: true, value: undefined })),
+  }
   const workflowOverview = vi.fn(async (): Promise<unknown> => ({ ok: true, value: [] }))
   const workflowDetail = vi.fn(async (): Promise<unknown> => ({
     ok: true,
@@ -499,6 +515,20 @@ async function bench(
     mwtStatus, mwtConnect, mwtDisconnect,
     emailVoice, emailPolicy, saveEmailPolicy, emailSignatures, saveEmailSignature, deleteEmailSignature, emailDraftWithAi, learnFromEmail,
     connections, saveConnection, removeConnection, probeConnection,
+    connectionRegistry: spaceConnections.list,
+    connectionCatalog: spaceConnections.catalog,
+    registerSpaceResource: spaceConnections.register,
+    requestSpaceConnection: spaceConnections.request,
+    decideSpaceConnection: spaceConnections.decide,
+    revokeSpaceConnection: spaceConnections.revoke,
+    connectionHistory: spaceConnections.history,
+    connectionVersion: spaceConnections.version,
+    connectionFingerprint: spaceConnections.fingerprint,
+    connectionProvenance: spaceConnections.provenance,
+    spaceInheritances: spaceConnections.inheritances,
+    spaceInheritanceFingerprint: spaceConnections.inheritanceFingerprint,
+    decideSpaceInheritance: spaceConnections.decideInheritance,
+    revokeSpaceInheritance: spaceConnections.revokeInheritance,
     skills,
     saveSkill,
     skillMarkdown,
@@ -633,7 +663,7 @@ async function bench(
     deleteSpaceMemory, remember, spaceMemory, surface, view, registrations,
     spaceAutonomy,
     proposeWork, experienceFor,
-    connections, saveConnection, removeConnection, probeConnection, skills, contextEntries,
+    connections, saveConnection, removeConnection, probeConnection, spaceConnections, skills, contextEntries,
     workflowOverview, workflowDetail, createWorkflow, saveWorkflow, addNode, updateNode, removeNode,
     connectNode, disconnectNode, setWorkflowStatus, workflowRuns, spaceTopology, exportWorkflow,
     routineWorkflowLinks, setWorkflowConcurrency,
@@ -3698,6 +3728,73 @@ describe('faberloom panel editors', () => {
     if (approve === undefined) throw new Error('the pending connection has no approve control')
     fireEvent.click(approve)
     await waitFor(() => { expect(mcpAuthorizationDecide).toHaveBeenCalledWith('tx-1', 'approve') })
+  })
+
+  it('requests, approves, revokes, and shows the provenance of a cross-Space connection', async () => {
+    const spaces = [
+      { id: 'space-1', title: 'Marluvas', parentId: null, agentId: null, agentName: null, workspaceId: null },
+      { id: 'space-2', title: 'Tecmater', parentId: null, agentId: null, agentName: null, workspaceId: null },
+    ]
+    const { runtime, view, spaceConnections } = await bench({ ok: true, value: { ...OVERVIEW, spaces } })
+    const pending = {
+      ownerId: 'owner@muitowork.com', connectionId: 'cn-1', originSpaceId: 'space-1', destinationSpaceId: 'space-2',
+      form: 'extract', fields: ['sku'], resourceIds: ['res-1'], resourceVersions: { 'res-1': '1' },
+      purpose: 'Elegir el repuesto', caseId: 'case-1', validUntil: null, approval: null, state: 'requested',
+      revision: 1, lastEventId: 'request:cn-1:1', revokedAt: null, revokedBy: null, singleUse: false,
+      requesterId: 'owner@muitowork.com', originOwnerId: 'owner@muitowork.com', rejectedReason: null,
+      updatedAt: '2026-12-05T10:00:00.000Z',
+    }
+    spaceConnections.list
+      .mockResolvedValueOnce({ ok: true, value: [pending] })
+      .mockResolvedValueOnce({ ok: true, value: [pending] })
+      .mockResolvedValue({ ok: true, value: [{ ...pending, state: 'approved', revision: 2 }] })
+    spaceConnections.provenance.mockResolvedValue({
+      ok: true,
+      value: [{
+        ownerId: 'owner@muitowork.com', receiptId: 'trace-1', caseId: 'case-1', connectionId: 'cn-1',
+        revision: 2, originSpaceId: 'space-1', destinationSpaceId: 'space-2', resourceId: 'res-1',
+        resourceVersion: '1', fields: ['sku'], state: 'active', createdAt: '2026-12-05T10:00:00.000Z',
+      }],
+    })
+    act(() => { runtime.panelInfo.set({ activePanelId: CONNECTIONS }) })
+
+    expect(await view.findByText(faberloomEn['spaceConnections.title'])).toBeTruthy()
+    fireEvent.change(view.getByLabelText(faberloomEn['spaceConnections.origin']), { target: { value: 'space-1' } })
+    fireEvent.change(view.getByLabelText(faberloomEn['spaceConnections.destination']), { target: { value: 'space-2' } })
+    fireEvent.change(view.getByLabelText(faberloomEn['spaceConnections.resources']), { target: { value: 'res-1@1' } })
+    fireEvent.change(view.getByLabelText(faberloomEn['spaceConnections.fields']), { target: { value: 'sku' } })
+    fireEvent.change(view.getByLabelText(faberloomEn['spaceConnections.purpose']), { target: { value: 'Elegir el repuesto' } })
+    fireEvent.change(view.getByLabelText(faberloomEn['spaceConnections.case']), { target: { value: 'case-1' } })
+    fireEvent.click(view.getByRole('button', { name: faberloomEn['spaceConnections.requestAction'] }))
+    await waitFor(() => {
+      expect(spaceConnections.request).toHaveBeenCalledWith(expect.objectContaining({
+        originSpaceId: 'space-1',
+        destinationSpaceId: 'space-2',
+        resourceIds: ['res-1'],
+        resourceVersions: { 'res-1': '1' },
+        fields: ['sku'],
+        caseId: 'case-1',
+      }))
+    })
+
+    expect(await view.findByText(faberloomEn['spaceConnections.state.requested'])).toBeTruthy()
+    fireEvent.click(view.getByRole('button', { name: faberloomEn['spaceConnections.approve'] }))
+    await waitFor(() => {
+      expect(spaceConnections.decide).toHaveBeenCalledWith('cn-1', expect.objectContaining({
+        kind: 'approve',
+        expectedRevision: 1,
+        expectedFingerprint: 'fingerprint',
+      }))
+    })
+
+    expect(await view.findByText(faberloomEn['spaceConnections.state.approved'])).toBeTruthy()
+    fireEvent.click(view.getByRole('button', { name: faberloomEn['spaceConnections.revoke'] }))
+    await waitFor(() => { expect(spaceConnections.revoke).toHaveBeenCalledWith('cn-1') })
+
+    fireEvent.change(view.getByLabelText(faberloomEn['spaceConnections.provenance']), { target: { value: 'case-1' } })
+    fireEvent.click(view.getByRole('button', { name: faberloomEn['spaceConnections.provenanceAction'] }))
+    await waitFor(() => { expect(spaceConnections.provenance).toHaveBeenCalledWith('case-1') })
+    expect(await view.findByText('res-1@1')).toBeTruthy()
   })
 
   it('shows SICOP configured but unprobed and only claims availability after a probe', async () => {

@@ -68,13 +68,14 @@ describe('W1.3 MCP containment', () => {
     const create = vi.fn(async () => ({ sessionId: 's1' }))
     const list = vi.fn(async () => ({ items: [{ sessionId: 's1', cwd: '/home/space-a/proyectos', updatedAt: 1, running: false, blank: false }] }))
     const prompt = vi.fn(async () => ({ accepted: true }))
+    const spaces = { list: async () => [{ id: 'space-a', workspaceId: 'ws-a' }] }
     const ctx = {
       get: (name: string) => name === 'workspaceRegistry'
         ? { list: () => [{ id: 'ws-a', path: '/home/space-a' }, { id: 'ws-b', path: '/home/space-b' }] }
         : name === 'sessionController'
           ? { create, list, prompt }
-          : undefined,
-      faberloomSpaces: { list: async () => [{ id: 'space-a', workspaceId: 'ws-a' }] },
+          : name === 'faberloomSpaces' ? spaces : undefined,
+      faberloomSpaces: spaces,
       faberloomBoard: { bulkApprovalOffered: () => false },
     } as unknown as Context
     const host = new FaberLoomToolHost(ctx, OWNER, null, 'co-1', 'space-a')

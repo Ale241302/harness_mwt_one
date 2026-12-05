@@ -118,8 +118,11 @@ import type {
   FaberLoomExperienceAnswer,
   DondeQuedoRow,
   FaberLoomNoticeBanner, FaberLoomReassignMenu,
+  ConnectionRegistryEntry, FaberLoomSpaceConnectionRequest, FaberLoomConnectionDecision,
+  FaberLoomConnectionVersion, ProvenanceRecord, InheritanceRecord, CatalogItem, CatalogResourceInput,
 } from '@deepseek-ai/dsh-faberloom-view/types'
 import { Block, Chip, DataTable, Field, Inspector, SearchBox, SkillTransfer, StateBlock, StatusDot, tableLabels, Toolbar, type Column } from './components.tsx'
+import { SpaceConnectionsSection } from './space-connections.tsx'
 import { isDesktopApplication } from './desktop-app.ts'
 import { draftAccountOf } from './drafts.ts'
 import { HarnessInstallWizard } from './harness-install.tsx'
@@ -651,6 +654,37 @@ export interface FaberloomPanelInjected {
   removeConnection: (id: string) => Promise<Result<readonly FaberLoomConnection[]>>
   /** Check one connection for real. */
   probeConnection: (id: string) => Promise<Result<{ ok: boolean; detail: string }>>
+  /** Cross-Space connections: request, decide, revoke, versions, and provenance. */
+  spaceConnections: {
+    /** List every registered connection with its state at this instant. */
+    list: () => Promise<Result<readonly ConnectionRegistryEntry[]>>
+    /** The origin's discoverable catalog. */
+    catalog: () => Promise<Result<{ readonly items: readonly CatalogItem[]; readonly total: number }>>
+    /** Register or replace one exportable resource. */
+    register: (input: CatalogResourceInput) => Promise<Result<CatalogResourceInput>>
+    /** Open one request; the server mints its id and fixes the requester. */
+    request: (input: FaberLoomSpaceConnectionRequest) => Promise<Result<ConnectionRegistryEntry>>
+    /** Approve, reduce, or reject one request. */
+    decide: (id: string, decision: FaberLoomConnectionDecision) => Promise<Result<ConnectionRegistryEntry>>
+    /** Revoke one connection. */
+    revoke: (id: string) => Promise<Result<ConnectionRegistryEntry>>
+    /** List every stored revision of one connection. */
+    history: (id: string) => Promise<Result<readonly ConnectionRegistryEntry[]>>
+    /** Read one revision plus the current row. */
+    version: (id: string, revision: number) => Promise<Result<FaberLoomConnectionVersion>>
+    /** The exact fingerprint of one stored scope. */
+    fingerprint: (id: string) => Promise<Result<string>>
+    /** The provenance receipts of one case. */
+    provenance: (caseId: string) => Promise<Result<readonly ProvenanceRecord[]>>
+    /** The inheritance rows of one owner, optionally for one Space. */
+    inheritances: (spaceId?: string) => Promise<Result<readonly InheritanceRecord[]>>
+    /** Compute the fingerprint an inheritance approver must present. */
+    inheritanceFingerprint: (id: string) => Promise<Result<{ readonly fingerprint: string; readonly entry: InheritanceRecord }>>
+    /** Approve one inheritance with the exact revision and fingerprint seen. */
+    decideInheritance: (id: string, expectedRevision: number, expectedFingerprint: string) => Promise<Result<InheritanceRecord>>
+    /** Revoke one inheritance. */
+    revokeInheritance: (id: string) => Promise<Result<InheritanceRecord>>
+  }
   /** List the owner's installed MCP servers, for the merged connections table. */
   mcpServers: () => Promise<Result<readonly FaberLoomMcpServerRow[]>>
   /** Install or replace one MCP server; every credential value goes to the secure store. */
@@ -13486,8 +13520,9 @@ function connectionsScreen() {
   return function FaberloomConnections(props: ScreenProps) {
     const {
       t, connections, saveConnection, removeConnection, probeConnection,
-      mcpServers, saveMcpServer, removeMcpServer, probeMcpServer,
+      mcpServers, saveMcpServer, removeMcpServer, probeMcpServer, spaceConnections,
     } = props
+    const overviewState = useOverview(props)
     const [list, setList] = useState<readonly FaberLoomConnection[] | null>(null)
     const [servers, setServers] = useState<readonly FaberLoomMcpServerRow[] | null>(null)
     const [selected, setSelected] = useState<string | null>(null)
@@ -13754,6 +13789,11 @@ function connectionsScreen() {
           : <DataTable columns={columns} rows={rows} selectedId={selected}
             onSelect={(id) => { setSelected(id); setEditorOpen(true) }}
             emptyTitle={t('connections.emptyTitle')} emptyText={t('connections.emptyText')} labels={tableLabels(t)} />}
+        <SpaceConnectionsSection
+          t={t}
+          spaces={(overviewState.overview?.spaces ?? []).map(space => ({ id: space.id, title: space.title }))}
+          api={spaceConnections}
+        />
         <Modal
           open={editorOpen}
           onClose={() => { setEditorOpen(false) }}

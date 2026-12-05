@@ -126,6 +126,38 @@ export const spaceLinkRecord = z.object({
 /** One stored Space link, inferred from {@link spaceLinkRecord}. */
 export type SpaceLinkRecord = z.infer<typeof spaceLinkRecord>
 
+/** One approval the parent owner gave for one child's inheritance. */
+export const inheritanceApprovalRecord = z.object({
+  approvedBy: z.string(),
+  approvedAt: z.string(),
+  version: z.string(),
+  fingerprint: z.string(),
+})
+
+/** Durable shape of one parent→child inheritance request and its approvals. */
+export const inheritanceRecord = z.object({
+  ownerId: z.string(),
+  id: z.string(),
+  ancestorSpaceId: spaceId,
+  descendantSpaceId: spaceId,
+  kinds: z.array(z.enum(['rule', 'document', 'skill', 'context', 'memory'])),
+  fields: z.array(z.string()).default([]),
+  purpose: z.string(),
+  caseId: z.string().nullable().default(null),
+  validUntil: z.string().nullable().default(null),
+  state: z.enum(['requested', 'approved', 'revoked', 'rejected', 'expired']),
+  revision: z.number().int().nonnegative(),
+  approval: inheritanceApprovalRecord.nullable().default(null),
+  requestedBy: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  revokedAt: z.string().nullable().default(null),
+  revokedBy: z.string().nullable().default(null),
+})
+
+/** One stored inheritance, inferred from {@link inheritanceRecord}. */
+export type InheritanceRecordShape = z.infer<typeof inheritanceRecord>
+
 /**
  * The spaces domain spec: one `spaces` table keyed by {@link FaberLoomSpaceId}.
  * The service opens this through `ctx.storageDomain`; the spec object is the
@@ -142,5 +174,6 @@ export const spacesDomainSpec = defineDomain({
     files: domainTable<string, SpaceFileRecord>(spaceFileRecord),
     memory: domainTable<string, SpaceMemoryRecord>(spaceMemoryRecord),
     links: domainTable<string, SpaceLinkRecord>(spaceLinkRecord),
+    inheritances: domainTable<string, InheritanceRecordShape>(inheritanceRecord),
   },
 })

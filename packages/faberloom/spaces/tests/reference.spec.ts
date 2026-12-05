@@ -5,6 +5,7 @@ import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import { MemoryMediaPool, MemoryStorageBackend } from '../../../storage/storage-domain/tests/helpers/memory-backend.ts'
 import FaberLoomSpaces from '../src/index.ts'
 import type { FaberLoomSpaceId, SpaceActor, SpaceIndexEntry } from '../src/index.ts'
+import { approvePendingInheritance } from './helpers/approve-inheritance.ts'
 
 /** Boot the real storage/domain composition plus the spaces service. */
 async function harness() {
@@ -133,6 +134,7 @@ describe('FaberLoomSpaces reference', () => {
     await spaces.update(SONDEL, parent.id, { context: { plantilla: 'informe', tono: 'formal' } })
     await spaces.remember(SONDEL, 'usar encabezado institucional', [parent.id])
     const child = await spaces.create(SONDEL, { title: 'Sondel', parentId: parent.id })
+    await approvePendingInheritance(spaces, SONDEL, child.id, parent.id)
     await spaces.update(SONDEL, child.id, { context: { tono: 'informal' }, excluded: [parent.id] })
     const file = await spaces.attachFile(SONDEL, child.id, {
       name: 'modelo.txt',
@@ -177,6 +179,7 @@ describe('FaberLoomSpaces reference', () => {
     const parent = await spaces.create(SONDEL, { title: 'Padre' })
     await spaces.update(SONDEL, parent.id, { context: { tono: 'formal' } })
     const child = await spaces.create(SONDEL, { title: 'Hijo', parentId: parent.id })
+    await approvePendingInheritance(spaces, SONDEL, child.id, parent.id)
     await spaces.update(SONDEL, child.id, { context: { tono: 'informal' } })
 
     const reference = await spaces.reference(SONDEL, child.id)

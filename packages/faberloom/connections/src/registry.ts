@@ -39,6 +39,10 @@ export interface ConnectionRegistryInput {
   readonly form: ConnectionForm
   /** Fields the connection covers. */
   readonly fields: readonly string[]
+  /** Resources the connection names. */
+  readonly resourceIds?: readonly string[]
+  /** Versions of those resources at approval time. */
+  readonly resourceVersions?: Readonly<Record<string, string>>
   /** Purpose and case the connection is bound to. */
   readonly purpose: string
   /** Case the connection is bound to. */
@@ -55,6 +59,14 @@ export interface ConnectionRegistryInput {
   readonly revokedAt?: string | null
   /** Identity that revoked, when the fact revokes. */
   readonly revokedBy?: string | null
+  /** Whether one successful delivery consumes the connection. */
+  readonly singleUse?: boolean
+  /** Identity that asked for the connection, when the fact records it. */
+  readonly requesterId?: string | null
+  /** Identity that owns the origin Space and may approve. */
+  readonly originOwnerId?: string | null
+  /** Reason the approver rejected, when the fact rejects. */
+  readonly rejectedReason?: string | null
 }
 
 /** One stored connection, as the origin keeps it. */
@@ -71,6 +83,10 @@ export interface ConnectionRegistryEntry {
   readonly form: ConnectionForm
   /** Fields the connection covers. */
   readonly fields: readonly string[]
+  /** Resources the connection names. */
+  readonly resourceIds: readonly string[]
+  /** Versions of those resources at approval time. */
+  readonly resourceVersions: Readonly<Record<string, string>>
   /** Purpose the connection is bound to. */
   readonly purpose: string
   /** Case the connection is bound to. */
@@ -89,6 +105,14 @@ export interface ConnectionRegistryEntry {
   readonly revokedAt: string | null
   /** Identity that revoked, when revoked. */
   readonly revokedBy: string | null
+  /** Whether one successful delivery consumes the connection. */
+  readonly singleUse: boolean
+  /** Identity that asked for the connection, or null when not recorded. */
+  readonly requesterId: string | null
+  /** Identity that owns the origin Space and may approve, or null. */
+  readonly originOwnerId: string | null
+  /** Reason the approver rejected, or null. */
+  readonly rejectedReason: string | null
   /** Last update instant, ISO-8601. */
   readonly updatedAt: string
 }
@@ -134,6 +158,8 @@ export function applyRegistryEvent(
         destinationSpaceId: input.destinationSpaceId,
         form: input.form,
         fields: [...input.fields],
+        resourceIds: [...(input.resourceIds ?? [])],
+        resourceVersions: { ...(input.resourceVersions ?? {}) },
         purpose: input.purpose,
         caseId: input.caseId,
         validUntil: input.validUntil ?? null,
@@ -143,6 +169,10 @@ export function applyRegistryEvent(
         lastEventId: input.eventId,
         revokedAt: input.revokedAt ?? null,
         revokedBy: input.revokedBy ?? null,
+        singleUse: input.singleUse === true,
+        requesterId: input.requesterId ?? null,
+        originOwnerId: input.originOwnerId ?? ownerId,
+        rejectedReason: input.rejectedReason ?? null,
         updatedAt: now,
       },
       accepted: true,
@@ -165,6 +195,8 @@ export function applyRegistryEvent(
       destinationSpaceId: input.destinationSpaceId,
       form: input.form,
       fields: [...input.fields],
+      resourceIds: input.resourceIds === undefined ? current.resourceIds : [...input.resourceIds],
+      resourceVersions: input.resourceVersions === undefined ? current.resourceVersions : { ...input.resourceVersions },
       purpose: input.purpose,
       caseId: input.caseId,
       validUntil: input.validUntil === undefined ? current.validUntil : input.validUntil,
@@ -174,6 +206,10 @@ export function applyRegistryEvent(
       lastEventId: input.eventId,
       revokedAt: input.revokedAt === undefined ? current.revokedAt : input.revokedAt,
       revokedBy: input.revokedBy === undefined ? current.revokedBy : input.revokedBy,
+      singleUse: input.singleUse === undefined ? current.singleUse : input.singleUse,
+      requesterId: input.requesterId === undefined ? current.requesterId : input.requesterId,
+      originOwnerId: input.originOwnerId === undefined ? current.originOwnerId : input.originOwnerId,
+      rejectedReason: input.rejectedReason === undefined ? current.rejectedReason : input.rejectedReason,
       updatedAt: now,
     },
     accepted: true,

@@ -5,6 +5,8 @@
  * argument, so a panel cannot ask for another owner's rows.
  */
 import { randomUUID } from 'node:crypto'
+import { inheritanceFingerprint } from '@deepseek-ai/dsh-faberloom-spaces'
+import { fingerprintOf } from '@deepseek-ai/dsh-faberloom-connections'
 import { buildApprovalPreview, approvalItemOf, effectsOf, readsOf, APPROVAL_EFFECTS_KEY, DECISION_READS_KEY } from './approval.ts'
 import type { ApprovalEffect, ApprovalPreview, DecisionRead } from './approval.ts'
 import type { OperationAggregate, OperationRecord } from './operations.ts'
@@ -134,7 +136,8 @@ import type {} from '@deepseek-ai/dsh-faberloom-assignment'
 import type {} from '@deepseek-ai/dsh-subprocess'
 import type {
   ConnectionInput, ConnectionProbe, FaberLoomConnection, FaberLoomMemoryRow, FaberLoomSpaceMemoryRow, FaberLoomOverview,
-  CatalogPage, ConnectionRegistryEntry,
+  CatalogPage, CatalogResourceInput, ConnectionRegistryEntry, FaberLoomSpaceConnectionRequest, FaberLoomConnectionDecision,
+  FaberLoomConnectionVersion, ProvenanceRecord, InheritanceRecord,
   FaberLoomInboxPage, FaberLoomInboxFailure, FaberLoomInboxRow, FaberLoomMailboxGroup, FaberLoomMailboxFolder,
   FaberLoomEmailDraftRow, FaberLoomSendIntentRow,
   FaberLoomEmailSignatureRow,
@@ -4737,6 +4740,18 @@ export class FaberLoomViewService extends TypertRemoteService {
    * a hidden resource changes neither the list nor its count.
    * @returns the discoverable catalog page.
    */
+  /**
+   * Register or replace one exportable resource. The owner declares the class,
+   * the reviewed projection, and the descriptor; the catalog never infers them.
+   * @param input - the resource to store.
+   * @returns the stored resource.
+   */
+  @Remote('registerSpaceResource')
+  async registerSpaceResource(input: CatalogResourceInput): Promise<CatalogResourceInput> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot register resources')
+    return await this.connectionsService().registerCatalogResource(this.actor().id, input)
+  }
+
   @Remote('connectionCatalog')
   async connectionCatalog(): Promise<CatalogPage> {
     const owner = this.actor().id
@@ -4756,6 +4771,177 @@ export class FaberLoomViewService extends TypertRemoteService {
   @Remote('connectionRegistry')
   async connectionRegistry(): Promise<readonly ConnectionRegistryEntry[]> {
     return await this.connectionsService().connectionRegistry(this.actor().id)
+  }
+
+  /**
+   * Open one cross-Space connection request. The server mints the connection id
+   * and fixes the requester; the client supplies only the scope.
+   * @param input - origin, destination, form, fields, resources, purpose, case, and validity.
+   * @returns the stored request.
+   */
+  @Remote('requestSpaceConnection')
+  async requestSpaceConnection(input: FaberLoomSpaceConnectionRequest): Promise<ConnectionRegistryEntry> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot request connections')
+    const owner = this.actor().id
+    return await this.connectionsService().requestConnection(owner, {
+      ownerId: owner,
+      actorId: owner,
+      companyId: this.config.companyId ?? '',
+      audiences: ['owner'],
+    }, {
+      connectionId: randomUUID(),
+      requesterId: owner,
+      originSpaceId: input.originSpaceId,
+      destinationSpaceId: input.destinationSpaceId,
+      form: input.form,
+      fields: [...input.fields],
+      resourceIds: [...input.resourceIds],
+      resourceVersions: { ...input.resourceVersions },
+      purpose: input.purpose,
+      caseId: input.caseId,
+      validUntil: input.validUntil,
+      singleUse: input.singleUse,
+    })
+  }
+
+  /**
+   * Approve, reduce, or reject one request. The caller must present the exact
+   * revision and fingerprint it saw; the server never guesses them.
+   * @param connectionId - the request.
+   * @param decision - the decision with the observed version and fingerprint.
+   * @returns the advanced row.
+   */
+  @Remote('decideSpaceConnection')
+  async decideSpaceConnection(connectionId: string, decision: FaberLoomConnectionDecision): Promise<ConnectionRegistryEntry> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot decide connections')
+    return await this.connectionsService().decideConnection(this.actor().id, this.actor().id, connectionId, {
+      kind: decision.kind,
+      expectedRevision: decision.expectedRevision,
+      expectedFingerprint: decision.expectedFingerprint,
+      ...(decision.fields === undefined ? {} : { fields: [...decision.fields] }),
+      ...(decision.validUntil === undefined ? {} : { validUntil: decision.validUntil }),
+      ...(decision.reason === undefined ? {} : { reason: decision.reason }),
+    })
+  }
+
+  /**
+   * Revoke one connection. Revocation is terminal and marks its receipts.
+   * @param connectionId - the connection.
+   * @returns the revoked row.
+   */
+  @Remote('revokeSpaceConnection')
+  async revokeSpaceConnection(connectionId: string): Promise<ConnectionRegistryEntry> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot revoke connections')
+    return await this.connectionsService().revokeConnection(this.actor().id, this.actor().id, connectionId)
+  }
+
+  /**
+   * List every stored revision of one connection, oldest first.
+   * @param connectionId - the connection.
+   * @returns the revisions.
+   */
+  @Remote('connectionHistory')
+  async connectionHistory(connectionId: string): Promise<readonly ConnectionRegistryEntry[]> {
+    return await this.connectionsService().connectionHistory(this.actor().id, connectionId)
+  }
+
+  /**
+   * The fingerprint of one stored scope, so the approver can present exactly
+   * what it saw instead of trusting a recomputation after the fact.
+   * @param connectionId - the connection.
+   * @returns the SHA-256 fingerprint.
+   */
+  @Remote('connectionFingerprint')
+  async connectionFingerprint(connectionId: string): Promise<string> {
+    const row = (await this.connectionsService().connectionRegistry(this.actor().id))
+      .find(entry => entry.connectionId === connectionId)
+    if (row === undefined) throw new Error('faberloom: connection was not found')
+    return fingerprintOf(row)
+  }
+
+  /**
+   * Read one revision and the current row, so a surface can show an old revision
+   * with its own state and link to the live one.
+   * @param connectionId - the connection.
+   * @param revision - the revision asked for.
+   * @returns the revision, the current row, and whether they match.
+   */
+  @Remote('connectionVersion')
+  async connectionVersion(connectionId: string, revision: number): Promise<FaberLoomConnectionVersion> {
+    return await this.connectionsService().connectionVersion(this.actor().id, connectionId, revision)
+  }
+
+  /**
+   * The provenance receipts of one case.
+   * @param caseId - the case the received data belongs to.
+   * @returns the receipts, without content.
+   */
+  @Remote('connectionProvenance')
+  async connectionProvenance(caseId: string): Promise<readonly ProvenanceRecord[]> {
+    return await this.connectionsService().provenanceForCase(this.actor().id, caseId)
+  }
+
+  /**
+   * The inheritance rows one owner can read, optionally for one Space.
+   * @param spaceId - optional ancestor or descendant filter.
+   * @returns the rows, oldest first.
+   */
+  @Remote('spaceInheritances')
+  async spaceInheritances(spaceId?: string): Promise<readonly InheritanceRecord[]> {
+    return await this.ctx.faberloomSpaces.inheritances(this.actor(), spaceId as never)
+  }
+
+  /**
+   * The fingerprint of one inheritance, so an approver can present the exact
+   * scope it saw instead of trusting the server to recompute a newer one.
+   * @param id - the inheritance.
+   * @returns the fingerprint and the row.
+   */
+  @Remote('spaceInheritanceFingerprint')
+  async spaceInheritanceFingerprint(id: string): Promise<{ readonly fingerprint: string; readonly entry: InheritanceRecord }> {
+    const rows = await this.ctx.faberloomSpaces.inheritances(this.actor())
+    const entry = rows.find(row => row.id === id)
+    if (entry === undefined) throw new Error('faberloom: inheritance was not found')
+    return { fingerprint: inheritanceFingerprint(entry), entry }
+  }
+
+  /**
+   * Approve or reject one inheritance against the exact revision and
+   * fingerprint the parent owner saw.
+   * @param id - the inheritance.
+   * @param expectedRevision - revision seen.
+   * @param expectedFingerprint - fingerprint seen.
+   * @param validUntil - accepted expiry, or null.
+   * @param kinds - reduced kinds, when approving less.
+   * @returns the advanced row.
+   */
+  @Remote('decideSpaceInheritance')
+  async decideSpaceInheritance(
+    id: string,
+    expectedRevision: number,
+    expectedFingerprint: string,
+    validUntil?: string | null,
+    kinds?: readonly ('rule' | 'document' | 'skill' | 'context' | 'memory')[],
+  ): Promise<InheritanceRecord> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot decide inheritance')
+    return await this.ctx.faberloomSpaces.approveInheritance(this.actor(), id, {
+      kind: 'approve',
+      expectedRevision,
+      expectedFingerprint,
+      ...(validUntil === undefined ? {} : { validUntil }),
+      ...(kinds === undefined ? {} : { kinds }),
+    })
+  }
+
+  /**
+   * Revoke one inheritance.
+   * @param id - the inheritance.
+   * @returns the revoked row.
+   */
+  @Remote('revokeSpaceInheritance')
+  async revokeSpaceInheritance(id: string): Promise<InheritanceRecord> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot revoke inheritance')
+    return await this.ctx.faberloomSpaces.revokeInheritance(this.actor(), id)
   }
 
   /**

@@ -241,6 +241,8 @@ export const connectionRegistryRecord = z.object({
   destinationSpaceId: z.string(),
   form: z.enum(['extract', 'reference', 'copy']),
   fields: z.array(z.string()).default([]),
+  resourceIds: z.array(z.string()).default([]),
+  resourceVersions: z.record(z.string(), z.string()).default({}),
   purpose: z.string(),
   caseId: z.string(),
   validUntil: z.string().nullable().default(null),
@@ -250,11 +252,88 @@ export const connectionRegistryRecord = z.object({
   lastEventId: z.string(),
   revokedAt: z.string().nullable().default(null),
   revokedBy: z.string().nullable().default(null),
+  singleUse: z.boolean().default(false),
+  requesterId: z.string().nullable().default(null),
+  originOwnerId: z.string().nullable().default(null),
+  rejectedReason: z.string().nullable().default(null),
   updatedAt: z.string(),
 })
 
 /** One stored connection registry row, inferred from {@link connectionRegistryRecord}. */
 export type ConnectionRegistryRecord = z.infer<typeof connectionRegistryRecord>
+
+/** One immutable snapshot of a connection revision. */
+export const connectionHistoryRecord = connectionRegistryRecord
+
+/** Values the origin registered for one resource and version. */
+export const resourceValuesRecord = z.object({
+  ownerId: z.string(),
+  resourceId: z.string(),
+  version: z.string(),
+  values: z.record(z.string(), z.string()).default({}),
+  updatedAt: z.string(),
+})
+
+/** One stored resource value row, inferred from {@link resourceValuesRecord}. */
+export type ResourceValuesRecord = z.infer<typeof resourceValuesRecord>
+
+/** One delivery trace, reserved before values leave the origin. */
+export const deliveryTraceRecord = z.object({
+  ownerId: z.string(),
+  traceId: z.string(),
+  connectionId: z.string(),
+  revision: z.number().int().nonnegative(),
+  reason: z.string(),
+  allowed: z.boolean(),
+  fields: z.array(z.string()).default([]),
+  resourceId: z.string(),
+  resourceVersion: z.string(),
+  caseId: z.string(),
+  at: z.string(),
+})
+
+/** One stored delivery trace, inferred from {@link deliveryTraceRecord}. */
+export type DeliveryTraceRecord = z.infer<typeof deliveryTraceRecord>
+
+/** One provenance receipt on a destination line. */
+export const provenanceReceiptRecord = z.object({
+  ownerId: z.string(),
+  receiptId: z.string(),
+  caseId: z.string(),
+  connectionId: z.string(),
+  revision: z.number().int().nonnegative(),
+  originSpaceId: z.string(),
+  destinationSpaceId: z.string(),
+  resourceId: z.string(),
+  resourceVersion: z.string(),
+  fields: z.array(z.string()).default([]),
+  state: z.enum(['active', 'revoked']),
+  createdAt: z.string(),
+})
+
+/** One stored provenance receipt, inferred from {@link provenanceReceiptRecord}. */
+export type ProvenanceReceiptRecord = z.infer<typeof provenanceReceiptRecord>
+
+/** One materialized copy of one resource version. */
+export const copyRecordSchema = z.object({
+  ownerId: z.string(),
+  copyId: z.string(),
+  connectionId: z.string(),
+  revision: z.number().int().nonnegative(),
+  caseId: z.string(),
+  originSpaceId: z.string(),
+  destinationSpaceId: z.string(),
+  resourceId: z.string(),
+  resourceVersion: z.string(),
+  sha256: z.string(),
+  bytes: z.number().int().nonnegative(),
+  state: z.enum(['active', 'revoked']),
+  createdAt: z.string(),
+  content: z.string(),
+})
+
+/** One stored copy row, inferred from {@link copyRecordSchema}. */
+export type CopyRecordSchema = z.infer<typeof copyRecordSchema>
 
 /**
  * The connections domain spec: the `connections` table, the owner's email
@@ -279,5 +358,10 @@ export const connectionsDomainSpec = defineDomain({
     mail_threads: domainTable<string, MailThreadRecord>(mailThreadRecord),
     catalog_resources: domainTable<string, CatalogResourceRecord>(catalogResourceRecord),
     registry: domainTable<string, ConnectionRegistryRecord>(connectionRegistryRecord),
+    connection_history: domainTable<string, ConnectionRegistryRecord>(connectionHistoryRecord),
+    resource_values: domainTable<string, ResourceValuesRecord>(resourceValuesRecord),
+    delivery_traces: domainTable<string, DeliveryTraceRecord>(deliveryTraceRecord),
+    provenance: domainTable<string, ProvenanceReceiptRecord>(provenanceReceiptRecord),
+    copies: domainTable<string, CopyRecordSchema>(copyRecordSchema),
   },
 })

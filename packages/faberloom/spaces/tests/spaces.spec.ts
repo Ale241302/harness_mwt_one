@@ -5,6 +5,7 @@ import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import { MemoryMediaPool, MemoryStorageBackend } from '../../../storage/storage-domain/tests/helpers/memory-backend.ts'
 import FaberLoomSpaces from '../src/index.ts'
 import type { FaberLoomSpaceId, SpaceActor } from '../src/index.ts'
+import { approvePendingInheritance } from './helpers/approve-inheritance.ts'
 
 /** Boot the real storage/domain composition plus the spaces service. */
 async function harness() {
@@ -160,6 +161,7 @@ describe('FaberLoomSpaces', () => {
     const { spaces } = await harness()
     const parent = await spaces.create(SONDEL, { title: 'Padre' })
     const child = await spaces.create(SONDEL, { title: 'Hijo', parentId: parent.id })
+    await approvePendingInheritance(spaces, SONDEL, child.id, parent.id)
     await spaces.remember(SONDEL, 'dato del padre', [parent.id])
     await spaces.remember(SONDEL, 'dato solo hijo', [child.id])
     await spaces.remember(SONDEL, 'en los dos', [parent.id, child.id])
@@ -225,6 +227,7 @@ describe('FaberLoomSpaces', () => {
     const parent = await spaces.create(SONDEL, { title: 'Marluvas' })
     await spaces.update(SONDEL, parent.id, { context: { catalog: 'marluvas' } })
     const child = await spaces.create(SONDEL, { title: 'Eguisa', parentId: parent.id })
+    await approvePendingInheritance(spaces, SONDEL, child.id, parent.id)
 
     const inherited = await spaces.effectiveContext(SONDEL, child.id)
     expect(inherited.resolved).toEqual({ catalog: 'marluvas' })
@@ -241,6 +244,7 @@ describe('FaberLoomSpaces', () => {
     const parent = await spaces.create(SONDEL, { title: 'Parent' })
     await spaces.update(SONDEL, parent.id, { context: { tone: 'formal', catalog: 'p' } })
     const child = await spaces.create(SONDEL, { title: 'Child', parentId: parent.id })
+    await approvePendingInheritance(spaces, SONDEL, child.id, parent.id)
     await spaces.update(SONDEL, child.id, { context: { tone: 'informal' }, excluded: [parent.id] })
 
     const excluded = await spaces.effectiveContext(SONDEL, child.id)
@@ -322,6 +326,7 @@ describe('FaberLoomSpaces', () => {
       sources: [{ kind: 'mwt-company', id: 'co-sondel' }, { kind: 'mwt-product', id: 'SKU-1' }],
     })
     const child = await spaces.create(SONDEL, { title: 'Eguisa', parentId: parent.id })
+    await approvePendingInheritance(spaces, SONDEL, child.id, parent.id)
 
     const context = await spaces.effectiveContext(SONDEL, child.id)
     expect(context.dataSources).toEqual([
