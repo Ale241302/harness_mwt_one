@@ -10,7 +10,7 @@ import type {
   FaberLoomConnectionVersion, FaberLoomSpaceConnectionRequest, InheritanceRecord, ProvenanceRecord,
 } from '@deepseek-ai/dsh-faberloom-view/types'
 import type { FaberloomKey } from './locales.ts'
-import { Block, Chip, Field, StateBlock } from './components.tsx'
+import { Chip, Field, StateBlock } from './components.tsx'
 import styles from './faberloom.module.css'
 
 /** Shape of one client Remote result. */
@@ -27,9 +27,7 @@ export interface SpaceOption {
 /** The server operations this surface reads. */
 export interface SpaceConnectionsApi {
   readonly list: () => Promise<Result<readonly ConnectionRegistryEntry[]>>
-  /** The origin's discoverable catalog, for the resource picker. */
   readonly catalog: () => Promise<Result<{ readonly items: readonly CatalogItem[]; readonly total: number }>>
-  /** Register or replace one exportable resource. */
   readonly register: (input: CatalogResourceInput) => Promise<Result<CatalogResourceInput>>
   readonly request: (input: FaberLoomSpaceConnectionRequest) => Promise<Result<ConnectionRegistryEntry>>
   readonly decide: (id: string, decision: FaberLoomConnectionDecision) => Promise<Result<ConnectionRegistryEntry>>
@@ -84,6 +82,12 @@ function formKey(form: ConnectionRegistryEntry['form']): FaberloomKey {
   return `spaceConnections.form.${form}` as FaberloomKey
 }
 
+/** One short date, localized by the browser. */
+function shortDate(value: string): string {
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString()
+}
+
 /**
  * Render the cross-Space connections block.
  * @param props - locale, spaces, and server operations.
@@ -91,7 +95,11 @@ function formKey(form: ConnectionRegistryEntry['form']): FaberloomKey {
  */
 export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProps) {
   const [rows, setRows] = useState<readonly ConnectionRegistryEntry[] | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
+  const [catalog, setCatalog] = useState<readonly CatalogItem[] | null>(null)
+  const [inheritances, setInheritances] = useState<readonly InheritanceRecord[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const [origin, setOrigin] = useState('')
   const [destination, setDestination] = useState('')
   const [form, setForm] = useState<'extract' | 'reference' | 'copy'>('extract')
@@ -102,11 +110,10 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
   const [days, setDays] = useState('90')
   const [singleUse, setSingleUse] = useState(false)
   const [reduced, setReduced] = useState<Record<string, string>>({})
-  const [versions, setVersions] = useState<{ id: string; rows: readonly ConnectionRegistryEntry[]; viewed: ConnectionRegistryEntry | null } | null>(null)
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const [versions, setVersions] = useState<{ id: string; rows: readonly ConnectionRegistryEntry[]; currentRevision: number; viewed: ConnectionRegistryEntry | null } | null>(null)
   const [provenanceFor, setProvenanceFor] = useState('')
   const [provenance, setProvenance] = useState<readonly ProvenanceRecord[] | null>(null)
-  const [inheritances, setInheritances] = useState<readonly InheritanceRecord[] | null>(null)
-  const [catalog, setCatalog] = useState<readonly CatalogItem[] | null>(null)
   const [resourceSpace, setResourceSpace] = useState('')
   const [resourceId, setResourceId] = useState('')
   const [resourceVersion, setResourceVersion] = useState('1')
@@ -120,40 +127,57 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
     void api.list().then((result) => {
       if (result.ok) {
         setRows(result.value)
-        setReduced(Object.fromEntries(
-          result.value.filter(row => row.state === 'requested').map(row => [row.connectionId, row.fields.join(', ')]),
-        ))
+        setReduced(current => {
+          const next = { ...current }
+          for (const row of result.value) {
+            if (row.state === 'requested' && next[row.connectionId] === undefined) next[row.connectionId] = row.fields.join(', ')
+          }
+          return next
+        })
       } else {
         setRows([])
-        setMessage(result.error.message)
+        setError(result.error.message)
       }
-    }).catch((cause: unknown) => { setRows([]); setMessage(String(cause)) })
+    }).catch((cause: unknown) => { setRows([]); setError(String(cause)) })
   }
 
   const loadCatalog = (): void => {
     void api.catalog().then((result) => {
       if (result.ok) setCatalog(result.value.items)
-      else setMessage(result.error.message)
-    }).catch((cause: unknown) => { setMessage(String(cause)) })
+      else { setCatalog([]); setError(result.error.message) }
+    }).catch((cause: unknown) => { setCatalog([]); setError(String(cause)) })
   }
 
   useEffect(() => {
     load()
     loadCatalog()
     void api.inheritances().then((result) => {
-      if (result.ok) setInheritances(result.value.filter(row => row.state === 'requested'))
-      else setMessage(result.error.message)
-    }).catch((cause: unknown) => { setMessage(String(cause)) })
+      if (result.ok) setInheritances(result.value)
+      else { setInheritances([]); setError(result.error.message) }
+    }).catch((cause: unknown) => { setInheritances([]); setError(String(cause)) })
   }, [api])
 
+  /** Run one write with the busy guard and the shared feedback. */
+  const write = (operation: Promise<Result<unknown>>, done: (value: unknown) => void): void => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    setConfirming(null)
+    void operation.then((result) => {
+      if (!result.ok) { setError(result.error.message); return }
+      setNotice(t('spaceConnections.saved'))
+      done(result.value)
+    }).catch((cause: unknown) => { setError(String(cause)) }).finally(() => { setBusy(false) })
+  }
+
   const registerResource = (): void => {
-    setMessage(null)
     const values = parseFields(resourceFields)
     if (resourceSpace.length === 0 || resourceId.trim().length === 0 || values.length === 0) {
-      setMessage(t('spaceConnections.invalidResource'))
+      setError(t('spaceConnections.invalidResource'))
       return
     }
-    void api.register({
+    write(api.register({
       id: resourceId.trim(),
       version: resourceVersion.trim().length === 0 ? '1' : resourceVersion.trim(),
       provenance: 'space',
@@ -165,34 +189,24 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
       exportableFields: values,
       descriptor: {
         alias: resourceAlias.trim().length === 0 ? resourceId.trim() : resourceAlias.trim(),
-        purpose: resourcePurpose.trim().length === 0 ? t('spaceConnections.resourcePurpose') : resourcePurpose.trim(),
+        purpose: resourcePurpose.trim(),
         audiences: ['owner'],
       },
-    }).then((result) => {
-      if (!result.ok) { setMessage(result.error.message); return }
-      setMessage(t('spaceConnections.saved'))
-      loadCatalog()
-    }).catch((cause: unknown) => { setMessage(String(cause)) })
-  }
-
-  const applyRow = (result: Result<ConnectionRegistryEntry>): void => {
-    if (!result.ok) { setMessage(result.error.message); return }
-    setMessage(t('spaceConnections.saved'))
-    load()
+    }), loadCatalog)
   }
 
   const submit = (): void => {
-    setMessage(null)
     const parsed = parseResources(resources)
     const pickedFields = parseFields(fields)
-    if (origin.length === 0 || destination.length === 0 || parsed.ids.length === 0 || pickedFields.length === 0) {
-      setMessage(t('spaceConnections.invalid'))
+    if (origin.length === 0 || destination.length === 0 || parsed.ids.length === 0
+      || pickedFields.length === 0 || purpose.trim().length === 0 || caseId.trim().length === 0) {
+      setError(t('spaceConnections.invalid'))
       return
     }
     const validUntil = days.trim().length === 0
       ? null
       : new Date(Date.now() + Number(days) * 24 * 60 * 60 * 1000).toISOString()
-    void api.request({
+    write(api.request({
       originSpaceId: origin,
       destinationSpaceId: destination,
       form,
@@ -203,76 +217,95 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
       caseId: caseId.trim(),
       validUntil,
       singleUse,
-    }).then(applyRow).catch((cause: unknown) => { setMessage(String(cause)) })
+    }), () => { load() })
   }
 
   const decide = (row: ConnectionRegistryEntry, kind: FaberLoomConnectionDecision['kind']): void => {
-    setMessage(null)
     void api.fingerprint(row.connectionId).then((fingerprint) => {
-      if (!fingerprint.ok) { setMessage(fingerprint.error.message); return }
-      const fields = kind === 'approve-reduced' ? parseFields(reduced[row.connectionId] ?? '') : undefined
-      return api.decide(row.connectionId, {
+      if (!fingerprint.ok) { setError(fingerprint.error.message); return }
+      const picked = kind === 'approve-reduced' ? parseFields(reduced[row.connectionId] ?? '') : undefined
+      write(api.decide(row.connectionId, {
         kind,
         expectedRevision: row.revision,
         expectedFingerprint: fingerprint.value,
-        ...(fields === undefined ? {} : { fields }),
+        ...(picked === undefined ? {} : { fields: picked }),
         ...(kind === 'reject' ? { reason: t('spaceConnections.rejectedReason') } : {}),
-      }).then(applyRow)
-    }).catch((cause: unknown) => { setMessage(String(cause)) })
+      }), () => { load() })
+    }).catch((cause: unknown) => { setError(String(cause)) })
   }
 
   const revoke = (id: string): void => {
-    setMessage(null)
-    void api.revoke(id).then(applyRow).catch((cause: unknown) => { setMessage(String(cause)) })
+    write(api.revoke(id), () => { load() })
   }
 
   const openVersions = (id: string): void => {
-    setMessage(null)
-    void api.history(id).then((result) => {
-      if (!result.ok) { setMessage(result.error.message); return }
-      setVersions({ id, rows: result.value, viewed: null })
-    }).catch((cause: unknown) => { setMessage(String(cause)) })
+    // The live row, not the last item of the history, decides which revision is
+    // current: another tab may have advanced it after this panel loaded.
+    void Promise.all([api.history(id), api.list()]).then(([history, live]) => {
+      if (!history.ok) { setError(history.error.message); return }
+      const liveRow = live.ok ? live.value.find(row => row.connectionId === id) : undefined
+      setVersions({
+        id,
+        rows: history.value,
+        currentRevision: liveRow?.revision ?? history.value[history.value.length - 1]?.revision ?? 1,
+        viewed: null,
+      })
+    }).catch((cause: unknown) => { setError(String(cause)) })
   }
 
   const viewVersion = (id: string, revision: number): void => {
-    void api.version(id, revision).then((result) => {
-      if (!result.ok) { setMessage(result.error.message); return }
-      setVersions(current => current === null ? null : { ...current, viewed: result.value.entry })
-    }).catch((cause: unknown) => { setMessage(String(cause)) })
+    void Promise.all([api.version(id, revision), api.list()]).then(([result, live]) => {
+      if (!result.ok) { setError(result.error.message); return }
+      setVersions(current => {
+        if (current === null) return null
+        const liveRow = live.ok ? live.value.find(row => row.connectionId === id) : undefined
+        return {
+          ...current,
+          viewed: result.value.entry,
+          currentRevision: liveRow?.revision ?? current.currentRevision,
+        }
+      })
+    }).catch((cause: unknown) => { setError(String(cause)) })
   }
 
   const loadProvenance = (): void => {
     if (provenanceFor.trim().length === 0) return
     void api.provenance(provenanceFor.trim()).then((result) => {
       if (result.ok) setProvenance(result.value)
-      else setMessage(result.error.message)
-    }).catch((cause: unknown) => { setMessage(String(cause)) })
+      else setError(result.error.message)
+    }).catch((cause: unknown) => { setError(String(cause)) })
   }
 
   const approveInheritance = (row: InheritanceRecord): void => {
     void api.inheritanceFingerprint(row.id).then((result) => {
-      if (!result.ok) { setMessage(result.error.message); return }
-      return api.decideInheritance(row.id, result.value.entry.revision, result.value.fingerprint).then((decided) => {
-        if (!decided.ok) { setMessage(decided.error.message); return }
-        setMessage(t('spaceConnections.saved'))
+      if (!result.ok) { setError(result.error.message); return }
+      if (result.value.entry.revision !== row.revision) { setError(t('spaceConnections.stale')); return }
+      write(api.decideInheritance(row.id, row.revision, result.value.fingerprint), () => {
         setInheritances(current => (current ?? []).filter(item => item.id !== row.id))
       })
-    }).catch((cause: unknown) => { setMessage(String(cause)) })
+    }).catch((cause: unknown) => { setError(String(cause)) })
   }
 
   const revokeInheritance = (row: InheritanceRecord): void => {
-    void api.revokeInheritance(row.id).then((result) => {
-      if (!result.ok) { setMessage(result.error.message); return }
+    write(api.revokeInheritance(row.id), () => {
       setInheritances(current => (current ?? []).filter(item => item.id !== row.id))
-    }).catch((cause: unknown) => { setMessage(String(cause)) })
+    })
   }
 
   const pending = (rows ?? []).filter(row => row.state === 'requested')
   const live = (rows ?? []).filter(row => row.state !== 'requested')
 
+  /** A row's action name includes its id so two rows never share a button name. */
+  const actionName = (key: FaberloomKey, id: string): string => t(key, { id })
+
   return (
-    <Block title={t('spaceConnections.title')} subtitle={t('spaceConnections.intro')}>
-      {message === null ? null : <StateBlock kind="error" title={message} />}
+    <section className={styles.spaceConnectionsSection}>
+      <h2 className={styles.spaceConnectionsTitle}>{t('spaceConnections.title')}</h2>
+      <p className={styles.spaceConnectionsIntro}>{t('spaceConnections.intro')}</p>
+      {error === null ? null : <StateBlock kind="error" title={t('spaceConnections.errorTitle')} text={error} />}
+      {notice === null ? null : <p className={styles.spaceConnectionsNotice} role="status">{notice}</p>}
+      {spaces.length === 0 ? <p className={styles.mesaHintLine}>{t('spaceConnections.noSpaces')}</p> : null}
+
       <details className={styles.spaceConnectionsForm}>
         <summary>{t('spaceConnections.request')}</summary>
         <div className={styles.spaceConnectionsGrid}>
@@ -314,7 +347,7 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
             <input type="checkbox" checked={singleUse} onChange={(event) => { setSingleUse(event.target.checked) }} />
             {t('spaceConnections.singleUse')}
           </label>
-          <button className={styles.primary} type="button" onClick={submit}>{t('spaceConnections.requestAction')}</button>
+          <button className={styles.primary} type="button" disabled={busy} onClick={submit}>{t('spaceConnections.requestAction')}</button>
         </div>
       </details>
 
@@ -351,83 +384,121 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
             <input type="checkbox" checked={resourceReviewed} onChange={(event) => { setResourceReviewed(event.target.checked) }} />
             {t('spaceConnections.resourceReviewed')}
           </label>
-          <button className={styles.secondary} type="button" onClick={registerResource}>{t('spaceConnections.resourceRegister')}</button>
+          <button className={styles.secondary} type="button" disabled={busy} onClick={registerResource}>{t('spaceConnections.resourceRegister')}</button>
         </div>
-        {catalog === null || catalog.length === 0
-          ? <p className={styles.mesaHintLine}>{t('spaceConnections.catalogEmpty')}</p>
-          : (
-            <ul className={styles.spaceConnectionsProvenance}>
-              {catalog.map(item => (
-                <li key={`${item.id}@${item.version}`}>
-                  <span>{`${item.id}@${item.version}`}</span>
-                  <span>{item.alias}</span>
-                  <span>{item.dataClass}</span>
-                  <span>{item.fields.join(', ')}</span>
+        {catalog === null
+          ? <StateBlock kind="loading" title={t('state.loading')} />
+          : catalog.length === 0
+            ? <p className={styles.mesaHintLine}>{t('spaceConnections.catalogNone')}</p>
+            : (
+              <ul className={styles.spaceConnectionsCatalog}>
+                <li className={styles.spaceConnectionsCatalogHead}>
+                  <span>{t('spaceConnections.catalogResource')}</span>
+                  <span>{t('spaceConnections.catalogAlias')}</span>
+                  <span>{t('spaceConnections.catalogClass')}</span>
+                  <span>{t('spaceConnections.catalogFields')}</span>
                 </li>
-              ))}
-            </ul>
-          )}
+                {catalog.map(item => (
+                  <li key={`${item.id}@${item.version}`}>
+                    <button className={styles.ghost} type="button" aria-label={t('spaceConnections.useResource', { resource: `${item.id}@${item.version}` })} onClick={() => {
+                      setResources(current => current.trim().length === 0 ? `${item.id}@${item.version}` : `${current}, ${item.id}@${item.version}`)
+                      setFields(item.fields.join(', '))
+                    }}>{`${item.id}@${item.version}`}</button>
+                    <span>{item.alias}</span>
+                    <span>{item.dataClass}</span>
+                    <span>{item.fields.join(', ')}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
       </details>
 
       <h3 className={styles.spaceConnectionsHeading}>{t('spaceConnections.pending')}</h3>
-      {pending.length === 0
-        ? <p className={styles.mesaHintLine}>{t('spaceConnections.none')}</p>
-        : pending.map(row => (
-          <article key={row.connectionId} className={styles.spaceConnectionsRow}>
-            <div className={styles.spaceConnectionsMeta}>
-              <Chip tone="accent">{t(stateKey(row.state))}</Chip>
-              <span>{t('spaceConnections.inheritanceLine', { ancestor: row.originSpaceId, descendant: row.destinationSpaceId })}</span>
-              <span>{t(formKey(row.form))}</span>
-              <span>{t('spaceConnections.revisionLine', { version: String(row.revision) })}</span>
-            </div>
-            <p className={styles.mesaHintLine}>{row.fields.join(', ')}</p>
-            <div className={styles.spaceConnectionsActions}>
-              <input
-                type="text"
-                aria-label={t('spaceConnections.reducedFields')}
-                value={reduced[row.connectionId] ?? ''}
-                onChange={(event) => { setReduced(current => ({ ...current, [row.connectionId]: event.target.value })) }}
-              />
-              <button className={styles.primary} type="button" onClick={() => { decide(row, 'approve') }}>{t('spaceConnections.approve')}</button>
-              <button className={styles.secondary} type="button" onClick={() => { decide(row, 'approve-reduced') }}>{t('spaceConnections.approveReduced')}</button>
-              <button className={styles.danger} type="button" onClick={() => { decide(row, 'reject') }}>{t('spaceConnections.reject')}</button>
-            </div>
-          </article>
-        ))}
+      {rows === null
+        ? <StateBlock kind="loading" title={t('state.loading')} />
+        : error !== null
+          ? null
+          : pending.length === 0
+            ? <p className={styles.mesaHintLine}>{t('spaceConnections.pendingNone')}</p>
+            : pending.map(row => (
+              <article key={row.connectionId} className={styles.spaceConnectionsRow}>
+                <div className={styles.spaceConnectionsMeta}>
+                  <Chip tone="accent">{t(stateKey(row.state))}</Chip>
+                  <span>{t('spaceConnections.inheritanceLine', { ancestor: row.originSpaceId, descendant: row.destinationSpaceId })}</span>
+                  <span>{t(formKey(row.form))}</span>
+                  <span>{t('spaceConnections.revisionLine', { version: String(row.revision) })}</span>
+                  {row.singleUse ? <Chip tone="muted">{t('spaceConnections.singleUse')}</Chip> : null}
+                  {row.validUntil === null ? null : <span>{t('spaceConnections.expires', { at: shortDate(row.validUntil) })}</span>}
+                </div>
+                <p className={styles.mesaHintLine}>{`${t('spaceConnections.fields')}: ${row.fields.join(', ')}`}</p>
+                <p className={styles.mesaHintLine}>{`${t('spaceConnections.purpose')}: ${row.purpose}`}</p>
+                <p className={styles.mesaHintLine}>{`${t('spaceConnections.case')}: ${row.caseId}`}</p>
+                <p className={styles.mesaHintLine}>
+                  {`${t('spaceConnections.resources')}: ${row.resourceIds.map(id => `${id}@${row.resourceVersions[id] ?? ''}`).join(', ')}`}
+                </p>
+                <div className={styles.spaceConnectionsActions}>
+                  <Field label={t('spaceConnections.reducedFields')}>
+                    <input
+                      type="text"
+                      aria-label={t('spaceConnections.reducedFields')}
+                      value={reduced[row.connectionId] ?? ''}
+                      onChange={(event) => { setReduced(current => ({ ...current, [row.connectionId]: event.target.value })) }}
+                    />
+                  </Field>
+                  <button className={styles.primary} type="button" disabled={busy} aria-label={actionName('spaceConnections.approveOf', row.connectionId)} onClick={() => { decide(row, 'approve') }}>{t('spaceConnections.approve')}</button>
+                  <button className={styles.secondary} type="button" disabled={busy} aria-label={actionName('spaceConnections.approveReducedOf', row.connectionId)} onClick={() => { decide(row, 'approve-reduced') }}>{t('spaceConnections.approveReduced')}</button>
+                  <button className={styles.danger} type="button" disabled={busy} aria-label={confirming === `reject:${row.connectionId}` ? actionName('spaceConnections.confirmOf', row.connectionId) : actionName('spaceConnections.rejectOf', row.connectionId)} onClick={() => {
+                    if (confirming === `reject:${row.connectionId}`) decide(row, 'reject')
+                    else setConfirming(`reject:${row.connectionId}`)
+                  }}>{confirming === `reject:${row.connectionId}` ? t('spaceConnections.confirm') : t('spaceConnections.reject')}</button>
+                </div>
+              </article>
+            ))}
 
       <h3 className={styles.spaceConnectionsHeading}>{t('spaceConnections.active')}</h3>
-      {live.length === 0
-        ? <p className={styles.mesaHintLine}>{t('spaceConnections.none')}</p>
-        : live.map(row => (
-          <article key={row.connectionId} className={styles.spaceConnectionsRow}>
-            <div className={styles.spaceConnectionsMeta}>
-              <Chip tone={row.state === 'approved' ? 'accent' : 'muted'}>{t(stateKey(row.state))}</Chip>
-              <span>{t('spaceConnections.inheritanceLine', { ancestor: row.originSpaceId, descendant: row.destinationSpaceId })}</span>
-              <span>{t(formKey(row.form))}</span>
-              <span>{t('spaceConnections.revisionLine', { version: String(row.revision) })}</span>
-              {row.validUntil === null ? null : <span>{t('spaceConnections.expires', { at: row.validUntil })}</span>}
-            </div>
-            <p className={styles.mesaHintLine}>{row.fields.join(', ')}</p>
-            <div className={styles.spaceConnectionsActions}>
-              <button className={styles.secondary} type="button" onClick={() => { openVersions(row.connectionId) }}>{t('spaceConnections.versions')}</button>
-              {row.state === 'approved' ? (
-                <button className={styles.danger} type="button" onClick={() => { revoke(row.connectionId) }}>{t('spaceConnections.revoke')}</button>
-              ) : null}
-            </div>
-          </article>
-        ))}
+      {rows === null
+        ? <StateBlock kind="loading" title={t('state.loading')} />
+        : error !== null
+          ? null
+          : live.length === 0
+            ? <p className={styles.mesaHintLine}>{t('spaceConnections.activeNone')}</p>
+            : live.map(row => (
+              <article key={row.connectionId} className={styles.spaceConnectionsRow}>
+                <div className={styles.spaceConnectionsMeta}>
+                  <Chip tone={row.state === 'approved' ? 'accent' : 'muted'}>{t(stateKey(row.state))}</Chip>
+                  <span>{t('spaceConnections.inheritanceLine', { ancestor: row.originSpaceId, descendant: row.destinationSpaceId })}</span>
+                  <span>{t(formKey(row.form))}</span>
+                  <span>{t('spaceConnections.revisionLine', { version: String(row.revision) })}</span>
+                  {row.validUntil === null ? null : <span>{t('spaceConnections.expires', { at: shortDate(row.validUntil) })}</span>}
+                </div>
+                <p className={styles.mesaHintLine}>{row.fields.join(', ')}</p>
+                <div className={styles.spaceConnectionsActions}>
+                  <button className={styles.secondary} type="button" aria-label={actionName('spaceConnections.versionsOf', row.connectionId)} onClick={() => { openVersions(row.connectionId) }}>{t('spaceConnections.versions')}</button>
+                  {row.state === 'approved' ? (
+                    <button className={styles.danger} type="button" disabled={busy} aria-label={confirming === `revoke:${row.connectionId}` ? actionName('spaceConnections.confirmOf', row.connectionId) : actionName('spaceConnections.revokeOf', row.connectionId)} onClick={() => {
+                      if (confirming === `revoke:${row.connectionId}`) revoke(row.connectionId)
+                      else setConfirming(`revoke:${row.connectionId}`)
+                    }}>{confirming === `revoke:${row.connectionId}` ? t('spaceConnections.confirm') : t('spaceConnections.revoke')}</button>
+                  ) : null}
+                </div>
+              </article>
+            ))}
 
       {versions === null ? null : (
         <section className={styles.spaceConnectionsVersions} aria-label={t('spaceConnections.versions')}>
           <h3 className={styles.spaceConnectionsHeading}>{t('spaceConnections.versions')}</h3>
           <ul>
-            {versions.rows.map(row => (
-              <li key={row.revision}>
-                <button className={styles.secondary} type="button" onClick={() => { viewVersion(versions.id, row.revision) }}>
-                  {t('spaceConnections.versionState', { version: String(row.revision), state: t(stateKey(row.state)) })}
-                </button>
-              </li>
-            ))}
+            {versions.rows.map(row => {
+              const current = row.revision === versions.currentRevision
+              return (
+                <li key={row.revision}>
+                  <button className={styles.secondary} type="button" onClick={() => { viewVersion(versions.id, row.revision) }}>
+                    {t('spaceConnections.versionState', { version: String(row.revision), state: t(stateKey(row.state)) })}
+                    {current ? t('spaceConnections.currentSuffix') : t('spaceConnections.oldSuffix')}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
           {versions.viewed === null ? null : (
             <p className={styles.mesaHintLine}>
@@ -435,24 +506,21 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
                 version: String(versions.viewed.revision),
                 state: t(stateKey(versions.viewed.state)),
               })}
-              {versions.viewed.revision === versions.rows[versions.rows.length - 1]?.revision
+              {versions.viewed.revision === versions.currentRevision
                 ? t('spaceConnections.currentSuffix')
                 : t('spaceConnections.oldSuffix')}
-              {versions.viewed.revision === versions.rows[versions.rows.length - 1]?.revision ? null : (
-                <button className={styles.ghost} type="button" onClick={() => {
-                  const last = versions.rows[versions.rows.length - 1]
-                  if (last !== undefined) viewVersion(versions.id, last.revision)
-                }}>{t('spaceConnections.viewCurrent')}</button>
-              )}
+              <button className={styles.ghost} type="button" onClick={() => { setVersions(null) }}>{t('spaceConnections.closeVersions')}</button>
             </p>
           )}
         </section>
       )}
 
-      {inheritances === null || inheritances.length === 0 ? null : (
-        <>
-          <h3 className={styles.spaceConnectionsHeading}>{t('spaceConnections.inheritances')}</h3>
-          {inheritances.map(row => (
+      <h3 className={styles.spaceConnectionsHeading}>{t('spaceConnections.inheritances')}</h3>
+      {inheritances === null
+        ? <StateBlock kind="loading" title={t('state.loading')} />
+        : inheritances.length === 0
+          ? <p className={styles.mesaHintLine}>{t('spaceConnections.inheritancesNone')}</p>
+          : inheritances.map(row => (
             <article key={row.id} className={styles.spaceConnectionsRow}>
               <div className={styles.spaceConnectionsMeta}>
                 <Chip tone="accent">{t('spaceConnections.state.requested')}</Chip>
@@ -462,17 +530,20 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
               </div>
               <p className={styles.mesaHintLine}>{row.purpose}</p>
               <div className={styles.spaceConnectionsActions}>
-                <button className={styles.primary} type="button" onClick={() => { approveInheritance(row) }}>{t('spaceConnections.approve')}</button>
-                <button className={styles.danger} type="button" onClick={() => { revokeInheritance(row) }}>{t('spaceConnections.revoke')}</button>
+                <button className={styles.primary} type="button" disabled={busy} aria-label={actionName('spaceConnections.approveInheritanceOf', row.id)} onClick={() => { approveInheritance(row) }}>{t('spaceConnections.approve')}</button>
+                <button className={styles.danger} type="button" disabled={busy} aria-label={confirming === `inh:${row.id}` ? actionName('spaceConnections.confirmInheritanceOf', row.id) : actionName('spaceConnections.revokeInheritanceOf', row.id)} onClick={() => {
+                  if (confirming === `inh:${row.id}`) revokeInheritance(row)
+                  else setConfirming(`inh:${row.id}`)
+                }}>{confirming === `inh:${row.id}` ? t('spaceConnections.confirm') : t('spaceConnections.revoke')}</button>
               </div>
             </article>
           ))}
-        </>
-      )}
 
       <h3 className={styles.spaceConnectionsHeading}>{t('spaceConnections.provenance')}</h3>
       <div className={styles.spaceConnectionsActions}>
-        <input type="text" value={provenanceFor} aria-label={t('spaceConnections.provenance')} placeholder={t('spaceConnections.case')} onChange={(event) => { setProvenanceFor(event.target.value) }} />
+        <Field label={t('spaceConnections.provenance')}>
+          <input type="text" value={provenanceFor} aria-label={t('spaceConnections.provenance')} onChange={(event) => { setProvenanceFor(event.target.value) }} />
+        </Field>
         <button className={styles.secondary} type="button" onClick={loadProvenance}>{t('spaceConnections.provenanceAction')}</button>
       </div>
       {provenance === null
@@ -491,6 +562,6 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
               ))}
             </ul>
           )}
-    </Block>
+    </section>
   )
 }

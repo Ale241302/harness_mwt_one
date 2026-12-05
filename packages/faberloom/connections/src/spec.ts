@@ -277,6 +277,18 @@ export const resourceValuesRecord = z.object({
 /** One stored resource value row, inferred from {@link resourceValuesRecord}. */
 export type ResourceValuesRecord = z.infer<typeof resourceValuesRecord>
 
+/** The exact content the origin registered for one resource and version. */
+export const resourceContentRecord = z.object({
+  ownerId: z.string(),
+  resourceId: z.string(),
+  version: z.string(),
+  content: z.string(),
+  updatedAt: z.string(),
+})
+
+/** One stored resource content row, inferred from {@link resourceContentRecord}. */
+export type ResourceContentRecord = z.infer<typeof resourceContentRecord>
+
 /** One delivery trace, reserved before values leave the origin. */
 export const deliveryTraceRecord = z.object({
   ownerId: z.string(),
@@ -360,6 +372,7 @@ export const connectionsDomainSpec = defineDomain({
     registry: domainTable<string, ConnectionRegistryRecord>(connectionRegistryRecord),
     connection_history: domainTable<string, ConnectionRegistryRecord>(connectionHistoryRecord),
     resource_values: domainTable<string, ResourceValuesRecord>(resourceValuesRecord),
+    resource_contents: domainTable<string, ResourceContentRecord>(resourceContentRecord),
     delivery_traces: domainTable<string, DeliveryTraceRecord>(deliveryTraceRecord),
     provenance: domainTable<string, ProvenanceReceiptRecord>(provenanceReceiptRecord),
     copies: domainTable<string, CopyRecordSchema>(copyRecordSchema),

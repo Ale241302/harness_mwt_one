@@ -7245,10 +7245,37 @@ tr:hover .spaceOpenHint {
 /* Cross-Space connections keep the request form, the pending approvals, the
    live rows, and the provenance in one column; each row is a card, not a
    table, because every row carries its own decision controls. */
+.spaceConnectionsSection {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+
+.spaceConnectionsTitle {
+  margin: 0 0 4px;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-panel-label);
+}
+
+.spaceConnectionsIntro {
+  margin: 0 0 10px;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-caption);
+}
+
+.spaceConnectionsNotice {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 6px;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-caption);
+}
+
 .spaceConnectionsForm {
   margin: 16px 0 8px;
   padding: 12px 14px;
-  border: 0.5px solid var(--dsw-alias-border-subtle);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   background: var(--dsw-alias-bg-layer-1);
 }
@@ -7301,7 +7328,7 @@ tr:hover .spaceOpenHint {
   gap: 6px;
   margin-bottom: 10px;
   padding: 10px 12px;
-  border: 0.5px solid var(--dsw-alias-border-subtle);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
   background: var(--dsw-alias-bg-layer-1);
 }
@@ -7336,7 +7363,7 @@ tr:hover .spaceOpenHint {
 .spaceConnectionsVersions {
   margin: 12px 0;
   padding: 10px 12px;
-  border: 0.5px solid var(--dsw-alias-border-subtle);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
 }
 
@@ -7360,7 +7387,7 @@ tr:hover .spaceOpenHint {
   flex-wrap: wrap;
   gap: 6px 12px;
   padding: 6px 0;
-  border-top: 0.5px solid var(--dsw-alias-border-subtle);
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-secondary);
   font: var(--dsw-font-caption);
 }
@@ -7373,5 +7400,33 @@ tr:hover .spaceOpenHint {
   .spaceConnectionsActions input {
     min-width: 0;
     width: 100%;
+  }
+}
+
+.spaceConnectionsCatalog {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spaceConnectionsCatalog > li {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) 60px minmax(160px, 2fr);
+  gap: 8px 12px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-caption);
+}
+
+.spaceConnectionsCatalogHead {
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-overline);
+}
+
+@media (max-width: 640px) {
+  .spaceConnectionsCatalog > li {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

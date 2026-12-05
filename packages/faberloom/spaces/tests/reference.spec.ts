@@ -146,7 +146,8 @@ describe('FaberLoomSpaces reference', () => {
     expect(reference.space).toMatchObject({ id: child.id, title: 'Sondel' })
     expect(reference.context.resolved).toEqual({ tono: 'informal' })
     expect(reference.context.excluded).toEqual([parent.id])
-    expect(reference.memory.map(entry => entry.text)).toContain('usar encabezado institucional')
+    // The explicit exclusion of the parent prevails over its memory too.
+    expect(reference.memory.map(entry => entry.text)).not.toContain('usar encabezado institucional')
     expect(reference.files.map(entry => entry.id)).toEqual([file.id])
     expect(reference.files[0]).not.toHaveProperty('contentBase64')
     expect(reference.agentId).toBeUndefined()

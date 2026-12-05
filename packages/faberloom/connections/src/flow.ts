@@ -164,6 +164,9 @@ export function validateRequestScope(input: ConnectionRequestInput, now: string)
   if (input.validUntil !== null && Date.parse(input.validUntil) > ceiling) {
     throw new ConnectionFlowError('VALIDITY_TOO_LONG', `a connection cannot outlive ${String(MAX_CONNECTION_VALIDITY_DAYS)} days`)
   }
+  // No hard date means the 90-day ceiling, never an indefinite connection. A
+  // case close can end it earlier once the board hook is wired.
+  const validUntil = input.validUntil ?? new Date(ceiling).toISOString()
   return {
     originSpaceId: origin,
     destinationSpaceId: destination,
@@ -173,7 +176,7 @@ export function validateRequestScope(input: ConnectionRequestInput, now: string)
     resourceVersions: { ...input.resourceVersions },
     purpose: input.purpose.trim(),
     caseId: input.caseId.trim(),
-    validUntil: input.validUntil,
+    validUntil,
     singleUse: input.singleUse,
   }
 }
@@ -212,7 +215,7 @@ export interface ConnectionRequestFact {
  * @param now - the requesting instant, ISO-8601.
  * @returns the fact to write.
  */
-export function connectionRequestFact(_ownerId: string, input: ConnectionRequestInput, now: string): ConnectionRequestFact {
+export function connectionRequestFact(input: ConnectionRequestInput, now: string): ConnectionRequestFact {
   const scope = validateRequestScope(input, now)
   return {
     fingerprint: connectionFingerprint(scope),
@@ -291,11 +294,12 @@ export function connectionDecisionFact(
   if (fields.some(field => !current.fields.includes(field))) {
     throw new ConnectionFlowError('SCOPE_WIDENED', 'approval cannot add a field the request did not name')
   }
-  const validUntil = decision.validUntil === undefined ? current.validUntil : decision.validUntil
-  const ceiling = Date.parse(now) + MAX_CONNECTION_VALIDITY_DAYS * 24 * 60 * 60 * 1000
-  if (validUntil !== null && Date.parse(validUntil) > ceiling) {
-    throw new ConnectionFlowError('VALIDITY_TOO_LONG', 'approval cannot extend beyond the ceiling')
+  // The approver accepts the validity the request froze. It can never extend
+  // it or remove a date the approver saw.
+  if (decision.validUntil !== undefined && decision.validUntil !== current.validUntil) {
+    throw new ConnectionFlowError('SCOPE_WIDENED', 'approval cannot change the validity the request froze')
   }
+  const validUntil = current.validUntil
   return {
     ...base,
     fields,

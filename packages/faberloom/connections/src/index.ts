@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { connect as connectTcp, type Socket } from 'node:net'
 import { connect as connectTls } from 'node:tls'
 import { Context, Service } from '@deepseek-ai/cordis'
-import { connectionsDomainSpec, type CatalogResourceRecord, type ConnectionRecord, type ConnectionRegistryRecord, type CopyRecordSchema, type DeliveryTraceRecord, type DraftRecord, type DraftRevisionRecord, type EmailPolicyRecord, type MailThreadRecord, type ProvenanceReceiptRecord, type ResourceValuesRecord, type SendIntentRecord, type SignatureRecord } from './spec.ts'
+import { connectionsDomainSpec, type CatalogResourceRecord, type ConnectionRecord, type ConnectionRegistryRecord, type CopyRecordSchema, type DeliveryTraceRecord, type DraftRecord, type DraftRevisionRecord, type EmailPolicyRecord, type MailThreadRecord, type ProvenanceReceiptRecord, type ResourceContentRecord, type ResourceValuesRecord, type SendIntentRecord, type SignatureRecord } from './spec.ts'
 import { DomainError, type Domain, type KvTable } from '@deepseek-ai/dsh-storage-domain'
 import { catalogPage, classifyResource, projectableFields, type CatalogPage, type CatalogRequester, type CatalogResource, type CatalogResourceInput } from './catalog.ts'
 import { applyRegistryEvent, type ConnectionRegistryEntry, type ConnectionRegistryInput } from './registry.ts'
@@ -1626,6 +1626,11 @@ export class FaberLoomConnections extends Service {
     return (await this.domain()).table('resource_values')
   }
 
+  /** Exact content the origin registered for one resource and version. */
+  private async contentsTable(): Promise<KvTable<string, ResourceContentRecord>> {
+    return (await this.domain()).table('resource_contents')
+  }
+
   /** Delivery traces, reserved before values leave. */
   private async traceTable(): Promise<KvTable<string, DeliveryTraceRecord>> {
     return (await this.domain()).table('delivery_traces')
@@ -1684,13 +1689,39 @@ export class FaberLoomConnections extends Service {
       readonly get?: (actor: { id: string; role: string; companyId: undefined; readOnly: boolean }, id: string) => Promise<{ readonly ownerId?: string }>
     } | undefined
     if (spaces?.get === undefined) return ownerId
+    // A mounted spaces service must resolve the origin owner. A transient
+    // failure fails closed: it must never fall back to the requester.
+    const space = await spaces.get({ id: ownerId, role: 'admin', companyId: undefined, readOnly: false }, originSpaceId)
+    if (space?.ownerId === undefined || space.ownerId.length === 0) {
+      throw new ConnectionFlowError('INVALID_SCOPE', 'the origin Space owner is not confirmed')
+    }
+    return space.ownerId
+  }
+
+  /**
+   * The destination identity used for the cross-brand exclusions. The
+   * destination Space fixes the company; a missing or unreadable destination
+   * fails closed instead of falling back to the caller's company.
+   * @param ownerId - the owning identity.
+   * @param requester - the actor fixed by the server.
+   * @param destinationSpaceId - the destination Space.
+   * @returns the requester scoped to the destination Space.
+   */
+  private async destinationRequester(
+    ownerId: string,
+    requester: CatalogRequester,
+    destinationSpaceId: string,
+  ): Promise<CatalogRequester> {
+    const spaces = this.ctx.get('faberloomSpaces') as {
+      readonly get?: (actor: { id: string; role: string; companyId: undefined; readOnly: boolean }, id: string) => Promise<{ readonly companyId?: string | null } | undefined>
+    } | undefined
+    if (spaces?.get === undefined) return requester
     try {
-      const space = await spaces.get({ id: ownerId, role: 'admin', companyId: undefined, readOnly: false }, originSpaceId)
-      return space.ownerId ?? ownerId
+      const space = await spaces.get({ id: ownerId, role: 'admin', companyId: undefined, readOnly: false }, destinationSpaceId)
+      if (space === undefined) throw new Error('missing')
+      return { ...requester, companyId: space.companyId ?? requester.companyId, distributorId: null }
     } catch {
-      // The origin Space is not readable by the product owner: the request is
-      // still stored, and only a resolved owner may approve it.
-      return ownerId
+      throw new ConnectionFlowError('INVALID_SCOPE', 'the destination Space is not available')
     }
   }
 
@@ -1699,6 +1730,19 @@ export class FaberLoomConnections extends Service {
     const entry = (await this.registryTable()).get(`${ownerId}|${connectionId}`)
     if (entry === undefined) throw new ConnectionFlowError('INVALID_SCOPE', `connection ${connectionId} was not found`)
     return entry
+  }
+
+  /**
+   * The actor asking for a delivery must belong to the owner's installation.
+   * The catalog uses the requester's company for the cross-brand exclusions, so
+   * a forged requester could otherwise name a friendlier company.
+   * @param ownerId - the owning identity.
+   * @param requester - the actor fixed by the server.
+   */
+  private assertRequester(ownerId: string, requester: CatalogRequester): void {
+    if (requester.ownerId !== ownerId) {
+      throw new ConnectionFlowError('INVALID_SCOPE', 'requester owner mismatch')
+    }
   }
 
   /**
@@ -1730,9 +1774,53 @@ export class FaberLoomConnections extends Service {
       values,
       updatedAt: new Date().toISOString(),
     }
-    if (table.get(key) === undefined) await table.put(key, record)
-    else await table.update(key, () => record)
-    return record
+    const existing = table.get(key)
+    if (existing === undefined) {
+      await table.put(key, record)
+      return record
+    }
+    // A version is immutable: a different body under the same id and version
+    // would let an approval deliver content it never saw.
+    if (JSON.stringify(existing.values) !== JSON.stringify(values)) {
+      throw new ConnectionFlowError('INVALID_SCOPE', 'a resource version is immutable; register a new version')
+    }
+    return existing
+  }
+
+  /**
+   * Register the exact content of one resource version for a copy. The content
+   * is immutable per version; a later copy reads it from here, never from the
+   * destination.
+   * @param ownerId - the owning identity.
+   * @param input - resource, version, and the content.
+   * @returns the stored row.
+   */
+  async registerResourceContent(
+    ownerId: string,
+    input: { readonly resourceId: string; readonly version: string; readonly content: string },
+  ): Promise<ResourceContentRecord> {
+    const resource = await this.catalogRecord(ownerId, input.resourceId)
+    if (resource === undefined) throw new ConnectionFlowError('INVALID_SCOPE', 'unknown resource')
+    if (resource.version !== input.version) throw new ConnectionFlowError('INVALID_SCOPE', 'resource version mismatch')
+    if (!classifyResource(resource).exportable) throw new ConnectionFlowError('INVALID_SCOPE', 'resource is not exportable')
+    const table = await this.contentsTable()
+    const key = `${ownerId}|${input.resourceId}|${input.version}`
+    const record: ResourceContentRecord = {
+      ownerId,
+      resourceId: input.resourceId,
+      version: input.version,
+      content: input.content,
+      updatedAt: new Date().toISOString(),
+    }
+    const existing = table.get(key)
+    if (existing === undefined) {
+      await table.put(key, record)
+      return record
+    }
+    if (existing.content !== input.content) {
+      throw new ConnectionFlowError('INVALID_SCOPE', 'a resource version is immutable; register a new version')
+    }
+    return existing
   }
 
   /**
@@ -1755,8 +1843,9 @@ export class FaberLoomConnections extends Service {
         throw new ConnectionFlowError('ALREADY_EXISTS', input.connectionId)
       }
       const now = new Date().toISOString()
-      const fact = connectionRequestFact(ownerId, { ...input, requesterId: requester.actorId }, now)
+      const fact = connectionRequestFact({ ...input, requesterId: requester.actorId }, now)
       const scope = validateRequestScope({ ...input, requesterId: requester.actorId }, now)
+      const destination = await this.destinationRequester(ownerId, requester, scope.destinationSpaceId)
       const projectable: Record<string, readonly string[]> = {}
       for (const resourceId of scope.resourceIds) {
         const resource = await this.catalogRecord(ownerId, resourceId)
@@ -1769,7 +1858,7 @@ export class FaberLoomConnections extends Service {
         if (resource.version !== scope.resourceVersions[resourceId]) {
           throw new ConnectionFlowError('INVALID_SCOPE', `resource ${resourceId} changed since the request`)
         }
-        projectable[resourceId] = projectableFields(resource, requester)
+        projectable[resourceId] = projectableFields(resource, destination)
       }
       validateProjection(scope, projectable)
       const originOwnerId = await this.originOwnerOf(ownerId, scope.originSpaceId)
@@ -1796,8 +1885,8 @@ export class FaberLoomConnections extends Service {
     return await this.serializeRegistry(key, async () => {
       const current = (await this.registryTable()).get(key)
       if (current === undefined) throw new ConnectionFlowError('INVALID_SCOPE', `connection ${connectionId} was not found`)
-      const originOwnerId = current.originOwnerId ?? ownerId
-      if (approverId !== originOwnerId) {
+      const originOwnerId = current.originOwnerId
+      if (originOwnerId === null || approverId !== originOwnerId) {
         throw new ConnectionFlowError('NOT_ORIGIN_OWNER', 'only the origin owner approves')
       }
       const fact = connectionDecisionFact(current, decision, approverId, new Date().toISOString())
@@ -1808,11 +1897,12 @@ export class FaberLoomConnections extends Service {
           companyId: '',
           audiences: ['owner'],
         }
+        const destination = await this.destinationRequester(ownerId, requester, current.destinationSpaceId)
         const projectable: Record<string, readonly string[]> = {}
         for (const resourceId of current.resourceIds) {
           const resource = await this.catalogRecord(ownerId, resourceId)
           if (resource === undefined) continue
-          projectable[resourceId] = projectableFields(resource, requester)
+          projectable[resourceId] = projectableFields(resource, destination)
         }
         validateProjection(validateRequestScope({
           connectionId,
@@ -1846,8 +1936,8 @@ export class FaberLoomConnections extends Service {
     const entry = await this.serializeRegistry(key, async () => {
       const current = (await this.registryTable()).get(key)
       if (current === undefined) throw new ConnectionFlowError('INVALID_SCOPE', `connection ${connectionId} was not found`)
-      const originOwnerId = current.originOwnerId ?? ownerId
-      if (revokedBy !== originOwnerId && revokedBy !== ownerId) {
+      const originOwnerId = current.originOwnerId
+      if (originOwnerId === null || (revokedBy !== originOwnerId && revokedBy !== ownerId)) {
         throw new ConnectionFlowError('NOT_ORIGIN_OWNER', 'only the origin owner revokes')
       }
       return await this.writeRegistryFact(ownerId, connectionRevocationFact(current, revokedBy, new Date().toISOString()))
@@ -1884,8 +1974,16 @@ export class FaberLoomConnections extends Service {
     revision: number,
   ): Promise<{ readonly entry: ConnectionRegistryEntry; readonly current: ConnectionRegistryEntry; readonly isCurrent: boolean }> {
     const current = await this.requireEntry(ownerId, connectionId)
-    const entry = (await this.historyTable()).get(`${ownerId}|${connectionId}|${String(revision)}`) ?? current
-    return { entry, current, isCurrent: entry.revision === current.revision }
+    const entry = (await this.historyTable()).get(`${ownerId}|${connectionId}|${String(revision)}`)
+    if (entry === undefined) {
+      throw new ConnectionFlowError('INVALID_SCOPE', `revision ${String(revision)} was not found`)
+    }
+    const now = new Date().toISOString()
+    return {
+      entry: { ...entry, state: connectionStateAt(entry, now) },
+      current: { ...current, state: connectionStateAt(current, now) },
+      isCurrent: entry.revision === current.revision,
+    }
   }
 
   /**
@@ -1968,6 +2066,7 @@ export class FaberLoomConnections extends Service {
     readonly missing: readonly string[]
     readonly trace: DeliveryTrace
   }> {
+    this.assertRequester(ownerId, requester)
     const key = `${ownerId}|${connectionId}`
     return await this.serializeRegistry(key, async () => {
       const entry = await this.requireEntry(ownerId, connectionId)
@@ -1989,7 +2088,8 @@ export class FaberLoomConnections extends Service {
         revision: priorRecord.revision,
         at: priorRecord.at,
       }
-      let decision = decideDelivery(entry, resource, request, requester, new Date().toISOString(), prior, 'extract')
+      const destination = await this.destinationRequester(ownerId, requester, entry.destinationSpaceId)
+      let decision = decideDelivery(entry, resource, request, destination, new Date().toISOString(), prior, 'extract')
       if (prior === null && entry.singleUse && singleUseConsumed(await this.tracesOf(ownerId, connectionId))) {
         decision = { allowed: false, reason: 'SINGLE_USE_CONSUMED', fields: [] }
       }
@@ -2057,12 +2157,21 @@ export class FaberLoomConnections extends Service {
     readonly missing: readonly string[]
     readonly receipt: ProvenanceRecord | null
   }> {
+    this.assertRequester(ownerId, requester)
     const key = `${ownerId}|${connectionId}`
     return await this.serializeRegistry(key, async () => {
       const entry = await this.requireEntry(ownerId, connectionId)
       const resource = await this.catalogRecord(ownerId, request.resourceId) ?? null
       const traceTable = await this.traceTable()
       const priorRecord = traceTable.get(`${ownerId}|${request.traceId}`)
+      if (priorRecord !== undefined && priorRecord.connectionId !== connectionId) {
+        return {
+          decision: { allowed: false, reason: 'TRACE_CONFLICT', fields: [] },
+          values: {},
+          missing: [],
+          receipt: null,
+        }
+      }
       const prior: DeliveryTrace | null = priorRecord === undefined ? null : {
         traceId: priorRecord.traceId,
         reason: priorRecord.reason as DeliveryTrace['reason'],
@@ -2075,7 +2184,11 @@ export class FaberLoomConnections extends Service {
         at: priorRecord.at,
       }
       const now = new Date().toISOString()
-      const decision = decideDelivery(entry, resource, request, requester, now, prior, 'reference')
+      const destination = await this.destinationRequester(ownerId, requester, entry.destinationSpaceId)
+      let decision = decideDelivery(entry, resource, request, destination, now, prior, 'reference')
+      if (prior === null && entry.singleUse && singleUseConsumed(await this.tracesOf(ownerId, connectionId))) {
+        decision = { allowed: false, reason: 'SINGLE_USE_CONSUMED', fields: [] }
+      }
       if (prior === null) {
         await traceTable.put(`${ownerId}|${request.traceId}`, {
           ownerId,
@@ -2092,6 +2205,18 @@ export class FaberLoomConnections extends Service {
         })
       }
       if (!decision.allowed) return { decision, values: {}, missing: [], receipt: null }
+      const storedReceipt = (await this.provenanceTable()).get(`${ownerId}|${request.traceId}`)
+      if (storedReceipt !== undefined) {
+        const values = (await this.valuesTable()).get(`${ownerId}|${request.resourceId}|${request.resourceVersion}`)?.values ?? {}
+        const delivered: Record<string, string> = {}
+        const missing: string[] = []
+        for (const field of decision.fields) {
+          const value = values[field]
+          if (value === undefined) missing.push(field)
+          else delivered[field] = value
+        }
+        return { decision, values: delivered, missing, receipt: storedReceipt }
+      }
       const values = (await this.valuesTable()).get(`${ownerId}|${request.resourceId}|${request.resourceVersion}`)?.values ?? {}
       const delivered: Record<string, string> = {}
       const missing: string[] = []
@@ -2126,15 +2251,16 @@ export class FaberLoomConnections extends Service {
    * @param ownerId - the owning identity.
    * @param requester - the actor fixed by the server.
    * @param connectionId - the copy connection.
-   * @param input - trace, case, resource, version, fields, and content.
-   * @returns the copy, including its content.
+   * @param input - trace, case, resource, version, fields, and copy id.
+   * @returns the copy, including the origin's content.
    */
   async copyConnection(
     ownerId: string,
     requester: CatalogRequester,
     connectionId: string,
-    input: DeliveryRequest & { readonly copyId: string; readonly content: string },
+    input: DeliveryRequest & { readonly copyId: string },
   ): Promise<{ readonly decision: DeliveryDecision; readonly copy: CopyRecord | null }> {
+    this.assertRequester(ownerId, requester)
     const key = `${ownerId}|${connectionId}`
     return await this.serializeRegistry(key, async () => {
       const entry = await this.requireEntry(ownerId, connectionId)
@@ -2142,6 +2268,9 @@ export class FaberLoomConnections extends Service {
       const traceTable = await this.traceTable()
       const traceKey = `${ownerId}|${input.traceId}`
       const priorRecord = traceTable.get(traceKey)
+      if (priorRecord !== undefined && priorRecord.connectionId !== connectionId) {
+        return { decision: { allowed: false, reason: 'TRACE_CONFLICT' as const, fields: [] }, copy: null }
+      }
       const prior: DeliveryTrace | null = priorRecord === undefined ? null : {
         traceId: priorRecord.traceId,
         reason: priorRecord.reason as DeliveryTrace['reason'],
@@ -2153,7 +2282,11 @@ export class FaberLoomConnections extends Service {
         revision: priorRecord.revision,
         at: priorRecord.at,
       }
-      const decision = decideCopy(entry, resource, input, requester, new Date().toISOString(), prior)
+      const destination = await this.destinationRequester(ownerId, requester, entry.destinationSpaceId)
+      let decision = decideCopy(entry, resource, input, destination, new Date().toISOString(), prior)
+      if (prior === null && entry.singleUse && singleUseConsumed(await this.tracesOf(ownerId, connectionId))) {
+        decision = { allowed: false, reason: 'SINGLE_USE_CONSUMED', fields: [] }
+      }
       if (prior === null) {
         await traceTable.put(traceKey, {
           ownerId,
@@ -2171,8 +2304,19 @@ export class FaberLoomConnections extends Service {
       }
       if (!decision.allowed) return { decision, copy: null }
       const existing = (await this.copyTable()).get(`${ownerId}|${input.copyId}`)
-      if (existing !== undefined) return { decision, copy: { ...existing } }
-      const digest = copyDigest(input.content)
+      if (existing !== undefined) {
+        // A copy id is not a shared handle: the same id under another
+        // connection, resource, or version must not return the foreign copy.
+        if (existing.connectionId !== connectionId
+          || existing.resourceId !== input.resourceId
+          || existing.resourceVersion !== input.resourceVersion) {
+          throw new ConnectionFlowError('INVALID_SCOPE', 'copy id belongs to another element')
+        }
+        return { decision, copy: { ...existing } }
+      }
+      const originContent = (await this.contentsTable()).get(`${ownerId}|${input.resourceId}|${input.resourceVersion}`)
+      if (originContent === undefined) return { decision: { allowed: false, reason: 'COPY_NOT_APPROVED', fields: [] }, copy: null }
+      const digest = copyDigest(originContent.content)
       const copy: CopyRecord = {
         ownerId,
         copyId: input.copyId,
@@ -2187,7 +2331,7 @@ export class FaberLoomConnections extends Service {
         bytes: digest.bytes,
         state: 'active',
         createdAt: new Date().toISOString(),
-        content: input.content,
+        content: originContent.content,
       }
       await (await this.copyTable()).put(`${ownerId}|${input.copyId}`, copy)
       await (await this.provenanceTable()).put(`${ownerId}|${input.traceId}`, {
@@ -2237,12 +2381,39 @@ export class FaberLoomConnections extends Service {
    */
   async provenanceForCase(ownerId: string, caseId: string): Promise<readonly ProvenanceRecord[]> {
     const out: ProvenanceRecord[] = []
-    for (const [, record] of (await this.provenanceTable()).entries()) {
+    const now = new Date().toISOString()
+    const table = await this.provenanceTable()
+    for (const [key, record] of table.entries()) {
       if (record.ownerId !== ownerId || record.caseId !== caseId) continue
-      out.push(record)
+      const live = await this.refreshReceipt(ownerId, key, record, now)
+      out.push(live)
     }
     out.sort((left, right) => left.createdAt.localeCompare(right.createdAt))
     return out
+  }
+
+  /**
+   * Recompute one receipt's state from the live connection. A revoked, expired,
+   * or missing connection never leaves a receipt looking active, even when a
+   * revocation failed halfway through marking its derivatives.
+   * @param ownerId - the owning identity.
+   * @param key - the receipt key.
+   * @param record - the stored receipt.
+   * @param now - the instant to evaluate.
+   * @returns the live receipt.
+   */
+  private async refreshReceipt(
+    ownerId: string,
+    key: string,
+    record: ProvenanceReceiptRecord,
+    now: string,
+  ): Promise<ProvenanceReceiptRecord> {
+    if (record.state === 'revoked') return record
+    const entry = (await this.registryTable()).get(`${ownerId}|${record.connectionId}`)
+    if (entry !== undefined && connectionStateAt(entry, now) === 'approved') return record
+    const revoked: ProvenanceReceiptRecord = { ...record, state: 'revoked' }
+    await (await this.provenanceTable()).put(key, revoked)
+    return revoked
   }
 
   /**
@@ -2260,8 +2431,10 @@ export class FaberLoomConnections extends Service {
   /** Every provenance receipt of one owner. */
   private async allProvenance(ownerId: string): Promise<readonly ProvenanceRecord[]> {
     const out: ProvenanceRecord[] = []
-    for (const [, record] of (await this.provenanceTable()).entries()) {
-      if (record.ownerId === ownerId) out.push(record)
+    const now = new Date().toISOString()
+    const table = await this.provenanceTable()
+    for (const [key, record] of table.entries()) {
+      if (record.ownerId === ownerId) out.push(await this.refreshReceipt(ownerId, key, record, now))
     }
     return out
   }

@@ -147,7 +147,14 @@ export function validateInheritanceScope(scope: InheritanceScope, now: string): 
   if (scope.validUntil !== null && Date.parse(scope.validUntil) > ceiling) {
     throw new InheritanceError('VALIDITY_TOO_LONG', `an inheritance cannot outlive ${String(MAX_INHERITANCE_DAYS)} days`)
   }
-  return { ...scope, kinds, fields: normalizeFields(scope.fields), purpose: scope.purpose.trim() }
+  return {
+    ...scope,
+    kinds,
+    fields: normalizeFields(scope.fields),
+    purpose: scope.purpose.trim(),
+    // No hard date means the 90-day ceiling, never an indefinite inheritance.
+    validUntil: scope.validUntil ?? new Date(ceiling).toISOString(),
+  }
 }
 
 /**
@@ -181,14 +188,17 @@ export function decideInheritance(
     throw new InheritanceError('SCOPE_WIDENED', 'approval cannot add a kind the request did not name')
   }
   const fields = decision.fields === undefined ? current.fields : normalizeFields(decision.fields)
-  if (fields.some(field => !current.fields.includes(field))) {
+  // An empty request field list means every key of the approved kinds; the
+  // approver may still narrow it. A non-empty list cannot be widened.
+  if (current.fields.length > 0 && fields.some(field => !current.fields.includes(field))) {
     throw new InheritanceError('SCOPE_WIDENED', 'approval cannot add a field the request did not name')
   }
-  const validUntil = decision.validUntil === undefined ? current.validUntil : decision.validUntil
-  const ceiling = Date.parse(now) + MAX_INHERITANCE_DAYS * 24 * 60 * 60 * 1000
-  if (validUntil !== null && Date.parse(validUntil) > ceiling) {
-    throw new InheritanceError('VALIDITY_TOO_LONG', 'approval cannot extend beyond the ceiling')
+  // The approver accepts the validity the request froze; it cannot extend or
+  // remove the date the approver saw.
+  if (decision.validUntil !== undefined && decision.validUntil !== current.validUntil) {
+    throw new InheritanceError('SCOPE_WIDENED', 'approval cannot change the validity the request froze')
   }
+  const validUntil = current.validUntil
   return {
     ...current,
     kinds,

@@ -164,24 +164,28 @@ export function decideDelivery(
   prior: DeliveryTrace | null,
   form: ConnectionForm,
 ): DeliveryDecision {
-  if (prior !== null) {
-    if (!sameTrace(prior, request)) return { allowed: false, reason: 'TRACE_CONFLICT', fields: [] }
-    return { allowed: prior.allowed, reason: prior.reason, fields: prior.fields }
-  }
+  // The live state wins over any stored trace: a replay after revocation,
+  // expiry, or rejection must not revive the delivery.
   const state = connectionStateAt(entry, now)
   if (state === 'revoked') return { allowed: false, reason: 'REVOKED', fields: [] }
   if (state === 'rejected') return { allowed: false, reason: 'REJECTED', fields: [] }
   if (state === 'expired') return { allowed: false, reason: 'EXPIRED', fields: [] }
   if (state !== 'approved') return { allowed: false, reason: 'NOT_APPROVED', fields: [] }
   if (entry.form !== form) return { allowed: false, reason: 'FORM_MISMATCH', fields: [] }
+  if (prior !== null) {
+    if (!sameTrace(prior, request)) return { allowed: false, reason: 'TRACE_CONFLICT', fields: [] }
+    return { allowed: prior.allowed, reason: prior.reason, fields: prior.fields }
+  }
   if (entry.caseId !== request.caseId.trim()) return { allowed: false, reason: 'CASE_MISMATCH', fields: [] }
   if (resource === null) return { allowed: false, reason: 'RESOURCE_NOT_IN_SCOPE', fields: [] }
-  if (entry.resourceIds.length > 0 && !entry.resourceIds.includes(request.resourceId)) {
+  // An empty selector is not a wildcard: a legacy row without a frozen resource
+  // and version cannot deliver anything.
+  if (!entry.resourceIds.includes(request.resourceId)) {
     return { allowed: false, reason: 'RESOURCE_NOT_IN_SCOPE', fields: [] }
   }
   if (resource.spaceId !== entry.originSpaceId) return { allowed: false, reason: 'RESOURCE_NOT_IN_SCOPE', fields: [] }
-  const approvedVersion = entry.resourceVersions[request.resourceId] ?? resource.version
-  if (approvedVersion !== request.resourceVersion || resource.version !== request.resourceVersion) {
+  const approvedVersion = entry.resourceVersions[request.resourceId]
+  if (approvedVersion === undefined || approvedVersion !== request.resourceVersion || resource.version !== request.resourceVersion) {
     return { allowed: false, reason: 'STALE_RESOURCE_VERSION', fields: [] }
   }
   const projectable = new Set(projectableFields(resource, requester))

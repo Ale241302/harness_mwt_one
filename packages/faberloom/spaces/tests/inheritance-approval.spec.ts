@@ -22,7 +22,7 @@ async function approve(
   harness: Awaited<ReturnType<typeof bootBoard>>,
   childId: FaberLoomSpaceId,
   parentId: FaberLoomSpaceId,
-  overrides: { readonly kinds?: readonly ('context' | 'memory')[]; readonly validUntil?: string | null } = {},
+  overrides: { readonly kinds?: readonly ('context' | 'memory' | 'rule' | 'document')[]; readonly fields?: readonly string[]; readonly validUntil?: string | null } = {},
 ) {
   const pending = (await harness.spaces.inheritances(OWNER, childId))
     .find(row => row.ancestorSpaceId === parentId && row.descendantSpaceId === childId && row.state === 'requested')
@@ -65,13 +65,17 @@ describe('W6.2 approved inheritance', () => {
     expect((await harness.spaces.effectiveContext(OWNER, child.id)).resolved).toEqual({ regla: 'del padre' })
   })
 
-  it('refuses a validity beyond the 90-day ceiling', async () => {
+  it('refuses a validity beyond the 90-day ceiling and a different approval date', async () => {
     const harness = await bootBoard()
     const parent = await harness.spaces.create(OWNER, { title: 'Padre' })
     const child = await harness.spaces.create(OWNER, { title: 'Hijo', parentId: parent.id })
     const tooLong = new Date(Date.now() + 91 * 24 * 60 * 60 * 1000).toISOString()
+    await expect(harness.spaces.requestInheritance(OWNER, child.id, {
+      purpose: 'Fuera del techo', kinds: ['context'], validUntil: tooLong,
+    })).rejects.toMatchObject({ code: 'VALIDITY_TOO_LONG' })
+    // The request froze 90 days; an approval cannot replace that date.
     await expect(approve(harness, child.id, parent.id, { validUntil: tooLong }))
-      .rejects.toMatchObject({ code: 'VALIDITY_TOO_LONG' })
+      .rejects.toMatchObject({ code: 'SCOPE_WIDENED' })
   })
 
   it('only the parent owner approves', async () => {
@@ -111,7 +115,7 @@ describe('W6.2 approved inheritance', () => {
       title: 'Hijo',
       parentId: parent.id,
     })
-    // Remove the default request's memory kind by requiring only context at request time.
+    // The stored request covers context and memory; adding document is a widening.
     const pending = (await harness.spaces.inheritances(OWNER, child.id))[0]!
     await expect(harness.spaces.approveInheritance(OWNER, pending.id, {
       kind: 'approve',
@@ -160,14 +164,42 @@ describe('W6.2 approved inheritance', () => {
     expect((await harness.spaces.effectiveContext(OWNER, second.id)).resolved).toEqual({ origen: 'C' })
   })
 
-  it('an exclusion prevails over the approved inheritance', async () => {
+  it('an exclusion prevails over the approved inheritance and its memory', async () => {
     const harness = await bootBoard()
     const parent = await harness.spaces.create(OWNER, { title: 'Padre' })
     await harness.spaces.update(OWNER, parent.id, { context: { regla: 'del padre' } })
+    await harness.spaces.remember(OWNER, 'memoria del padre', [parent.id])
     const child = await harness.spaces.create(OWNER, { title: 'Hijo', parentId: parent.id })
     await approve(harness, child.id, parent.id)
     await harness.spaces.update(OWNER, child.id, { excluded: [parent.id] })
     expect((await harness.spaces.effectiveContext(OWNER, child.id)).resolved).toEqual({})
+    expect(await harness.spaces.effectiveMemory(OWNER, child.id)).toEqual([])
+  })
+
+  it('a narrowed field approval only delivers the named key', async () => {
+    const harness = await bootBoard()
+    const parent = await harness.spaces.create(OWNER, { title: 'Padre' })
+    await harness.spaces.update(OWNER, parent.id, { context: { allowed: 'A', secret: 'S' } })
+    const child = await harness.spaces.create(OWNER, { title: 'Hijo', parentId: parent.id })
+    await approve(harness, child.id, parent.id, { fields: ['allowed'] })
+    expect((await harness.spaces.effectiveContext(OWNER, child.id)).resolved).toEqual({ allowed: 'A' })
+    const resolution = await harness.spaces.resolveContributions(OWNER, child.id)
+    expect(resolution.contributions.map(entry => entry.id)).toContain('rule:allowed')
+    expect(resolution.contributions.map(entry => entry.id)).not.toContain('rule:secret')
+  })
+
+  it('a memory-only approval delivers memory but not context', async () => {
+    const harness = await bootBoard()
+    const parent = await harness.spaces.create(OWNER, { title: 'Padre' })
+    await harness.spaces.update(OWNER, parent.id, { context: { regla: 'del padre' } })
+    await harness.spaces.remember(OWNER, 'memoria del padre', [parent.id])
+    const child = await harness.spaces.create(OWNER, { title: 'Hijo', parentId: parent.id })
+    await approve(harness, child.id, parent.id, { kinds: ['memory'] })
+    expect((await harness.spaces.effectiveContext(OWNER, child.id)).resolved).toEqual({})
+    expect((await harness.spaces.effectiveMemory(OWNER, child.id)).map(entry => entry.text)).toEqual(['memoria del padre'])
+    const resolution = await harness.spaces.resolveContributions(OWNER, child.id)
+    expect(resolution.contributions.some(entry => entry.kind === 'memory')).toBe(true)
+    expect(resolution.contributions.some(entry => entry.kind === 'rule')).toBe(false)
   })
 
   it('a revoked inheritance does not reactivate when inheritance is turned off and on', async () => {
@@ -187,7 +219,16 @@ describe('W6.2 approved inheritance', () => {
     const parent = await harness.spaces.create(OWNER, { title: 'Padre' })
     await harness.spaces.update(OWNER, parent.id, { context: { regla: 'del padre' } })
     const child = await harness.spaces.create(OWNER, { title: 'Hijo', parentId: parent.id })
-    await approve(harness, child.id, parent.id, { validUntil: new Date(Date.now() - 60_000).toISOString() })
+    const pending = (await harness.spaces.inheritances(OWNER, child.id))[0]!
+    await harness.spaces.revokeInheritance(OWNER, pending.id)
+    const expired = await harness.spaces.requestInheritance(OWNER, child.id, {
+      purpose: 'Vence ya', kinds: ['context'], validUntil: new Date(Date.now() - 60_000).toISOString(),
+    })
+    await harness.spaces.approveInheritance(OWNER, expired.id, {
+      kind: 'approve',
+      expectedRevision: expired.revision,
+      expectedFingerprint: inheritanceFingerprint(expired),
+    })
     expect((await harness.spaces.effectiveContext(OWNER, child.id)).resolved).toEqual({})
   })
 })

@@ -32,6 +32,7 @@ const main = (): number => {
     { label: 'registro v2.2 E3', file: 'requirements.e3.json' },
     { label: 'registro v2.2 E4', file: 'requirements.e4.json' },
     { label: 'registro v2.2 E5', file: 'requirements.e5.json' },
+    { label: 'registro v2.2 E6', file: 'requirements.e6.json' },
   ]
   const loaded = new Map<string, V22Registry>()
   let ok = true
@@ -63,9 +64,11 @@ const main = (): number => {
       return 2
     }
     const closure = readJson(resolve(repoRoot, path)) as V22Closure
-    const entrega = /^W5\./.test(closure.ola)
-      ? 'E5'
-      : /^W4\./.test(closure.ola) ? 'E4' : /^W3\./.test(closure.ola) ? 'E3' : /^W2\./.test(closure.ola) ? 'E2' : 'E1'
+    const entrega = /^W6\./.test(closure.ola)
+      ? 'E6'
+      : /^W5\./.test(closure.ola)
+        ? 'E5'
+        : /^W4\./.test(closure.ola) ? 'E4' : /^W3\./.test(closure.ola) ? 'E3' : /^W2\./.test(closure.ola) ? 'E2' : 'E1'
     const registry = loaded.get(entrega)
     if (registry === undefined) {
       console.error(`acta v2.2: no hay registro para ${entrega}`)

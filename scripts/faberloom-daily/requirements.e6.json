@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "PENDING",
+  "revision": "08170991e0080f7227da91d575b359dc5d8edccb",
   "entrega": "E6",
   "generated_from": [
     "PLAN_OLAS_v1.md §9.5 y §11",
@@ -26,7 +26,7 @@
       "entrega": "E6",
       "ola": "W6.1",
       "fuente": "CONEXIONES_ESPACIOS_acordado.md §6; W6.1",
-      "obligacion": "La fila de un pedido lleva versión, empresa, distribuidor, marca y campos, sin título interno ni procedencia antes de la conexión",
+      "obligacion": "El pedido fija la versión, los recursos y los campos exactos; la fila descubrible del catálogo conserva empresa, distribuidor, marca y clase sin título interno",
       "propietario": "faberloom-mail",
       "prueba": "packages/faberloom/connections/tests/connection-flow.spec.ts",
       "negativo": "un pedido con una versión de recurso distinta a la del catálogo se rechaza",

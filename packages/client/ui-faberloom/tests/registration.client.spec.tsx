@@ -3778,7 +3778,9 @@ describe('faberloom panel editors', () => {
     })
 
     expect(await view.findByText(faberloomEn['spaceConnections.state.requested'])).toBeTruthy()
-    fireEvent.click(view.getByRole('button', { name: faberloomEn['spaceConnections.approve'] }))
+    fireEvent.click(view.getByRole('button', {
+      name: faberloomEn['spaceConnections.approveOf'].replace('{id}', 'cn-1'),
+    }))
     await waitFor(() => {
       expect(spaceConnections.decide).toHaveBeenCalledWith('cn-1', expect.objectContaining({
         kind: 'approve',
@@ -3788,13 +3790,120 @@ describe('faberloom panel editors', () => {
     })
 
     expect(await view.findByText(faberloomEn['spaceConnections.state.approved'])).toBeTruthy()
-    fireEvent.click(view.getByRole('button', { name: faberloomEn['spaceConnections.revoke'] }))
+    const revokeButton = view.getByRole('button', {
+      name: faberloomEn['spaceConnections.revokeOf'].replace('{id}', 'cn-1'),
+    }) as HTMLButtonElement
+    await waitFor(() => { expect(revokeButton.disabled).toBe(false) })
+    fireEvent.click(revokeButton)
+    fireEvent.click(await view.findByRole('button', {
+      name: faberloomEn['spaceConnections.confirmOf'].replace('{id}', 'cn-1'),
+    }))
     await waitFor(() => { expect(spaceConnections.revoke).toHaveBeenCalledWith('cn-1') })
 
     fireEvent.change(view.getByLabelText(faberloomEn['spaceConnections.provenance']), { target: { value: 'case-1' } })
     fireEvent.click(view.getByRole('button', { name: faberloomEn['spaceConnections.provenanceAction'] }))
     await waitFor(() => { expect(spaceConnections.provenance).toHaveBeenCalledWith('case-1') })
     expect(await view.findByText('res-1@1')).toBeTruthy()
+  })
+
+  it('marks old revisions and gives every pending row a unique decision name', async () => {
+    const spaces = [
+      { id: 'space-1', title: 'Marluvas', parentId: null, agentId: null, agentName: null, workspaceId: null },
+      { id: 'space-2', title: 'Tecmater', parentId: null, agentId: null, agentName: null, workspaceId: null },
+    ]
+    const { runtime, view, spaceConnections } = await bench({ ok: true, value: { ...OVERVIEW, spaces } })
+    const base = {
+      ownerId: 'owner@muitowork.com', originSpaceId: 'space-1', destinationSpaceId: 'space-2',
+      form: 'extract', fields: ['sku'], resourceIds: ['res-1'], resourceVersions: { 'res-1': '1' },
+      purpose: 'Elegir el repuesto', caseId: 'case-1', validUntil: null, approval: null, state: 'requested',
+      lastEventId: 'request', revokedAt: null, revokedBy: null, singleUse: false,
+      requesterId: 'owner@muitowork.com', originOwnerId: 'owner@muitowork.com', rejectedReason: null,
+      updatedAt: '2026-12-05T10:00:00.000Z',
+    }
+    spaceConnections.list
+      .mockResolvedValueOnce({
+        ok: true,
+        value: [
+          { ...base, connectionId: 'cn-1', revision: 2, state: 'approved' },
+          { ...base, connectionId: 'cn-2', revision: 1 },
+          { ...base, connectionId: 'cn-3', revision: 1 },
+        ],
+      })
+      .mockResolvedValue({
+        ok: true,
+        value: [
+          { ...base, connectionId: 'cn-1', revision: 3, state: 'revoked' },
+          { ...base, connectionId: 'cn-2', revision: 1 },
+          { ...base, connectionId: 'cn-3', revision: 1 },
+        ],
+      })
+    spaceConnections.history.mockResolvedValue({
+      ok: true,
+      value: [
+        { ...base, connectionId: 'cn-1', revision: 2, state: 'approved' },
+        { ...base, connectionId: 'cn-1', revision: 3, state: 'revoked' },
+      ],
+    })
+    act(() => { runtime.panelInfo.set({ activePanelId: CONNECTIONS }) })
+
+    expect(await view.findByText(faberloomEn['spaceConnections.title'])).toBeTruthy()
+    const first = view.getByRole('button', { name: faberloomEn['spaceConnections.approveOf'].replace('{id}', 'cn-2') })
+    const second = view.getByRole('button', { name: faberloomEn['spaceConnections.approveOf'].replace('{id}', 'cn-3') })
+    expect(first).toBeTruthy()
+    expect(second).toBeTruthy()
+
+    fireEvent.click(view.getByRole('button', { name: faberloomEn['spaceConnections.versionsOf'].replace('{id}', 'cn-1') }))
+    await waitFor(() => { expect(spaceConnections.history).toHaveBeenCalledWith('cn-1') })
+    expect(await view.findByText(/v2 · Active · old revision: it only shows its state/u)).toBeTruthy()
+    expect(view.getByText(/v3 · Revoked · current/u)).toBeTruthy()
+  })
+
+  it('approves with less scope and rejects with an explicit confirmation', async () => {
+    const spaces = [
+      { id: 'space-1', title: 'Marluvas', parentId: null, agentId: null, agentName: null, workspaceId: null },
+      { id: 'space-2', title: 'Tecmater', parentId: null, agentId: null, agentName: null, workspaceId: null },
+    ]
+    const { runtime, view, spaceConnections } = await bench({ ok: true, value: { ...OVERVIEW, spaces } })
+    const base = {
+      ownerId: 'owner@muitowork.com', originSpaceId: 'space-1', destinationSpaceId: 'space-2',
+      form: 'extract', fields: ['sku', 'description'], resourceIds: ['res-1'], resourceVersions: { 'res-1': '1' },
+      purpose: 'Elegir el repuesto', caseId: 'case-1', validUntil: null, approval: null, state: 'requested',
+      lastEventId: 'request', revokedAt: null, revokedBy: null, singleUse: false,
+      requesterId: 'owner@muitowork.com', originOwnerId: 'owner@muitowork.com', rejectedReason: null,
+      updatedAt: '2026-12-05T10:00:00.000Z',
+    }
+    spaceConnections.list.mockResolvedValue({
+      ok: true,
+      value: [
+        { ...base, connectionId: 'cn-2', revision: 1 },
+        { ...base, connectionId: 'cn-3', revision: 1 },
+      ],
+    })
+    act(() => { runtime.panelInfo.set({ activePanelId: CONNECTIONS }) })
+    expect(await view.findByText(faberloomEn['spaceConnections.title'])).toBeTruthy()
+
+    const reduced = view.getAllByLabelText(faberloomEn['spaceConnections.reducedFields'])
+    fireEvent.change(reduced[0]!, { target: { value: 'sku' } })
+    fireEvent.click(view.getByRole('button', {
+      name: faberloomEn['spaceConnections.approveReducedOf'].replace('{id}', 'cn-2'),
+    }))
+    await waitFor(() => {
+      expect(spaceConnections.decide).toHaveBeenCalledWith('cn-2', expect.objectContaining({
+        kind: 'approve-reduced',
+        fields: ['sku'],
+        expectedRevision: 1,
+      }))
+    })
+
+    fireEvent.click(view.getByRole('button', {
+      name: faberloomEn['spaceConnections.rejectOf'].replace('{id}', 'cn-3'),
+    }))
+    fireEvent.click(view.getByRole('button', {
+      name: faberloomEn['spaceConnections.confirmOf'].replace('{id}', 'cn-3'),
+    }))
+    await waitFor(() => {
+      expect(spaceConnections.decide).toHaveBeenCalledWith('cn-3', expect.objectContaining({ kind: 'reject' }))
+    })
   })
 
   it('shows SICOP configured but unprobed and only claims availability after a probe', async () => {

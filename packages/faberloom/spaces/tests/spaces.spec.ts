@@ -263,6 +263,15 @@ describe('FaberLoomSpaces', () => {
     expect(conflicted.resolved).toEqual({ catalog: 'p' })
   })
 
+  it('folds a parent into its child without leaving a dangling parent id', async () => {
+    const { spaces } = await harness()
+    const parent = await spaces.create(SONDEL, { title: 'Padre' })
+    const child = await spaces.create(SONDEL, { title: 'Hijo', parentId: parent.id })
+    const merged = await spaces.merge(SONDEL, child.id, [parent.id])
+    expect(merged.parentId).toBeUndefined()
+    expect(await spaces.get(SONDEL, child.id)).toMatchObject({ parentId: undefined })
+  })
+
   it('updates title, members, and context; bumps the version; archives', async () => {
     const { spaces } = await harness()
     const space = await spaces.create(SONDEL, { title: 'Draft' })

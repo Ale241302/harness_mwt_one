@@ -415,12 +415,13 @@ export class FaberLoomSpaces extends Service {
       updatedAt: now,
       version: 1,
     }
-    await table.put(id, record)
-    if (record.parentId !== null && record.inheritContext) {
-      const parent = table.get(record.parentId)
-      if (input.inheritApproval !== undefined && parent?.ownerId !== actor.id) {
+    if (input.inheritApproval !== undefined && record.parentId !== null) {
+      if (table.get(record.parentId)?.ownerId !== actor.id) {
         throw new Error('faberloom: only the parent owner approves inheritance')
       }
+    }
+    await table.put(id, record)
+    if (record.parentId !== null && record.inheritContext) {
       const requested = await this.requestInheritance(actor, id, input.inheritApproval ?? {
         purpose: 'Heredar contexto y memoria del padre',
         kinds: ['context', 'memory'],
@@ -826,8 +827,16 @@ export class FaberLoomSpaces extends Service {
     // Children of a folded Space follow the keeper; otherwise they become
     // orphans at the root and the sidebar loses their nesting.
     const now = new Date().toISOString()
+    // If the keeper itself hangs from a folded Space, it inherits that Space's
+    // parent; it must never point at itself or at a deleted row.
+    let keeperParentId = keeper.parentId
+    const seenParents = new Set<FaberLoomSpaceId>()
+    while (keeperParentId !== null && duplicates.includes(keeperParentId) && !seenParents.has(keeperParentId)) {
+      seenParents.add(keeperParentId)
+      keeperParentId = table.get(keeperParentId)?.parentId ?? null
+    }
     for (const [id, record] of table.entries()) {
-      if (record.parentId === null || !duplicates.includes(record.parentId)) continue
+      if (id === keeperId || record.parentId === null || !duplicates.includes(record.parentId)) continue
       await table.update(id, () => ({
         ...record,
         parentId: keeperId,
@@ -840,6 +849,7 @@ export class FaberLoomSpaces extends Service {
     Object.assign(context, keeper.context)
     const merged: SpaceRecord = {
       ...keeper,
+      parentId: keeperParentId,
       members: [...new Set([...keeper.members, ...folded.flatMap(record => record.members)])],
       excluded: [...new Set([...keeper.excluded, ...folded.flatMap(record => record.excluded)])],
       sources: [...new Map([...keeper.sources, ...folded.flatMap(record => record.sources)]
@@ -1106,11 +1116,16 @@ export class FaberLoomSpaces extends Service {
       validUntil: input.validUntil ?? null,
     }, now)
     const table = await this.inheritanceTable()
-    // One open inheritance per pair: a repeated request returns the pending or
-    // approved row instead of creating a second approval path.
+    // One open inheritance per pair. An identical request is idempotent; a
+    // different scope needs the previous one revoked instead of silently
+    // reusing an approval the owner gave for another scope.
+    const scopeFingerprint = inheritanceFingerprint({ ...scope, ancestorSpaceId: parentId, descendantSpaceId: descendantId })
     for (const [, existing] of table.entries()) {
       if (existing.ancestorSpaceId !== parentId || existing.descendantSpaceId !== descendantId) continue
-      if (existing.state === 'requested' || existing.state === 'approved') return existing
+      if (existing.state === 'requested' || existing.state === 'approved') {
+        if (inheritanceFingerprint(existing as InheritanceRecord) === scopeFingerprint) return existing
+        throw new InheritanceError('INVALID_SCOPE', 'an inheritance with another scope is already open')
+      }
     }
     const id = randomUUID()
     const row: InheritanceRecord = {
@@ -1160,11 +1175,7 @@ export class FaberLoomSpaces extends Service {
       throw new InheritanceError('NOT_PARENT_OWNER', 'only the parent owner approves inheritance')
     }
     const now = new Date().toISOString()
-    let next = decideInheritance(current as InheritanceRecord, decision, actor.id, now)
-    // An approval with no case needs a hard date; the ceiling is 90 days.
-    if (next.state === 'approved' && next.validUntil === null && next.caseId === null) {
-      next = { ...next, validUntil: new Date(Date.parse(now) + 90 * 24 * 60 * 60 * 1000).toISOString() }
-    }
+    const next = decideInheritance(current as InheritanceRecord, decision, actor.id, now)
     await table.put(key, { ...next, kinds: [...next.kinds], fields: [...next.fields] })
     if (next.state === 'approved') {
       const childKey = current.descendantSpaceId
@@ -1219,14 +1230,24 @@ export class FaberLoomSpaces extends Service {
    * @returns the rows, oldest first.
    */
   async inheritances(actor: SpaceActor, spaceId?: FaberLoomSpaceId): Promise<readonly InheritanceRecord[]> {
+    const spaces = await this.table()
     const out: InheritanceRecord[] = []
     for (const [, row] of (await this.inheritanceTable()).entries()) {
-      if (row.ownerId !== actor.id) continue
       if (spaceId !== undefined && row.ancestorSpaceId !== spaceId && row.descendantSpaceId !== spaceId) continue
+      // The child owner asks; the parent owner approves. Both must see the row,
+      // and nobody else does.
+      const ancestorOwner = spaces.get(row.ancestorSpaceId)?.ownerId
+      const descendantOwner = spaces.get(row.descendantSpaceId)?.ownerId
+      if (row.ownerId !== actor.id && ancestorOwner !== actor.id && descendantOwner !== actor.id) continue
       out.push(row as InheritanceRecord)
     }
     out.sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id))
     return out
+  }
+
+  /** Whether an approved inheritance names one key, or every key of its kinds. */
+  private fieldAllowed(record: InheritanceRecord, key: string): boolean {
+    return record.fields.length === 0 || record.fields.includes(key)
   }
 
   /** The latest active inheritance for one child and one kind. */
@@ -1258,13 +1279,15 @@ export class FaberLoomSpaces extends Service {
     const { table, record } = await this.requireRecord(spaceId)
     if (!await this.mayRead(spaceId, record, actor)) throw new Error('faberloom: space access denied')
     const chain = new Set<FaberLoomSpaceId>([spaceId])
-    if (record.inheritContext && record.parentId !== null) {
+    let memoryApproval: InheritanceRecord | null = null
+    if (record.inheritContext && record.parentId !== null && !record.excluded.includes(record.parentId)) {
       const parent = table.get(record.parentId)
-      const approved = await this.activeInheritance(spaceId, record.parentId, 'memory')
-      if (parent !== undefined && approved !== null && tenantAdmits(parent, actor) && await this.mayRead(record.parentId, parent, actor)) {
+      memoryApproval = await this.activeInheritance(spaceId, record.parentId, 'memory')
+      if (parent !== undefined && memoryApproval !== null && tenantAdmits(parent, actor) && await this.mayRead(record.parentId, parent, actor)) {
         chain.add(record.parentId)
       }
     }
+    const excluded = new Set<string>(record.excluded)
     const out: FaberLoomSpaceMemory[] = []
     for (const [id, entry] of (await this.memory()).entries()) {
       // A shared entry from an owner the actor may read is inherited; a private
@@ -1272,7 +1295,13 @@ export class FaberLoomSpaces extends Service {
       if (entry.ownerId !== actor.id && entry.visibility === 'private') continue
       // Legacy entries stay outside the experience until a person approves them.
       if (entry.origin === 'legacy') continue
+      // An explicit exclusion of the entry or its Space prevails over memory.
+      if (excluded.has(id) || excluded.has(`memory:${id}`)) continue
       if (!entry.spaceIds.some(space => chain.has(space))) continue
+      // A narrowed approval only delivers the memory it names.
+      if (memoryApproval !== null && !entry.spaceIds.includes(spaceId) && record.parentId !== null && entry.spaceIds.includes(record.parentId)) {
+        if (!this.fieldAllowed(memoryApproval, `memory:${id}`) && !this.fieldAllowed(memoryApproval, id)) continue
+      }
       out.push(toMemory(id, entry))
     }
     out.sort((left, right) => left.createdAt.localeCompare(right.createdAt))
@@ -1333,7 +1362,7 @@ export class FaberLoomSpaces extends Service {
     const seenSource = new Set<string>()
 
     /** Add one Space's own context, never its inherited context. */
-    const addOwn = (spaceId: FaberLoomSpaceId, space: SpaceRecord): void => {
+    const addOwn = (spaceId: FaberLoomSpaceId, space: SpaceRecord, allowed?: readonly string[]): void => {
       if (excluded.has(spaceId)) return
       sources.push(spaceId)
       for (const source of space.sources) {
@@ -1343,6 +1372,7 @@ export class FaberLoomSpaces extends Service {
         dataSources.push(source)
       }
       for (const [key, value] of Object.entries(space.context)) {
+        if (allowed !== undefined && allowed.length > 0 && !allowed.includes(key)) continue
         const list = candidates.get(key)
         if (list === undefined) {
           candidates.set(key, [{ spaceId, value }])
@@ -1361,7 +1391,7 @@ export class FaberLoomSpaces extends Service {
       // approval. What the parent inherited from an ancestor never travels.
       if (parent !== undefined && approved !== null && tenantAdmits(parent, actor) && await this.mayRead(record.parentId, parent, actor)) {
         for (const excludedId of parent.excluded) excluded.add(excludedId)
-        addOwn(record.parentId, parent)
+        addOwn(record.parentId, parent, approved.fields)
       }
     }
 
@@ -1402,7 +1432,7 @@ export class FaberLoomSpaces extends Service {
     const { table, record } = await this.requireRecord(id)
     if (!await this.mayRead(id, record, actor)) throw new Error('faberloom: space access denied')
     const candidates: SpaceContribution[] = []
-    const excluded = new Set<FaberLoomSpaceId>(record.excluded)
+    const excluded = new Set<string>(record.excluded)
 
     for (const [key, value] of Object.entries(record.context)) {
       candidates.push({
@@ -1439,14 +1469,19 @@ export class FaberLoomSpaces extends Service {
     }
     if (record.inheritContext && record.parentId !== null) {
       const parent = table.get(record.parentId)
-      const approved = await this.activeInheritance(id, record.parentId, 'context')
+      const shared = await this.activeInheritance(id, record.parentId, 'context')
+      const rules = shared ?? await this.activeInheritance(id, record.parentId, 'rule')
+      const documents = shared ?? await this.activeInheritance(id, record.parentId, 'document')
+      const memories = await this.activeInheritance(id, record.parentId, 'memory')
       const parentReadable = parent !== undefined && tenantAdmits(parent, actor) && await this.mayRead(record.parentId, parent, actor)
       // The parent's own contributions only, under an exact approval. A kind
-      // the approval does not cover is not offered to the resolver.
-      if (parent !== undefined && approved !== null && parentReadable) {
+      // the approval does not cover, or a field it does not name, is not
+      // offered to the resolver.
+      if (parent !== undefined && parentReadable && (rules !== null || documents !== null || memories !== null)) {
         for (const excludedId of parent.excluded) excluded.add(excludedId)
-        if (approved.kinds.includes('rule') || approved.kinds.includes('context')) {
+        if (rules !== null) {
           for (const [key, value] of Object.entries(parent.context)) {
+            if (!this.fieldAllowed(rules, key)) continue
             candidates.push({
               id: `rule:${key}`,
               kind: 'rule',
@@ -1458,8 +1493,9 @@ export class FaberLoomSpaces extends Service {
             })
           }
         }
-        if (approved.kinds.includes('document') || approved.kinds.includes('context')) {
+        if (documents !== null) {
           for (const entry of await this.contextEntries(actor, record.parentId)) {
+            if (!this.fieldAllowed(documents, entry.id)) continue
             candidates.push({
               id: `document:${entry.id}`,
               kind: 'document',
@@ -1471,8 +1507,10 @@ export class FaberLoomSpaces extends Service {
             })
           }
         }
-        if (approved.kinds.includes('memory')) {
+        if (memories !== null) {
           for (const memory of await this.listMemory(actor, record.parentId)) {
+            if (excluded.has(memory.id) || excluded.has(`memory:${memory.id}`)) continue
+            if (!this.fieldAllowed(memories, `memory:${memory.id}`) && !this.fieldAllowed(memories, memory.id)) continue
             candidates.push({
               id: `memory:${memory.id}`,
               kind: 'memory',
