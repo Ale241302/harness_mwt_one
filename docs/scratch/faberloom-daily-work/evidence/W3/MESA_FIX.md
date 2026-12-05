@@ -139,7 +139,19 @@ Medido: `ui-faberloom/tests` 564/564; `mesa-panel.e2e.ts` 10/10; la captura real
 - **Un aviso que nombra el ítem abre ese caso.** La proyección del banner conserva `itemId` y el panel abre el caso con su intención de Decidir, en vez de dejar al lector en la Mesa. «Lleva a Decidir» ya lleva al pedido (CA-34, tramo E3).
 - **El arnés dejó de aceptar promesas como pruebas.** `control.py` valida la ruta declarada también en `no-comprobada`; solo acepta el hueco explícito «sin prueba en E3». Los seis requisitos que se habían quedado con la ola que los encontró ahora declaran su ola de cierre; CA-06 y F08 entraron al conjunto exigido de E3, y la aplicabilidad dejó de listar como pendientes 19 requisitos que el registro ya daba por demostrados.
 
-Medido: `ui-faberloom` + `view` + `board` + `notices` 1582 pruebas (3 omitidas, 0 fallan); `mesa-panel.e2e.ts` 10/10; `tsc` cliente y host 0; `build:lib:client` y `build:lib:host` 0; `check-v22` OK en los tres registros; `control.py` en `inventario íntegro` con el control negativo de una ruta inexistente.
+Medido: `ui-faberloom` + `view` + `board` + `notices` 1586 pruebas (3 omitidas, 0 fallan); `mesa-panel.e2e.ts` 10/10; `tsc` cliente y host 0; `build:lib:client` y `build:lib:host` 0; `check-v22` OK en los tres registros; `control.py` en `inventario íntegro` con el control negativo de una ruta inexistente.
+
+## Revisión independiente del 5-dic-2026
+
+Un revisor read-only empezó en `NEEDS_WORK` y encontró cinco defectos, todos corregidos:
+
+- **Atajos sobre la lista archivada.** La lista reutilizaba la referencia de tarjeta, así que `a` o `d` podían aprobar o descartar el ítem que había quedado seleccionado detrás de la vista. Los atajos de tarjeta ahora no corren en `archivados`, con su prueba de regresión.
+- **Estado crudo en la tabla de rutinas.** El inspector ya localizaba el estado pero la columna seguía imprimiendo `active`/`paused`; ahora la tabla usa la misma palabra localizada.
+- **Barra de alcance y filtros sin efecto.** Archivados mostraba «Tu criterio», la visita y los filtros de la cola. La barra y la visita no se pintan en esa vista y el popover no ofrece filtros que no aplica.
+- **Lectura fallida pintada como carga eterna.** Ya corregido antes de la revisión: la vista tiene estado de error propio, pagina de a 60 y la captura espera la respuesta.
+- **Hueco del control.** `control.py` aceptaba una prueba vacía (la raíz existe) o un directorio, y el prefijo estaba fijo a E3. Ahora exige un archivo real salvo el hueco «sin prueba en E<entrega>», y `control_test.py` cubre los cuatro casos.
+
+Además se corrigió la prueba del aviso: usa el estado que el host sí produce (`incident`) y comprueba que un aviso sin `itemId` no abre ningún caso.
 
 ## Deuda encontrada, no introducida por este cambio
 
