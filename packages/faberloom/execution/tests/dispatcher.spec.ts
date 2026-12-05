@@ -80,6 +80,9 @@ describe('FaberLoomExecutions dispatcher', () => {
       name: 'Informe puntual',
       definition: definition([{ id: 's1', instruction: 'haz el trabajo', handler: 'step' }], [{ kind: 'date', match: '2026-09-18T10:05:00.000Z' }]),
     })
+    // Editing an active routine stores a draft; the new trigger reaches the
+    // dispatcher only after the draft is activated.
+    await routines.activateRoutine(OWNER, routine.id)
     expect((await dispatcher.runOnce(new Date('2026-09-18T10:05:01.000Z'))).started).toHaveLength(1)
     expect(await routines.listExecutions()).toHaveLength(2)
   })

@@ -494,6 +494,20 @@ describe('FaberLoomHarnessProjection', () => {
     expect(manifest.files).toEqual(report.written)
   })
 
+  it('keeps an inert file out of the generated prompt and still lets a person open it', async () => {
+    const root = await scopeDirectory()
+    const canary = 'CANARIO-6b1f0c-9d2e'
+    await writeFile(join(root, 'CANARIO.txt'), canary, 'utf8')
+    const ctx = await harness({ rows: scopeRows() })
+
+    await ctx.faberloomHarnessProjection.project(SPACE_SCOPE, root)
+
+    // The projection writes the prompt from the scope records, not from every
+    // file the folder happens to hold; the bytes stay for a human inspection.
+    expect(await readFile(join(root, 'AGENTS.md'), 'utf8')).not.toContain(canary)
+    expect(await readFile(join(root, 'CANARIO.txt'), 'utf8')).toBe(canary)
+  })
+
   it('prunes what the previous manifest declared and now leaves the scope', async () => {
     const root = await scopeDirectory()
     const first = await harness({ rows: scopeRows({ faberloom_agents: { agents: { 'ag-1': agentRow() } } }) })

@@ -184,6 +184,75 @@ export interface RoutineInput {
   readonly spaceId?: string | null
 }
 
+/**
+ * One saved edit of an active routine. The draft names the definition a
+ * candidate would run, while the active version keeps running unchanged.
+ */
+export interface RoutineDraft {
+  /** Display name the activated version would carry. */
+  readonly name: string
+  /** The proposed procedure. */
+  readonly definition: RoutineDefinition
+  /** Version the running routine had when the draft was saved. */
+  readonly baseVersion: number
+  /** SHA-256 of the stored definition, so a test result is invalidated when the definition changes. */
+  readonly hash: string
+  /** ISO-8601 instant the current draft was saved. */
+  readonly createdAt: string
+  /** ISO-8601 instant of the last edit of the draft. */
+  readonly updatedAt: string
+}
+
+/** One case a draft test simulates. */
+export interface RoutineDraftCase {
+  /** Execution input the simulated steps would receive. */
+  readonly input?: unknown
+  /** Event the simulated run would see; a step waiting for another event parks. */
+  readonly event?: IngestEvent
+}
+
+/** One step of a simulated draft run. */
+export interface RoutineDraftStepResult {
+  /** Step id. */
+  readonly stepId: string
+  /**
+   * `simulated` when the step was reached, `waiting` when it parks on an event
+   * the case does not carry, `pending` for steps after a parked one.
+   */
+  readonly status: 'simulated' | 'waiting' | 'pending'
+  /** Whether a real run would perform a ledgered external effect here. */
+  readonly wouldEffect: boolean
+}
+
+/** The simulated run of one draft for one case. */
+export interface RoutineDraftRun {
+  /** `waiting` when the simulated run parks before its last step. */
+  readonly status: 'simulated' | 'waiting'
+  /** Steps in dependency order. */
+  readonly steps: readonly RoutineDraftStepResult[]
+}
+
+/** One simulated case and the real execution it compares against. */
+export interface RoutineDraftCaseResult {
+  /** What the draft would do; no handler runs and no record is written. */
+  readonly proposed: RoutineDraftRun
+  /**
+   * The latest real execution of the active version that matches the case's
+   * event, or `null` when nothing comparable ran.
+   */
+  readonly actual: Execution | null
+}
+
+/** Outcome of testing a draft against several cases. */
+export interface RoutineDraftTestReport {
+  /** Routine whose draft was tested. */
+  readonly routineId: FaberLoomRoutineId
+  /** Hash of the tested draft; a later edit changes it. */
+  readonly hash: string
+  /** One result per supplied case, in order. */
+  readonly cases: readonly RoutineDraftCaseResult[]
+}
+
 /** One evidence entry attached to an execution. */
 export interface ExecutionEvidence {
   /** Channel that produced the evidence. */
@@ -196,8 +265,11 @@ export interface ExecutionEvidence {
 
 /** Per-step execution state. */
 export interface StepState {
-  /** Step status. */
-  readonly status: 'pending' | 'running' | 'waiting' | 'completed' | 'failed' | 'skipped'
+  /**
+   * Step status. `simulated` is a shadow run's effectful step: it records what
+   * would run without calling the handler or writing the effect ledger.
+   */
+  readonly status: 'pending' | 'running' | 'waiting' | 'completed' | 'failed' | 'skipped' | 'simulated'
   /** Step result. */
   readonly result: unknown
   /** Stable reason code, or `null`. */
@@ -255,6 +327,11 @@ export interface Execution {
   readonly deadlineAt: string | null
   /** Stable reason code, or `null`. */
   readonly reason: string | null
+  /**
+   * Whether the run is an observation: its effectful steps are simulated, it
+   * never answers a grant, and it does not count as an execution at its version.
+   */
+  readonly shadow: boolean
   /** ISO-8601 creation instant. */
   readonly createdAt: string
   /** ISO-8601 instant of the last durable mutation. */
@@ -324,6 +401,12 @@ export interface StartExecutionRequest {
   readonly input?: unknown
   /** Event that triggered the start, when any. */
   readonly event?: IngestEvent
+  /**
+   * Run as an observation: effectful steps are simulated, no effect, notice, or
+   * review is produced, and the run does not consume the idempotency key or
+   * count toward its version.
+   */
+  readonly shadow?: boolean
 }
 
 /** Start result. */

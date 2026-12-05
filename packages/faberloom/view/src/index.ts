@@ -14,7 +14,7 @@ import { CASE_P13_CERTAINTY_KEY, projectCaseP13 } from './case-p13.ts'
 import { MailAgentSessions, restrictDraftAgentTools } from './mail-agent.ts'
 import { mailTransferContext } from './conversation-transfer.ts'
 import { mesaCards, spacePendingOf } from './mesa.ts'
-import { E1_WHERE_IT_WENT } from './donde-quedo.ts'
+import { WHERE_IT_WENT } from './donde-quedo.ts'
 import { suspendForIncident } from './incident.ts'
 import { boardCatalog, configCatalog, CtrlKSearch, mailCatalog, sessionCatalog, spaceFilesCatalog, type CtrlKSpaceName } from './ctrl-k.ts'
 import type { DondeQuedoRow, FaberLoomIncidentNotice, FaberLoomNoticeBanner, FaberLoomReassignMenu } from './types.ts'
@@ -68,8 +68,8 @@ import type {
   FaberLoomBoardItem, FaberLoomBoardItemId,
 } from '@deepseek-ai/dsh-faberloom-board'
 import type {
-  FaberLoomExecutionId, FaberLoomRoutineId, Execution, RoutineDefinition, RoutineInput, RoutineStepInput,
-  RoutineTrigger, RoutineTriggerInput, FaberLoomRoutine,
+  FaberLoomExecutionId, FaberLoomRoutineId, Execution, RoutineDefinition,
+  RoutineInput, RoutineStepInput, RoutineTrigger, RoutineTriggerInput, FaberLoomRoutine,
 } from '@deepseek-ai/dsh-faberloom-routines'
 import { LIVE_MAIL_ROUTINE, LIVE_MAIL_ROUTINE_NAME, MWT_GUARD_ROUTINE, MWT_GUARD_ROUTINE_NAME, marluvasExpedienteRoutine, MARLUVAS_EXPEDIENTE_ROUTINE_NAME, normalizePermissions, routineDefinitionsMatch } from '@deepseek-ai/dsh-faberloom-routines'
 import type { FaberLoomTeaching, FaberLoomTeachingId, TeachingScope } from '@deepseek-ai/dsh-faberloom-learning'
@@ -114,7 +114,7 @@ import type { Workspace, WorkspaceRegistry, WorkspaceId } from '@deepseek-ai/dsh
 // Type-only: pulls the ctx merge for the harness projection the Space panel writes through.
 import type { HarnessScope } from '@deepseek-ai/dsh-faberloom-harness-projection'
 import {
-  assertSpaceParentRealPath, assertSpaceRealPath, isLinkedSpaceEntry, readSpaceTree, resolveSpacePath, writeSpaceFile,
+  archiveSpaceEntries, assertSpaceParentRealPath, assertSpaceRealPath, isLinkedSpaceEntry, readSpaceTree, resolveSpacePath, restoreSpaceEntries, writeSpaceFile,
 } from './space-files.ts'
 import type { FaberLoomSpaceTreeEntry } from './types.ts'
 import type {} from '@deepseek-ai/dsh-faberloom-agents'
@@ -148,7 +148,7 @@ import type {
   FaberLoomSpaceFromEmail, FaberLoomRoutineChatMessage, FaberLoomRoutineCreated, FaberLoomEmailFacts,
   FaberLoomSkillRow, FaberLoomAgentDetail, AgentSaveInput,
   FaberLoomRoutineDetail, RoutineSaveInput, FaberLoomRoutineStepRow,
-  FaberLoomSpaceDetail, SpaceSaveInput, FaberLoomBoardDetail, FaberLoomBoardView, FaberLoomBoardViewFilters,
+  FaberLoomSpaceDetail, FaberLoomRoutineDraftRow, FaberLoomRoutineDraftTestRow, SpaceSaveInput, FaberLoomBoardDetail, FaberLoomBoardView, FaberLoomBoardViewFilters,
   CaseP13Projection,
   FaberLoomBoardRow, FaberLoomBoardPriorityRow, FaberLoomSinceLastVisit, FaberLoomVisitKind,
   FaberLoomBoardReminder, FaberLoomSpaceLessProjection, FaberLoomSpaceLessRow, FaberLoomSpaceLessDestination,
@@ -7351,11 +7351,9 @@ export class FaberLoomViewService extends TypertRemoteService {
         failurePolicy: parsed.failurePolicy,
       },
     })
-    // The owner asked for a working routine from this email, not a draft.
-    // Activation validates the generated steps; a bad definition reports the
-    // exact problem instead of silently leaving the routine inactive.
-    const active = await this.ctx.faberloomRoutines.activateRoutine(actor.id, routine.id)
-    return { id: String(active.id), name: active.name }
+    // Converting work creates an inactive draft, never a running routine. The
+    // owner reviews it and activates it from the routine page (F25).
+    return { id: String(routine.id), name: routine.name }
   }
 
   /**
@@ -7492,10 +7490,8 @@ export class FaberLoomViewService extends TypertRemoteService {
       spaceId: null,
       suggestedAgents: agents.filter(agent => agent.active).slice(0, 5).map(agent => ({ id: agent.id, name: agent.name })),
       suggestedSteps: ['Identificar el caso', 'Consultar datos en MWT.ONE', 'Preparar el resultado', 'Pedir revisión'],
-      blocked: [{
-        id: 'convertir-en-rutina',
-        reason: 'Convertir en rutina está bloqueado hasta E5: la propuesta se guarda, no se activa.',
-      }],
+      // E5 opens the door as an inactive draft; it does not run by itself.
+      blocked: [],
     }
   }
 
@@ -7531,11 +7527,22 @@ export class FaberLoomViewService extends TypertRemoteService {
    * @returns the refreshed overview.
    */
   @Remote('createRoutineFromWork')
-  async createRoutineFromWork(_text: string, _name: string, _spaceId?: string): Promise<FaberLoomOverview> {
-    // W1.3: this door stays closed until E5 builds the versioned draft path.
-    // The refusal happens before any write, so no routine is created or
-    // activated and the caller sees the reason.
-    throw new Error('faberloom: «Convertir en rutina» está bloqueado hasta E5; no se creó ninguna rutina')
+  async createRoutineFromWork(text: string, name: string, spaceId?: string): Promise<FaberLoomOverview> {
+    // E5 opens the door as a draft only: the work becomes an inactive routine
+    // that keeps the owner's description, and nothing starts running.
+    await this.ctx.faberloomRoutines.createRoutine(this.actor().id, {
+      name: name.trim().length === 0 ? 'Rutina desde el trabajo' : name.trim(),
+      ...spaceId === undefined || spaceId.length === 0 ? {} : { spaceId },
+      definition: {
+        intent: text,
+        triggers: [{ kind: 'manual' }],
+        steps: [{ id: 'step-1', instruction: text, handler: 'agent' }],
+        expectedResult: text,
+        permissions: [],
+        failurePolicy: 'review',
+      },
+    })
+    return await this.overview()
   }
 
   /**
@@ -7957,6 +7964,46 @@ export class FaberLoomViewService extends TypertRemoteService {
       deleted += 1
     }
     return { deleted }
+  }
+
+  /**
+   * Move documents into the Space's recoverable archive. The public file
+   * gestures use this instead of a definitive delete; the bytes stay inside the
+   * Space and a restore can bring them back.
+   * @param id - space id.
+   * @param paths - workspace-relative document paths.
+   * @returns the archive batch and the moved paths.
+   */
+  @Remote('archiveSpaceEntries')
+  async archiveSpaceEntries(id: string, paths: readonly string[]): Promise<{ archiveId: string; archived: readonly string[] }> {
+    if (paths.length === 0) return { archiveId: '', archived: [] }
+    const actor = this.actor()
+    const space = await this.ctx.faberloomSpaces.get(actor, id as FaberLoomSpaceId)
+    if (!await this.ctx.faberloomSpaces.canManage(actor, space.id)) {
+      throw new Error('faberloom: identity cannot manage this space')
+    }
+    const root = await this.spaceExplorerDir(actor, space)
+    return await archiveSpaceEntries(root, paths)
+  }
+
+  /**
+   * Restore one archived batch into the Space. It refuses to overwrite a file
+   * that now occupies the destination.
+   * @param id - space id.
+   * @param archiveId - archive batch.
+   * @param paths - workspace-relative document paths.
+   * @returns the restored paths.
+   */
+  @Remote('restoreSpaceEntries')
+  async restoreSpaceEntries(id: string, archiveId: string, paths: readonly string[]): Promise<{ restored: readonly string[] }> {
+    if (paths.length === 0) return { restored: [] }
+    const actor = this.actor()
+    const space = await this.ctx.faberloomSpaces.get(actor, id as FaberLoomSpaceId)
+    if (!await this.ctx.faberloomSpaces.canManage(actor, space.id)) {
+      throw new Error('faberloom: identity cannot manage this space')
+    }
+    const root = await this.spaceExplorerDir(actor, space)
+    return { restored: await restoreSpaceEntries(root, archiveId, paths) }
   }
 
   /**
@@ -9496,6 +9543,75 @@ export class FaberLoomViewService extends TypertRemoteService {
       ...input.spaceId === undefined ? {} : { spaceId: input.spaceId },
     })
     return await this.overview()
+  }
+
+  /**
+   * Read the saved draft of one routine, when it has one. The active version
+   * keeps running; the draft is the proposal waiting for activation.
+   * @param id - routine id.
+   * @returns the draft, or undefined when the routine has none.
+   */
+  @Remote('routineDraft')
+  async routineDraft(id: string): Promise<FaberLoomRoutineDraftRow | undefined> {
+    await this.assertCanEditShared(id)
+    const draft = await this.ctx.faberloomRoutines.getRoutineDraft(id as FaberLoomRoutineId)
+    return draft === undefined
+      ? undefined
+      : {
+        name: draft.name,
+        baseVersion: draft.baseVersion,
+        hash: draft.hash,
+        intent: draft.definition.intent,
+        triggerKind: draft.definition.triggers[0]?.kind ?? 'manual',
+        triggerMatch: draft.definition.triggers[0]?.match ?? null,
+        steps: draft.definition.steps.map(step => ({
+          id: step.id,
+          instruction: step.instruction,
+          handler: step.handler,
+          dependsOn: [...step.dependsOn],
+          waitFor: step.waitFor,
+          effect: step.effect,
+        })),
+        expectedResult: draft.definition.expectedResult,
+        permissions: [...draft.definition.permissions],
+        failurePolicy: draft.definition.failurePolicy,
+        createdAt: draft.createdAt,
+        updatedAt: draft.updatedAt,
+      }
+  }
+
+  /**
+   * Test the saved draft without effects. The routine engine simulates the
+   * declared steps; no handler, write, send, or notification runs.
+   * @param id - routine id.
+   * @param cases - cases to simulate; one empty case when omitted.
+   * @returns the simulated runs and the comparable real executions.
+   */
+  @Remote('testRoutineDraft')
+  async testRoutineDraft(id: string): Promise<FaberLoomRoutineDraftTestRow> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is readonly and cannot test routines')
+    await this.assertCanEditShared(id)
+    const report = await this.ctx.faberloomRoutines.testRoutineDraft(this.actor().id, id as FaberLoomRoutineId, [{}])
+    return {
+      routineId: String(report.routineId),
+      hash: report.hash,
+      cases: report.cases.map(entry => ({
+        proposed: { status: entry.proposed.status, steps: entry.proposed.steps.map(step => ({ ...step })) },
+        actual: entry.actual === null ? null : { status: entry.actual.status, routineVersion: entry.actual.routineVersion },
+      })),
+    }
+  }
+
+  /**
+   * Discard the saved draft and keep the active version untouched.
+   * @param id - routine id.
+   * @returns whether a draft was removed.
+   */
+  @Remote('discardRoutineDraft')
+  async discardRoutineDraft(id: string): Promise<boolean> {
+    if (this.actor().readOnly) throw new Error('faberloom: identity is readonly and cannot edit routines')
+    await this.assertCanEditShared(id)
+    return await this.ctx.faberloomRoutines.discardRoutineDraft(this.actor().id, id as FaberLoomRoutineId)
   }
 
   /**
@@ -11176,7 +11292,7 @@ export class FaberLoomViewService extends TypertRemoteService {
    */
   @Remote('boardWhereItWent')
   async boardWhereItWent(): Promise<readonly DondeQuedoRow[]> {
-    return E1_WHERE_IT_WENT
+    return WHERE_IT_WENT
   }
 
   /**

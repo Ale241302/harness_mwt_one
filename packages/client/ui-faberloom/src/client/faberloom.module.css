@@ -6944,6 +6944,51 @@ tr:hover .spaceOpenHint {
   outline-offset: 1px;
 }
 
+.homeFileMenu {
+  position: relative;
+}
+
+.homeFileMenu > summary {
+  list-style: none;
+}
+
+.homeFileMenu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.homeFileMenuBody {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+  padding: 6px;
+  border: 0.5px solid var(--dsw-alias-border-subtle);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-base);
+  box-shadow: var(--dsw-elevation-soft);
+}
+
+.homeFileMenuBody .tableroBtn {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* On a phone every row action is a thumb target, not a 30px glyph. */
+@media (max-width: 600px) {
+  .homeFileAction {
+    width: 44px;
+    height: 44px;
+  }
+
+  .tableroLinkBtn {
+    min-height: 44px;
+  }
+}
+
 .homeAccessRow {
   display: flex;
   flex-direction: column;

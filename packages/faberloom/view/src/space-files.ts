@@ -8,7 +8,7 @@
  * that leaves the area it was asked about.
  * @module @deepseek-ai/dsh-faberloom-view/src/space-files
  */
-import { lstat, readdir, realpath, stat } from 'node:fs/promises'
+import { lstat, mkdir, readdir, realpath, rename, stat } from 'node:fs/promises'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, relative, resolve, sep } from 'node:path'
@@ -186,6 +186,78 @@ export async function writeSpaceFile(
   await assertSpaceParentRealPath(root, target)
   writeFileSync(target, content, 'utf8')
   return { path: relativePath, bytes, sha256: createHash('sha256').update(content, 'utf8').digest('hex') }
+}
+
+/** Folder inside a Space that keeps archived documents; the projection never owns it. */
+export const SPACE_ARCHIVE_DIR = '.faberloom/archive'
+
+/** One archived path, named so it can be restored without guessing. */
+export interface SpaceArchiveResult {
+  /** Folder under {@link SPACE_ARCHIVE_DIR} that holds this batch. */
+  readonly archiveId: string
+  /** Area-relative paths moved into that folder. */
+  readonly archived: readonly string[]
+}
+
+/**
+ * Move one or more documents into the Space's archive. Archiving is the only
+ * public removal path: the bytes stay inside the area and can be restored, so a
+ * misclick never destroys work.
+ * @param root - the area's absolute path.
+ * @param paths - area-relative document paths.
+ * @param now - batch instant; defaults to the current time.
+ * @returns the archive folder and the paths moved into it.
+ * @throws when a path is unsafe, is the archive itself, or cannot be moved.
+ */
+export async function archiveSpaceEntries(
+  root: string,
+  paths: readonly string[],
+  now: Date = new Date(),
+): Promise<SpaceArchiveResult> {
+  const archiveId = now.toISOString().replace(/[:.]/gu, '-')
+  const archived: string[] = []
+  for (const path of paths) {
+    const relativePath = plainRelativePath(path)
+    if (relativePath === '.faberloom' || relativePath.startsWith('.faberloom/')) {
+      throw new Error('faberloom: no se puede archivar la carpeta de servicio del espacio')
+    }
+    const source = resolveSpacePath(root, relativePath)
+    await assertSpaceRealPath(root, source)
+    const destination = resolveSpacePath(root, `${SPACE_ARCHIVE_DIR}/${archiveId}/${relativePath}`)
+    await mkdir(dirname(destination), { recursive: true })
+    await rename(source, destination)
+    archived.push(relativePath)
+  }
+  return { archiveId, archived }
+}
+
+/**
+ * Restore one archived batch into the area. An occupied destination is refused
+ * instead of overwritten, so restoring never replaces a newer document.
+ * @param root - the area's absolute path.
+ * @param archiveId - folder under {@link SPACE_ARCHIVE_DIR}.
+ * @param paths - area-relative paths to restore.
+ * @returns the restored paths.
+ * @throws when the batch or a source is absent, or a destination exists.
+ */
+export async function restoreSpaceEntries(
+  root: string,
+  archiveId: string,
+  paths: readonly string[],
+): Promise<readonly string[]> {
+  if (!/^[A-Za-z0-9._-]+$/u.test(archiveId)) throw new Error('faberloom: lote de archivo no v\u00e1lido')
+  const restored: string[] = []
+  for (const path of paths) {
+    const relativePath = plainRelativePath(path)
+    const source = resolveSpacePath(root, `${SPACE_ARCHIVE_DIR}/${archiveId}/${relativePath}`)
+    const destination = resolveSpacePath(root, relativePath)
+    await assertSpaceRealPath(root, source)
+    if (existsSync(destination)) throw new Error(`faberloom: '${relativePath}' ya existe; no se reemplaza`)
+    await mkdir(dirname(destination), { recursive: true })
+    await rename(source, destination)
+    restored.push(relativePath)
+  }
+  return restored
 }
 
 /**

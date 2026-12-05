@@ -499,8 +499,10 @@ export class FaberLoomWorkflows extends Service {
       return created.id
     }
     const routineId = brandString<FaberLoomRoutineId>(record.routineId)
-    const updated = await routines.updateRoutine(record.ownerId, routineId, { name: record.name, definition })
-    await routines.activateRoutine(record.ownerId, routineId)
+    // An edit of an active routine stores a draft; activating it is the step
+    // that publishes the next version and migrates the executions.
+    await routines.updateRoutine(record.ownerId, routineId, { name: record.name, definition })
+    const updated = await routines.activateRoutine(record.ownerId, routineId)
     for (const execution of await routines.listExecutions({ routineId, status: 'waiting' })) {
       await routines.previewMigration(execution.id, updated.version)
       await routines.migrate(execution.id, updated.version)

@@ -32,12 +32,13 @@ import { createPortal } from 'react-dom'
 import { Modal } from './ui/modal.tsx'
 import { SecretInput } from './ui/secret-input.tsx'
 import { FileKindIcon, fileKindOf, type FileKind } from './ui/file-kind.tsx'
-import { IconAgentPresetOutline16, IconArrowUpOutline16, IconCheckOutline16, IconChevronDownOutline14, IconChevronRightOutline14, IconCloseOutline16, IconCopyOutline16, IconEditOutline16, IconEyeOutline16, IconFolderClose16, IconFolderOpen16, IconFolderOpenOutline16, IconFullscreenOutline16, IconPlusOutline16, IconRightUpOutline16, IconShieldOutline16, IconSkillOutline16, IconThinkOutline14, IconTrashOutline16 } from './ui/glyphs.tsx'
+import { IconAgentPresetOutline16, IconArchiveOutline20, IconArrowUpOutline16, IconCheckOutline16, IconChevronDownOutline14, IconChevronRightOutline14, IconCloseOutline16, IconCopyOutline16, IconEditOutline16, IconEyeOutline16, IconFolderClose16, IconFolderOpen16, IconFolderOpenOutline16, IconFullscreenOutline16, IconPlusOutline16, IconRightUpOutline16, IconShieldOutline16, IconSkillOutline16, IconThinkOutline14, IconTrashOutline16 } from './ui/glyphs.tsx'
 import { lookClassName, nextLook, readStoredLook, writeStoredLook, type LookId } from './appearance.ts'
 import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
 import { alternateImageHost, emailBaseUrl, emailRemoteImages, resolveEmailImages, sanitizeEmailHtml } from './safe-email.ts'
 import { EmailBodyEditor } from './email-body-editor.tsx'
 import { PriorityScale } from './PriorityScale.tsx'
+import { routineDrawing } from './routine-drawing.ts'
 import { SinceLastVisit } from './SinceLastVisit.tsx'
 import {
   SurfaceMenu, type SurfaceMenuDisclosure, type SurfaceMenuEntry, type SurfaceMenuGroup, type SurfaceMenuRow,
@@ -242,6 +243,8 @@ export interface FaberloomPanelInjected {
   openConnections?: () => void
   /** Open the Correo panel. */
   openEmail?: () => void
+  /** Open the Files panel, which owns the whole document tree. */
+  openFiles?: () => void
   /** Open one Work Flow in the Workflows panel, on the Space it belongs to. */
   openWorkflow: (workflowId: string, spaceId: string | null) => void
   /** Leave the panel and open the harness conversation (its composer). */
@@ -499,7 +502,7 @@ export interface FaberloomPanelInjected {
   /** Create a draft routine, optionally scoped to a Space. */
   createRoutine: (name: string, spaceId: string | null) => void
   /** Activate or pause one routine. */
-  setRoutineActive: (id: string, active: boolean) => void
+  setRoutineActive: (id: string, active: boolean) => Promise<Result<FaberLoomOverview>>
   /** Remember one statement, attached to a space or to no space. */
   remember: (text: string, spaceId: string | null) => void
   /** Read the space-scoped memory, resolved for one space when given. */
@@ -596,6 +599,10 @@ export interface FaberloomPanelInjected {
   renameSpaceEntry: (spaceId: string, path: string, name: string) => Promise<Result<void>>
   /** Delete one or more entries of a space's folder. */
   deleteSpaceEntries: (spaceId: string, paths: readonly string[]) => Promise<Result<{ deleted: number }>>
+  /** Move documents into the Space's recoverable archive. */
+  archiveSpaceEntries: (spaceId: string, paths: readonly string[]) => Promise<Result<{ archiveId: string; archived: readonly string[] }>>
+  /** Restore one archived batch. */
+  restoreSpaceEntries: (spaceId: string, archiveId: string, paths: readonly string[]) => Promise<Result<{ restored: readonly string[] }>>
   /** Move one entry of a space's folder into another space or subfolder. */
   moveSpaceEntry: (spaceId: string, path: string, targetSpaceId: string, targetDir?: string) => Promise<Result<{ movedTo: string }>>
   /** Open the floating chat anchored to a space, optionally over one selected file. */
@@ -780,8 +787,14 @@ export interface FaberloomPanelInjected {
   ) => Promise<Result<readonly FaberLoomShareGrantRow[]>>
   /** Read one routine's editable definition. */
   routineDetail: (id: string) => Promise<Result<FaberLoomRoutineDetail | undefined>>
-  /** Save one routine's editable definition. */
+  /** Save one routine's editable definition as a draft. */
   saveRoutine: (id: string, input: RoutineSaveInput) => Promise<Result<FaberLoomOverview>>
+  /** Read the draft saved over the running version. */
+  routineDraft: (id: string) => Promise<Result<RoutineDraftView | undefined>>
+  /** Simulate the draft without effects. */
+  testRoutineDraft: (id: string) => Promise<Result<RoutineDraftTestView>>
+  /** Discard the draft and keep the running version. */
+  discardRoutineDraft: (id: string) => Promise<Result<boolean>>
   /** Remove one routine definition. */
   removeRoutine: (id: string) => Promise<Result<FaberLoomOverview>>
   /** Read one board item's review state. */
@@ -915,6 +928,58 @@ function panelIcon(Glyph: ComponentType<{ size: number }>) {
 }
 
 /** Component props shared by every module screen. */
+/** The saved draft the routines inspector shows over the running version. */
+interface RoutineDraftView {
+  /** Name the activated version would carry. */
+  readonly name: string
+  /** Version the running routine had when the draft was saved. */
+  readonly baseVersion: number
+  /** Hash of the proposed definition. */
+  readonly hash: string
+  /** What the draft is for. */
+  readonly intent: string
+  /** Declared trigger kind. */
+  readonly triggerKind: string
+  /** Declared trigger match, or null. */
+  readonly triggerMatch: string | null
+  /** Declared steps. */
+  readonly steps: readonly FaberLoomRoutineStepRow[]
+  /** Expected result. */
+  readonly expectedResult: string
+  /** Declared permissions. */
+  readonly permissions: readonly string[]
+  /** Failure policy. */
+  readonly failurePolicy: string
+}
+
+/** One simulated step. */
+interface RoutineDraftStepView {
+  /** Step id. */
+  readonly stepId: string
+  /** `simulated`, `waiting`, or `pending`. */
+  readonly status: string
+  /** Whether a real run would perform an external effect here. */
+  readonly wouldEffect: boolean
+}
+
+/** One simulated case and its comparable real run. */
+interface RoutineDraftCaseResultView {
+  /** What the draft would do. */
+  readonly proposed: { readonly status: string; readonly steps: readonly RoutineDraftStepView[] }
+  /** Latest comparable real execution, or null. */
+  readonly actual: { readonly status: string; readonly routineVersion: number } | null
+}
+
+/** The report of one draft test. */
+interface RoutineDraftTestView {
+  /** Routine tested. */
+  readonly routineId: string
+  /** Hash of the tested draft. */
+  readonly hash: string
+  /** One result per case. */
+  readonly cases: readonly RoutineDraftCaseResultView[]
+}
+
 type ScreenProps = PropsLocale<'faberloom'>
   & PropsRuntime<'main'>
   & PropsStore<ReturnType<typeof createWorkspaceStore>>
@@ -1802,15 +1867,16 @@ function matchesSpaceMailText(
 /** The tablero of one Space: configuration, access, work, agents, and files. */
 function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const {
-    t, spaceDetail, spaceTree, openSpaceFile, readSpaceFile, renameSpaceEntry, deleteSpaceEntries, moveSpaceEntry, openSpaceChat,
+    t, spaceDetail, spaceTree, openSpaceFile, readSpaceFile, renameSpaceEntry, archiveSpaceEntries,
+    moveSpaceEntry, openSpaceChat,
     saveSpace, deleteSpace, createSpace, spaceWorkspace, sessionsShare, setSpacePermissions, workflows,
     spaceMemory, emailDrafts, emailInbox, emailRead, emailAttachment, emailImage, emailMarkSeen, emailTrash,
     openMailChat, openDraftChat, openEmail, executions, spaceAutonomy, spaceAutonomyUsage, routineDetail, costs,
-    startSpaceSession, openSession, setRoutineActive, skills,
+    openSession, setRoutineActive, skills,
     spaceLinks, linkSpace, unlinkSpace, searchSpaceSessions, setAgentPermission,
     agentDetail, saveAgent, deactivateAgent, purgeAgent, skillMarkdown, saveSkill, removeSkill,
     remember, deleteSpaceMemory, openWorkflow, load,
-    useSessions, useWorkspaces, whereItWent, openBoard, openRoutines,
+    useSessions, useWorkspaces, whereItWent, openBoard, openRoutines, openFiles, boardDetail,
   } = props
   const { overview } = useOverview(props)
   const spaces = useMemo(() => uniqueSpaces(overview?.spaces ?? []), [overview])
@@ -1842,7 +1908,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
       else setWhereError(true)
     }).catch(() => { setWhereError(true) })
   }
-  const followWhereAnchor = (kind: DondeQuedoRow['anchor']['kind']): void => {
+  const followWhereAnchor = (kind: NonNullable<DondeQuedoRow['anchor']>['kind']): void => {
     setShowWhere(false)
     switch (kind) {
       case 'routines':
@@ -1855,10 +1921,17 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
         onBack()
         break
       case 'settings':
-        document.getElementById('ajustes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        break
       case 'permissions':
-        document.getElementById('permisos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        setConfigure(true)
+        break
+      case 'mail':
+        openEmail?.()
+        break
+      case 'files':
+        openFiles?.()
+        break
+      case 'ctrlK':
+      case 'menu':
         break
     }
   }
@@ -1913,6 +1986,12 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const [fileQuery, setFileQuery] = useState('')
   const [selected, setSelected] = useState<SpaceHomeFile | null>(null)
   const [reload, setReload] = useState(0)
+  // Configurar is the one place that owns this Space's settings and permissions;
+  // the tablero reads them and links here instead of editing them in place (D8).
+  const [configure, setConfigure] = useState(false)
+  // The first approval-ready pieces of this Space, read only to show which
+  // controls their artifact type declares; the Mesa owns the decision itself.
+  const [controlChecks, setControlChecks] = useState<readonly { title: string; declared: readonly string[] }[]>([])
   const [renaming, setRenaming] = useState<{ readonly file: SpaceHomeFile; readonly name: string } | null>(null)
   const [moving, setMoving] = useState<SpaceHomeFile | null>(null)
   const [moveTarget, setMoveTarget] = useState(spaceId)
@@ -2012,6 +2091,24 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
     () => scopedBoard.filter(item => item.status === 'waiting_approval' || item.status === 'reopened'),
     [scopedBoard],
   )
+  const controlItemIds = waiting.slice(0, 5).map(item => item.id).join('|')
+  useEffect(() => {
+    if (controlItemIds.length === 0) {
+      setControlChecks([])
+      return
+    }
+    let live = true
+    const rows = controlItemIds.split('|')
+    void Promise.all(rows.map(async (id) => {
+      const detail = await boardDetail(id)
+      if (!detail.ok || detail.value === undefined) return undefined
+      return { title: detail.value.title, declared: detail.value.checksDeclared }
+    })).then((values) => {
+      if (!live) return
+      setControlChecks(values.filter((value): value is { title: string; declared: readonly string[] } => value !== undefined))
+    }).catch(() => { if (live) setControlChecks([]) })
+    return () => { live = false }
+  }, [controlItemIds, boardDetail])
   const scopedRoutines = useMemo(
     () => (overview?.routines ?? []).filter(routine =>
       routine.spaceId !== null && routine.spaceId !== undefined && relatedIds.has(routine.spaceId)),
@@ -2355,16 +2452,17 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
       .catch((cause: unknown) => { setMessage(String(cause)) })
   }
 
-  const submitDelete = (): void => {
+  const submitArchive = (): void => {
     if (removing === null) return
     const target = removing
     setMessage(null)
-    void deleteSpaceEntries(target.spaceId, [target.path])
+    void archiveSpaceEntries(target.spaceId, [target.path])
       .then((result) => {
         if (!result.ok) { setMessage(result.error.message); return }
         setRemoving(null)
         setSelected(null)
         setReload(current => current + 1)
+        setNotice(t('spaces.home.archive'))
       })
       .catch((cause: unknown) => { setMessage(String(cause)) })
   }
@@ -2517,7 +2615,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const boardSubtitle = [
     ...breadcrumb.length > 1 ? [breadcrumb.map(space => space.title).join(' / ')] : [],
     t('spaces.home.boardTitle'),
-    inherit && inheritedFrom !== null ? `${t('spaces.home.inherits')} ${inheritedFrom}` : t('spaces.home.contextOwn'),
+    inherit && inheritedFrom !== null ? `${t('spaces.home.inherits')} ${inheritedFrom}` : t('spaces.home.contextCardOwn'),
     `${t('spaces.home.readAt')} ${new Date().toLocaleString()}`,
   ].join(' · ')
   const viewerText = viewerContent !== null && viewerContent.text !== null
@@ -2877,6 +2975,10 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const openMailPreview = (mail: FaberLoomInboxRow): void => {
     setPreviewMail(mail)
   }
+  // The two lazy reads the summary cards share; an unread value stays absent
+  // instead of rendering as an empty list.
+  const spaceDetailValue = detail.kind === 'ready' ? detail.value : undefined
+  const executionRows = runs.kind === 'ready' ? runs.value : undefined
 
   return (
     <section className={styles.screen}>
@@ -2885,34 +2987,38 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
           <div className={styles.tableroHeaderTop}>
             <div className={styles.tableroCrumb}>{crumbText}</div>
             <div className={styles.tableroHeaderActions}>
-              <button className={styles.tableroBtn} type="button" onClick={onBack}>{t('spaces.home.back')}</button>
-              <button className={styles.tableroBtn} type="button" onClick={() => { startSpaceSession(spaceId) }}>{t('spaces.newInSpace')}</button>
-              <button className={styles.tableroBtn} type="button" onClick={() => { chat(spaceId, null) }}>{t('spaces.home.chat')}</button>
-              <button
-                className={`${styles.tableroBtn} ${styles.tableroBtnPri}`}
-                type="button"
-                onClick={() => {
-                  if (props.openBoard !== undefined) props.openBoard()
-                  else startSpaceSession(spaceId)
-                }}
-              >
-                {t('spaces.home.openBoardCta')}
+              <button className={styles.tableroBtn} type="button" onClick={() => { if (configure) setConfigure(false); else onBack() }}>
+                {configure ? t('spaces.home.backToSpace') : t('spaces.home.back')}
               </button>
-              <SurfaceMenu
-                label={t('spaces.menu.more')}
-                entries={spaceMenuEntriesOf(t, {
-                  chat: () => { chat(spaceId, null) },
-                  configure: () => {
-                    document.getElementById('ajustes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                  },
-                })}
-              />
+              {configure
+                ? null
+                : (
+                  <>
+                    <button className={styles.tableroBtn} type="button" onClick={() => { if (props.openBoard !== undefined) props.openBoard() }}>
+                      {t('spaces.home.mesaSpace', { count: String(scopedBoard.length) })}
+                    </button>
+                    {openEmail === undefined
+                      ? null
+                      : (
+                        <button className={styles.tableroBtn} type="button" onClick={openEmail}>
+                          {t('spaces.home.mailSpace', { count: String(scopedInboxMails.length) })}
+                        </button>
+                      )}
+                    <SurfaceMenu
+                      label={t('spaces.menu.more')}
+                      entries={spaceMenuEntriesOf(t, {
+                        chat: () => { chat(spaceId, null) },
+                        configure: () => { setConfigure(true) },
+                      })}
+                    />
+                  </>
+                )}
             </div>
           </div>
           <div className={styles.tableroHeaderInfo}>
-            <h1 className={styles.tableroTitle}>{spaceTitle}</h1>
+            <h1 className={styles.tableroTitle}>{configure ? `${t('spaces.home.configureTitle')} · ${spaceTitle}` : spaceTitle}</h1>
             <div className={styles.tableroSub}>
-              {t('spaces.home.headerSubtitle', { board: boardSubtitle })}
+              {configure ? t('spaces.home.permissionsSummary') : t('spaces.home.headerSubtitle', { board: boardSubtitle })}
             </div>
           </div>
         </header>
@@ -2920,6 +3026,285 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
         <Feedback t={t} message={message} />
         {notice === null ? null : <p className={styles.treeNotice} role="status">{notice}</p>}
 
+        {configure
+          ? null
+          : (
+            <div className={styles.tableroGrid2} data-space-sections="nine">
+              <section id="rutinas" className={styles.tableroCard} data-space-section="rutinas">
+                <div className={styles.tableroCardHead}>
+                  <h2>{t('spaces.home.routinesTitle')}</h2>
+                  <button className={styles.tableroLinkBtn} type="button" onClick={() => { if (openRoutines !== undefined) openRoutines() }}>
+                    {t('spaces.home.seeFlow')}
+                  </button>
+                </div>
+                {scopedRoutines.length === 0
+                  ? <p className={styles.tableroSub}>{t('spaces.home.noRoutines')}</p>
+                  : (
+                    <div className={styles.homeFileList}>
+                      {scopedRoutines.slice(0, 3).map((routine) => {
+                        const detailRow = routineDetails[routine.id]
+                        return (
+                          <div className={styles.tableroRow} key={routine.id}>
+                            <div>
+                              <strong>{routine.name}</strong>
+                              <div className={styles.tableroSub}>
+                                {routine.status === 'active' ? t('spaces.home.routineActive') : t('spaces.home.routineDraft')}
+                                {detailRow === undefined ? null : ` · ${String(detailRow.steps.length)} ${t('spaces.home.steps')}`}
+                              </div>
+                            </div>
+                            <span className={`${styles.tableroChip} ${routine.status === 'active' ? '' : styles.tableroChipMute}`}>
+                              {routine.status === 'active' ? t('spaces.home.active') : t('spaces.home.routineDraft')}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+              </section>
+
+              <section id="contexto" className={styles.tableroCard} data-space-section="contexto">
+                <div className={styles.tableroCardHead}>
+                  <h2>{t('spaces.home.contextCardTitle')}</h2>
+                  <button className={styles.tableroLinkBtn} type="button" onClick={() => { setConfigure(true) }}>
+                    {t('spaces.home.configureTitle')}
+                  </button>
+                  <span className={styles.tableroWhy}>
+                    {t('spaces.home.contextCardKeys', { count: String(spaceDetailValue?.contextKeys.length ?? 0) })}
+                  </span>
+                </div>
+                <p className={styles.tableroSub}>
+                  {spaceDetailValue?.inheritContext === true && inheritedFrom !== null
+                    ? t('spaces.home.contextCardInherited', { space: inheritedFrom })
+                    : t('spaces.home.contextCardOwn')}
+                </p>
+                {(spaceDetailValue?.contextKeys.length ?? 0) === 0
+                  ? <p className={styles.tableroSub}>{t('spaces.home.contextCardEmpty')}</p>
+                  : (
+                    <div className={styles.tableroBtns}>
+                      {spaceDetailValue?.contextKeys.slice(0, 6).map(key => (
+                        <span className={styles.tableroChip} key={key}>{key}</span>
+                      ))}
+                    </div>
+                  )}
+              </section>
+
+              <section id="documentos" className={styles.tableroCard} data-space-section="documentos">
+                <div className={styles.tableroCardHead}>
+                  <h2>{t('spaces.home.docsCardTitle')}</h2>
+                  <span className={styles.tableroWhy}>
+                    {files.length} {t('spaces.home.filesCount')}
+                    {openFiles === undefined ? null : (
+                      <button className={styles.tableroLinkBtn} type="button" onClick={openFiles}>
+                        {t('spaces.home.seeAll')}
+                      </button>
+                    )}
+                  </span>
+                </div>
+                <div className={styles.tableroRow}>
+                  <span className={styles.tableroSub}>{t('spaces.home.filesAvailable')}</span>
+                  <SearchBox value={fileQuery} onChange={setFileQuery} placeholder={t('panel.files.search')} label={t('panel.files.search')} />
+                </div>
+                {filePageRows.length === 0
+                  ? <p className={styles.tableroSub}>{files.length === 0 ? t('spaces.home.noFiles') : t('panel.files.searchEmpty')}</p>
+                  : (
+                    <div className={styles.homeFileList}>
+                      {filePageRows.map((file) => (
+                        <div className={styles.homeFileLine} key={`${file.spaceId}\u0000${file.path}`}>
+                          <button className={styles.homeFilePick} type="button" title={file.path}
+                            aria-label={`${t('spaces.home.open')}: ${file.name}`} onClick={() => { openFile(file) }}>
+                            <FileKindIcon kind={fileIconKind(file.name)} size={16} />
+                            <span className={styles.homeFileName}>
+                              {file.name}
+                              <span className={styles.homeFileMeta}>{file.spaceId === spaceId ? file.path : `${file.spaceTitle} · ${file.path}`}</span>
+                            </span>
+                          </button>
+                          <span className={styles.homeFileDate}>
+                            {new Date(file.modifiedAt).toLocaleDateString()} · {sizeLabel(file.bytes)}
+                          </span>
+                          <details className={styles.homeFileMenu}>
+                            <summary className={styles.homeFileAction} aria-label={`${t('spaces.home.moreActions')}: ${file.name}`}>⋯</summary>
+                            <div className={styles.homeFileMenuBody}>
+                              <button className={styles.tableroBtn} type="button" onClick={() => { openFile(file) }}>{t('spaces.home.open')}</button>
+                              <button className={styles.tableroBtn} type="button" onClick={() => { chat(file.spaceId, file) }}>{t('spaces.home.iterate')}</button>
+                              <button className={styles.tableroBtn} type="button" onClick={() => { setRenaming({ file, name: file.name }) }}>{t('panel.files.rename')}</button>
+                              <button className={styles.tableroBtn} type="button" onClick={() => { beginMove(file) }}>{t('spaces.home.move')}</button>
+                              <button className={styles.tableroBtn} type="button" onClick={() => { setRemoving(file) }}>{t('spaces.home.archive')}</button>
+                            </div>
+                          </details>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                <TablePager page={filePage} pages={filePages} onChange={setFilePage}
+                  previous={t('spaces.home.previous')} next={t('spaces.home.next')} of={t('spaces.home.docsLabel')} />
+              </section>
+
+              <section id="controles" className={styles.tableroCard} data-space-section="controles">
+                <div className={styles.tableroCardHead}>
+                  <h2>{t('spaces.home.controlsTitle')}</h2>
+                  <button className={styles.tableroLinkBtn} type="button" onClick={() => { openBoard?.() }}>
+                    {t('spaces.home.openBoardCta')}
+                  </button>
+                  <span className={styles.tableroWhy}>{String(controlChecks.length)}</span>
+                </div>
+                {controlChecks.length === 0
+                  ? <p className={styles.tableroSub}>{t('spaces.home.controlsEmpty')}</p>
+                  : controlChecks.map(entry => (
+                    <div className={styles.tableroRow} key={entry.title}>
+                      <div>
+                        <strong>{t('spaces.home.controlsFrom', { title: entry.title })}</strong>
+                        <div className={styles.tableroBtns}>
+                          {entry.declared.length === 0
+                            ? <span className={styles.tableroSub}>{t('mesa.checks.notApplicable')}</span>
+                            : entry.declared.map(check => <span className={styles.tableroChip} key={check}>{checkName(t, check)}</span>)}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+              </section>
+
+              <section id="conexiones" className={styles.tableroCard} data-space-section="conexiones">
+                <div className={styles.tableroCardHead}>
+                  <h2>{t('spaces.home.linksTitle')}</h2>
+                  <button className={styles.tableroLinkBtn} type="button" onClick={() => { setConfigure(true) }}>
+                    {t('spaces.home.configureTitle')}
+                  </button>
+                </div>
+                {links.length === 0
+                  ? <p className={styles.tableroSub}>{t('spaces.home.linksEmpty')}</p>
+                  : (
+                    <div className={styles.homeFileList}>
+                      {links.slice(0, 4).map(link => (
+                        <div className={styles.tableroRow} key={link.id}>
+                          <strong>{link.title}</strong>
+                          <span className={`${styles.tableroChip} ${styles.tableroChipMute}`}>{t('spaces.home.linkConnected')}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+              </section>
+
+              <section id="agentes" className={styles.tableroCard} data-space-section="agente">
+                <div className={styles.tableroCardHead}>
+                  <h2>{t('spaces.home.catalogTitle')}</h2>
+                  <button className={styles.tableroLinkBtn} type="button" onClick={() => { setConfigure(true) }}>
+                    {t('spaces.home.configureTitle')}
+                  </button>
+                </div>
+                <p className={styles.tableroSub}>
+                  {responsibleAgent === null
+                    ? t('spaces.home.noResponsibleAgent')
+                    : `${responsibleAgent.name} · ${permissionLabel(t, spaceDetailValue?.agentPermissions[responsibleAgent.id] ?? 'propone')}`}
+                </p>
+                <div className={styles.tableroBtns}>
+                  <span className={styles.tableroChip}>{agentCatalogRows.length} {t('spaces.home.agentsLabel')}</span>
+                  <span className={styles.tableroChip}>{skillCatalogRows.length} {t('spaces.home.skillsLabel')}</span>
+                </div>
+              </section>
+
+              <section id="permisos" className={styles.tableroCard} data-space-section="permisos">
+                <div className={styles.tableroCardHead}>
+                  <h2>{t('spaces.home.permissionsTitle')}</h2>
+                  <span className={styles.tableroWhy}>{t('spaces.home.permissionsSummary')}</span>
+                </div>
+                <p className={styles.tableroSub}>
+                  {responsibleAgent === null
+                    ? t('spaces.home.noResponsibleAgent')
+                    : `${responsibleAgent.name} · ${permissionLabel(t, spaceDetailValue?.agentPermissions[responsibleAgent.id] ?? 'propone')}`}
+                </p>
+                <button className={styles.tableroLinkBtn} type="button" onClick={() => { setConfigure(true) }}>
+                  {t('spaces.home.openPermissions')}
+                </button>
+              </section>
+
+              <section id="memoria" className={styles.tableroCard} data-space-section="aprendio">
+                <div className={styles.tableroCardHead}>
+                  <h2>{t('spaces.home.rulesTitle')}</h2>
+                  <button className={styles.tableroLinkBtn} type="button" onClick={() => { setConfigure(true) }}>
+                    {t('spaces.home.configureTitle')}
+                  </button>
+                </div>
+                {memoryRows.length === 0
+                  ? <p className={styles.tableroSub}>{t('spaces.home.memoryEmpty')}</p>
+                  : (
+                    <div className={styles.homeFileList}>
+                      {memoryRows.slice(0, 3).map(entry => (
+                        <div className={styles.tableroSub} key={entry.id}>{entry.text}</div>
+                      ))}
+                    </div>
+                  )}
+              </section>
+
+              <section id="proceso" className={styles.tableroCard} data-space-section="trabaja">
+                <div className={styles.tableroCardHead}>
+                  <h2>{t('spaces.home.flowTitleSpace', { space: spaceTitle })}</h2>
+                  <span className={styles.tableroWhy}>{t('spaces.home.flowReadOnly')}</span>
+                </div>
+                {featuredRoutine === undefined
+                  ? <p className={styles.tableroSub}>{t('spaces.home.noRoutines')}</p>
+                  : (() => {
+                    const detailRow = routineDetails[featuredRoutine.id]
+                    if (detailRow === undefined) return <p className={styles.tableroSub}>{t('spaces.home.flowNoSteps')}</p>
+                    const run = executionRows?.find(row => row.routineId === featuredRoutine.id)
+                    const drawing = routineDrawing(
+                      {
+                        id: featuredRoutine.id,
+                        version: detailRow.version,
+                        triggerKind: detailRow.triggerKind,
+                        steps: detailRow.steps,
+                      },
+                      run === undefined
+                        ? undefined
+                        : { routineVersion: run.routineVersion, status: run.status, steps: run.steps },
+                    )
+                    return (
+                      <div className={styles.harnessRoutine}>
+                        <div className={styles.harnessRoutineHead}>
+                          <span className={styles.harnessRoutineName}>{featuredRoutine.name}</span>
+                          <span className={styles.harnessRoutineState}>
+                            {t('spaces.home.versionShort', { version: String(drawing.version) })} · {drawing.steps.length} {t('spaces.home.steps')}
+                            {drawing.hasRun ? ` · ${drawing.runStatus}` : ` · ${t('spaces.home.gaugeNoRuns')}`}
+                          </span>
+                        </div>
+                        <div className={styles.harnessChain}>
+                          <div className={`${styles.harnessBox} ${styles.harnessBoxTrigger}`}>
+                            <div className={styles.harnessRole}>{t('spaces.home.flowTrigger')}</div>
+                            <div className={styles.harnessName}>{drawing.trigger}</div>
+                          </div>
+                          {drawing.steps.map((step, index) => (
+                            <Fragment key={step.id}>
+                              <svg className={styles.harnessArrow} viewBox="0 0 28 16" aria-hidden="true">
+                                <path d="M0 8 H22 M17 3 L23 8 L17 13" fill="none" stroke="#6e665c" strokeWidth="1.5" />
+                              </svg>
+                              <div className={styles.harnessBox} data-step-status={step.status}>
+                                <div className={styles.harnessRole}>
+                                  {t('spaces.home.flowAgent')} · {index + 1}{step.effect ? ` · ${t('spaces.home.flowOutput')}` : ''}
+                                </div>
+                                <div className={styles.harnessName}>{step.label}</div>
+                                <div className={styles.harnessTask}>
+                                  {step.handler}
+                                  {step.waitFor === null ? '' : ` · ${t('spaces.home.flowLegendFail')}: ${step.waitFor}`}
+                                  {step.status === 'not-run' ? '' : ` · ${step.status}`}
+                                </div>
+                              </div>
+                            </Fragment>
+                          ))}
+                          {drawing.undeclared.length === 0
+                            ? null
+                            : (
+                              <div className={styles.tableroWhy}>
+                                {t('spaces.home.undeclared')}: {drawing.undeclared.map(step => `${step.id} (${step.status})`).join(', ')}
+                              </div>
+                            )}
+                        </div>
+                      </div>
+                    )
+                  })()}
+              </section>
+            </div>
+          )}
+
+        {configure ? (<>
         <div>
           <div className={styles.tableroAttHead}>{t('spaces.home.attentionHeader')} · {attentionCards.length}</div>
           {attentionCards.length === 0
@@ -3656,9 +4041,9 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                           aria-label={`${t('spaces.home.move')}: ${file.name}`} onClick={() => { beginMove(file) }}>
                           <IconFolderOpenOutline16 size={15} />
                         </button>
-                        <button className={styles.homeFileAction} type="button" title={t('panel.files.delete')}
-                          aria-label={`${t('panel.files.delete')}: ${file.name}`} onClick={() => { setRemoving(file) }}>
-                          <IconTrashOutline16 size={15} />
+                        <button className={styles.homeFileAction} type="button" title={t('spaces.home.archive')}
+                          aria-label={`${t('spaces.home.archive')}: ${file.name}`} onClick={() => { setRemoving(file) }}>
+                          <IconArchiveOutline20 size={15} />
                         </button>
                         <button className={styles.homeFileAction} type="button" title={t('spaces.home.iterate')}
                           aria-label={`${t('spaces.home.iterate')}: ${file.name}`} onClick={() => { chat(file.spaceId, file) }}>
@@ -4196,17 +4581,11 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
           <span><i className={`${styles.tableroSwatch} ${styles.tableroSwatchApr}`} aria-hidden="true" /> {t('spaces.home.legendApprove')}</span>
           <span>{t('spaces.home.legendBlocked')}</span>
         </footer>
+        </>) : null}
+        {configure
+          ? null
+          : <p className={styles.tableroLegend}>{t('spaces.home.footer')}</p>}
       </div>
-
-      <button
-        className={`${styles.primary} ${styles.emailAssistantFab} ${styles.emailAssistantFabCompose}`}
-        type="button"
-        onClick={() => { chat(spaceId, selected) }}
-        aria-label={selected === null ? t('spaces.home.chat') : `${t('spaces.home.iterate')}: ${selected.name}`}
-        title={selected === null ? t('spaces.home.chat') : `${t('spaces.home.iterate')}: ${selected.name}`}
-      >
-        <FlIconBrandLoom size={22} />
-      </button>
 
       <Modal
         open={previewMail !== null}
@@ -4509,14 +4888,14 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
         </Field>
       </Modal>
 
-      <Modal open={removing !== null} onClose={() => { setRemoving(null) }} title={t('panel.files.deleteTitle')} closeLabel={t('action.close')}
+      <Modal open={removing !== null} onClose={() => { setRemoving(null) }} title={t('spaces.home.archiveTitle')} closeLabel={t('action.close')}
         footer={(
           <>
             <button className={styles.ghost} type="button" onClick={() => { setRemoving(null) }}>{t('action.cancel')}</button>
-            <button className={styles.primary} type="button" onClick={submitDelete}>{t('panel.files.delete')}</button>
+            <button className={styles.tableroBtn} type="button" onClick={submitArchive}>{t('spaces.home.archive')}</button>
           </>
         )}>
-        <p>{removing === null ? '' : `${removing.spaceTitle} / ${removing.path}`} · {t('panel.files.deleteQuestion')}</p>
+        <p>{removing === null ? '' : `${removing.spaceTitle} / ${removing.path}`} · {t('spaces.home.archiveQuestion')}</p>
       </Modal>
 
       <Modal open={confirmDelete} onClose={() => { setConfirmDelete(false) }} title={t('spaces.home.deleteTitle')} closeLabel={t('action.close')}
@@ -4593,22 +4972,29 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
           )
           : whereRows === null
             ? <p className={styles.tableroSub}>{t('where.loading')}</p>
-            : whereRows.map(row => (
-              <article className={styles.tableroCard} key={row.id}>
-                <header className={styles.tableroCardHead}>
-                  <h3 className={styles.homeCardTitle}>{row.control}</h3>
-                  <span className={styles.tableroWhy}>{row.wave}</span>
-                </header>
-                <p><strong>{t('where.before')}:</strong> {row.before}</p>
-                <p><strong>{t('where.now')}:</strong> {row.now}</p>
-                <p><strong>{t('where.happened')}:</strong> {row.happened}</p>
-                <div className={styles.tableroBtns}>
-                  <button className={styles.tableroBtn} type="button" onClick={() => { followWhereAnchor(row.anchor.kind) }}>
-                    {row.anchor.label}
-                  </button>
-                </div>
-              </article>
-            ))}
+            : whereRows.map((row) => {
+              const anchor = row.anchor
+              return (
+                <article className={styles.tableroCard} key={row.id}>
+                  <header className={styles.tableroCardHead}>
+                    <h3 className={styles.homeCardTitle}>{row.control}</h3>
+                    <span className={styles.tableroWhy}>{row.wave}</span>
+                  </header>
+                  <p><strong>{t('where.before')}:</strong> {row.before}</p>
+                  <p><strong>{t('where.now')}:</strong> {row.now}</p>
+                  <p><strong>{t('where.happened')}:</strong> {row.happened}</p>
+                  <div className={styles.tableroBtns}>
+                    {anchor === undefined
+                      ? <span className={styles.tableroWhy}>{row.reason}</span>
+                      : (
+                        <button className={styles.tableroBtn} type="button" onClick={() => { followWhereAnchor(anchor.kind) }}>
+                          {anchor.label}
+                        </button>
+                      )}
+                  </div>
+                </article>
+              )
+            })}
       </Modal>
       <div className={styles.homeSpacer} aria-hidden="true" />
     </section>
@@ -5704,6 +6090,7 @@ function emailScreen() {
     const moveSelectRef = useRef<HTMLSelectElement>(null)
     const [message, setMessage] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
+    const [undoTrash, setUndoTrash] = useState<{ readonly id: string; readonly mailbox: string } | null>(null)
     /** A completed gesture is status, not a failed operation. */
     const showNotice = (text: string): void => {
       setMessage(null)
@@ -6679,6 +7066,8 @@ function emailScreen() {
         setInboxRows(next)
         emailInboxCache = { ...emailInboxCache, rows: next, at: Date.now() }
         if (selected === mail.id) setSelected(null)
+        setUndoTrash({ id: mail.id, mailbox: result.value.movedTo })
+        showNotice(t('email.trashed'))
       }).catch((cause: unknown) => { setMessage(String(cause)) })
     }
 
@@ -7398,7 +7787,25 @@ function emailScreen() {
             <div className={`${styles.emailSplit} ${reading ? styles.emailSplitReading : ''}`}>
               <div className={styles.emailListPane}>
                 <Feedback t={t} message={message} />
-                {notice === null ? null : <StateBlock kind="empty" title={notice} />}
+                {notice === null ? null : (
+                  <div className={styles.tableroBtns}>
+                    <StateBlock kind="empty" title={notice} />
+                    {undoTrash === null
+                      ? null
+                      : (
+                        <button className={styles.secondary} type="button" onClick={() => {
+                          const target = undoTrash
+                          setMessage(null)
+                          void emailRestore(target.id, target.mailbox).then((result) => {
+                            if (!result.ok) { setMessage(result.error.message); return }
+                            setUndoTrash(null)
+                            setNotice(null)
+                            setReload(value => value + 1)
+                          }).catch((cause: unknown) => { setMessage(String(cause)) })
+                        }}>{t('email.undo')}</button>
+                      )}
+                  </div>
+                )}
                 {mode === 'inbox' && inboxFailures.length > 0 && (
                   <div role="status">
                     {inboxFailures.map(failure => (
@@ -12252,8 +12659,9 @@ function routineStatusKey(status: string): FaberloomKey {
 function routinesScreen() {
   return function FaberloomRoutines(props: ScreenProps) {
     const {
-      t, createRoutine, setRoutineActive, routineDetail, saveRoutine, removeRoutine, executions,
-      startRoutine, tickRoutine, reconcileExecution, cancelExecutionEffect, setRoutineVisibility,
+      t, createRoutine, setRoutineActive, routineDetail, saveRoutine, routineDraft, testRoutineDraft,
+      discardRoutineDraft, removeRoutine, executions, startRoutine, tickRoutine, reconcileExecution,
+      cancelExecutionEffect, setRoutineVisibility,
     } = props
     const { overview, error } = useOverview(props)
     const [selected, setSelected] = useState<string | null>(null)
@@ -12269,11 +12677,17 @@ function routinesScreen() {
     const [permissions, setPermissions] = useState('')
     const [failurePolicy, setFailurePolicy] = useState('review')
     const [spaceId, setSpaceId] = useState('')
+    const [reload, setReload] = useState(0)
+    const [draftReport, setDraftReport] = useState<RoutineDraftTestView | null>(null)
     const rows = overview?.routines ?? []
     const chosen = rows.find(row => row.id === selected) ?? null
     const detail = useLazy<FaberLoomRoutineDetail | undefined>(
       () => selected === null ? Promise.resolve({ ok: true, value: undefined }) : routineDetail(selected),
-      [selected],
+      [selected, reload],
+    )
+    const draft = useLazy<RoutineDraftView | undefined>(
+      () => selected === null ? Promise.resolve({ ok: true, value: undefined }) : routineDraft(selected),
+      [selected, reload],
     )
     const cloud = detail.kind === 'ready' ? detail.value?.cloud : undefined
     const [runs, setRuns] = useState<readonly FaberLoomExecutionRow[]>([])
@@ -12294,18 +12708,24 @@ function routinesScreen() {
     }
 
     useEffect(() => {
-      if (detail.kind !== 'ready' || detail.value === undefined) return
-      setName(detail.value.name)
-      setIntent(detail.value.intent)
-      setTriggerKind(detail.value.triggerKind)
-      setTriggerMatch(detail.value.triggerMatch ?? '')
-      setSteps(detail.value.steps)
-      setExpectedResult(detail.value.expectedResult)
-      setPermissions(detail.value.permissions.join(', '))
-      setFailurePolicy(detail.value.failurePolicy)
-      setSpaceId(detail.value.spaceId ?? '')
+      // The draft owns the editor when it exists; otherwise the running
+      // definition does. Loading the active version over a draft would make the
+      // next save silently replace the proposal with the old definition.
+      const candidate = draft.kind === 'ready' ? draft.value : undefined
+      const active = detail.kind === 'ready' ? detail.value : undefined
+      const source = candidate ?? active
+      if (source === undefined) return
+      setName(source.name)
+      setIntent(source.intent)
+      setTriggerKind(source.triggerKind)
+      setTriggerMatch(source.triggerMatch ?? '')
+      setSteps(source.steps)
+      setExpectedResult(source.expectedResult)
+      setPermissions(source.permissions.join(', '))
+      setFailurePolicy(source.failurePolicy)
+      setSpaceId(active?.spaceId ?? '')
       setMessage(null)
-    }, [detail])
+    }, [detail, draft])
 
     const columns: readonly Column<FaberLoomOverview['routines'][number]>[] = [
       { key: 'name', header: t('col.name'), cell: routine => <span className={styles.cellName}>{routine.name}</span> },
@@ -12358,7 +12778,11 @@ function routinesScreen() {
         failurePolicy,
         spaceId: spaceId.length === 0 ? null : spaceId,
       })
-        .then((result) => { if (!result.ok) setMessage(result.error.message) })
+        .then((result) => {
+          if (!result.ok) { setMessage(result.error.message); return }
+          setReload(current => current + 1)
+          setMessage(t('routines.draftSaved'))
+        })
         .catch((cause: unknown) => { setMessage(String(cause)) })
         .finally(() => { setSaving(false) })
     }
@@ -12402,6 +12826,40 @@ function routinesScreen() {
                       )}
                       <button className={styles.primary} type="button" onClick={() => { if (selected !== null) applyRun(startRoutine(selected)) }}>{t('routines.start')}</button>
                       <button className={styles.secondary} type="button" onClick={() => { if (selected !== null) applyRun(tickRoutine(selected)) }}>{t('routines.tick')}</button>
+                      {draft.kind === 'ready' && draft.value !== undefined ? (
+                        <>
+                          <button className={styles.secondary} type="button" onClick={() => {
+                            if (selected === null) return
+                            setMessage(null)
+                            void testRoutineDraft(selected)
+                              .then((result) => { if (result.ok) setDraftReport(result.value); else setMessage(result.error.message) })
+                              .catch((cause: unknown) => { setMessage(String(cause)) })
+                          }}>{t('routines.testDraft')}</button>
+                          <button className={styles.primary} type="button" onClick={() => {
+                            if (selected === null) return
+                            setMessage(null)
+                            void setRoutineActive(selected, true)
+                              .then((result) => {
+                                if (!result.ok) { setMessage(result.error.message); return }
+                                setDraftReport(null)
+                                setReload(current => current + 1)
+                              })
+                              .catch((cause: unknown) => { setMessage(String(cause)) })
+                          }}>{t('routines.activateDraft')}</button>
+                          <button className={styles.ghost} type="button" onClick={() => {
+                            if (selected === null) return
+                            setMessage(null)
+                            void discardRoutineDraft(selected)
+                              .then((result) => {
+                                if (!result.ok) { setMessage(result.error.message); return }
+                                setDraftReport(null)
+                                setReload(current => current + 1)
+                                setMessage(t('routines.draftDiscarded'))
+                              })
+                              .catch((cause: unknown) => { setMessage(String(cause)) })
+                          }}>{t('routines.discardDraft')}</button>
+                        </>
+                      ) : null}
                     </>
                   )}
                 </span>
@@ -12421,6 +12879,28 @@ function routinesScreen() {
                     ? <StateBlock kind="empty" title={t('state.empty.title')} text={t('state.empty.text')} />
                     : (
                       <>
+                        {!drafting && draft.kind === 'ready' && draft.value !== undefined ? (
+                          <div className={styles.tableroCard} data-routine-draft>
+                            <div className={styles.tableroCardHead}>
+                              <strong>{t('routines.draftTitle', { version: String(draft.value.baseVersion) })}</strong>
+                              <span className={styles.tableroWhy}>{t('routines.testHash', { hash: draft.value.hash.slice(0, 12) })}</span>
+                            </div>
+                            <p className={styles.tableroSub}>{t('routines.draftHint')}</p>
+                            {draftReport === null ? null : (
+                              <div data-routine-test>
+                                <strong>{t('routines.testTitle')}</strong>
+                                {draftReport.cases.map((entry, index) => (
+                                  <div className={styles.tableroSub} key={`case-${String(index)}`}>
+                                    {t('routines.testCase', { index: String(index + 1) })}: {t('routines.testProposed')} {entry.proposed.status}
+                                    {entry.actual === null
+                                      ? ` · ${t('routines.testNoActual')}`
+                                      : ` · ${t('routines.testActual')} ${entry.actual.status}`}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
                         <Field label={t('routines.space')} hint={t('routines.spaceHint')}>
                           <select aria-label={t('routines.space')} value={spaceId} onChange={(event) => { setSpaceId(event.target.value) }}>
                             <option value="">{t('routines.noSpace')}</option>

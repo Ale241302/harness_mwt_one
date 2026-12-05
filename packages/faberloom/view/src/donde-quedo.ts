@@ -7,9 +7,12 @@
  */
 
 import type { DondeQuedoAnchor, DondeQuedoRow } from './types.ts'
+import { V1_WHERE_IT_WENT } from './donde-quedo-v1.ts'
 
 /** The panels an anchor may open. */
-export const DONDE_QUEDO_ANCHORS: readonly DondeQuedoAnchor[] = ['settings', 'permissions', 'spaces', 'routines', 'board']
+export const DONDE_QUEDO_ANCHORS: readonly DondeQuedoAnchor[] = [
+  'settings', 'permissions', 'spaces', 'routines', 'board', 'mail', 'files', 'ctrlK', 'menu',
+]
 
 /** The E1 control inventory rows, oldest wave first; exported frozen below. */
 const E1_WHERE_IT_WENT_ROWS: readonly DondeQuedoRow[] = [
@@ -116,8 +119,16 @@ const E1_WHERE_IT_WENT_ROWS: readonly DondeQuedoRow[] = [
 
 /** The E1 control inventory, oldest wave first. The array, each row, and each anchor are frozen. */
 export const E1_WHERE_IT_WENT: readonly DondeQuedoRow[] = Object.freeze(
-  E1_WHERE_IT_WENT_ROWS.map(row => Object.freeze({ ...row, anchor: Object.freeze({ ...row.anchor }) })),
+  E1_WHERE_IT_WENT_ROWS.map(row => row.anchor === undefined
+    ? Object.freeze({ ...row })
+    : Object.freeze({ ...row, anchor: Object.freeze({ ...row.anchor }) })),
 )
+
+/** Every measured control: the E1 changes plus the 239-row V1 inventory. */
+export const WHERE_IT_WENT: readonly DondeQuedoRow[] = Object.freeze([
+  ...E1_WHERE_IT_WENT,
+  ...V1_WHERE_IT_WENT,
+])
 
 /**
  * Validate the inventory: unique ids, filled columns, a known anchor, and the
@@ -135,12 +146,16 @@ export function dondeQuedoProblems(rows: readonly DondeQuedoRow[]): readonly str
     for (const field of ['control', 'before', 'now', 'happened'] as const) {
       if (row[field].trim().length === 0) problems.push(`${row.id}: empty ${field}`)
     }
-    if (!DONDE_QUEDO_ANCHORS.includes(row.anchor.kind)) problems.push(`${row.id}: unknown anchor ${row.anchor.kind}`)
-    if (row.anchor.label.trim().length === 0) problems.push(`${row.id}: empty anchor label`)
+    if (row.anchor === undefined) {
+      if (row.reason === undefined || row.reason.trim().length === 0) problems.push(`${row.id}: neither anchor nor reason`)
+    } else {
+      if (!DONDE_QUEDO_ANCHORS.includes(row.anchor.kind)) problems.push(`${row.id}: unknown anchor ${row.anchor.kind}`)
+      if (row.anchor.label.trim().length === 0) problems.push(`${row.id}: empty anchor label`)
+    }
   }
   const pause = rows.find(row => row.id === 'w1.7-pausar-flujo')
   if (pause === undefined) problems.push('missing w1.7-pausar-flujo')
-  else if (pause.anchor.kind !== 'routines') problems.push('w1.7-pausar-flujo: its anchor must open the routine')
+  else if (pause.anchor?.kind !== 'routines') problems.push('w1.7-pausar-flujo: its anchor must open the routine')
   return problems
 }
 
@@ -155,4 +170,4 @@ export function assertDondeQuedo(rows: readonly DondeQuedoRow[]): void {
   if (problems.length > 0) throw new Error(`E1 where-it-went inventory is incomplete: ${problems.join('; ')}`)
 }
 
-assertDondeQuedo(E1_WHERE_IT_WENT)
+assertDondeQuedo(WHERE_IT_WENT)

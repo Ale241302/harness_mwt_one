@@ -108,6 +108,13 @@ export const E4_REQUIREMENTS = [
   'I1-04', 'I1-11',
 ]
 
+/** Los requisitos que E5 declara en su registro; quitarlos debe fallar. */
+export const E5_REQUIREMENTS = [
+  'A22', 'A23', 'A24', 'A25', 'A26', 'A27', 'A28', 'A29',
+  'CA-14', 'CA-17', 'CA-19', 'CA-25', 'CA-31', 'CA-32',
+  'F25/crear-rutina', 'F25/crear-desde-trabajo', 'B9', 'D8',
+]
+
 const push = (issues: V22Issue[], code: string, message: string): void => {
   issues.push({ code, message })
 }
@@ -163,6 +170,15 @@ export const validateV22Registry = (registry: V22Registry, knownOwners: readonly
     }
     for (const id of seen) {
       if (!E4_REQUIREMENTS.includes(id)) push(issues, 'UNKNOWN_ID', `${id} no pertenece al conjunto de E4`)
+    }
+  }
+
+  if (registry.entrega === 'E5') {
+    for (const id of E5_REQUIREMENTS) {
+      if (!seen.has(id)) push(issues, 'MISSING_ID', `falta el requisito ${id}`)
+    }
+    for (const id of seen) {
+      if (!E5_REQUIREMENTS.includes(id)) push(issues, 'UNKNOWN_ID', `${id} no pertenece al conjunto de E5`)
     }
   }
 

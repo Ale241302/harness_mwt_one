@@ -1,13 +1,15 @@
 /**
  * Native product routines (`ctx.faberloomRoutines`): versioned routines with
- * validation, persistent executions that keep their starting version, a
- * persistent dispatcher for waits, an idempotent start with cross-channel
- * evidence, an effect ledger with reconciliation, per-user event sources, and
- * version migration. Records are durable through `ctx.storageDomain`.
+ * validation, candidate drafts that simulate a proposed definition without
+ * effects, shadow runs that observe a version without counting, persistent
+ * executions that keep their starting version, a persistent dispatcher for
+ * waits, an idempotent start with cross-channel evidence, an effect ledger with
+ * reconciliation, per-user event sources, and version migration. Records are
+ * durable through `ctx.storageDomain`.
  * @module @deepseek-ai/dsh-faberloom-routines
  */
 
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -33,6 +35,12 @@ import type {
   MigrationPlan,
   RoutineDefinition,
   RoutineDefinitionInput,
+  RoutineDraft,
+  RoutineDraftCase,
+  RoutineDraftCaseResult,
+  RoutineDraftRun,
+  RoutineDraftStepResult,
+  RoutineDraftTestReport,
   RoutineInput,
   RoutineStep,
   RoutineVisibility,
@@ -302,6 +310,16 @@ function toStoredDefinition(definition: RoutineDefinition): RoutineRecord['defin
   }
 }
 
+/**
+ * Stable hash of a stored definition, so a tested draft is invalidated when the
+ * definition it was tested against changes.
+ * @param definition - the stored definition.
+ * @returns the SHA-256 hex digest.
+ */
+function definitionHash(definition: RoutineDefinition): string {
+  return createHash('sha256').update(JSON.stringify(definition)).digest('hex')
+}
+
 /** Validate a routine definition against the registered handlers. */
 function validateDefinition(definition: RoutineDefinition, handlers: ReadonlySet<string>): string[] {
   const problems: string[] = []
@@ -420,6 +438,7 @@ function toExecution(id: FaberLoomExecutionId, record: ExecutionRecord): Executi
     waitingFor: record.waitingFor,
     deadlineAt: record.deadlineAt ?? null,
     reason: record.reason,
+    shadow: record.shadow,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   }
@@ -640,7 +659,7 @@ export class FaberLoomRoutines extends Service {
     const id = brandString<FaberLoomRoutineId>(randomUUID())
     const now = new Date().toISOString()
     const definition = toStoredDefinition(normalizeDefinition(input.definition))
-    const record: RoutineRecord = { ownerId, name: input.name, status: 'draft', version: 1, definition, spaceId: input.spaceId ?? null, visibility: 'shared', createdAt: now, updatedAt: now }
+    const record: RoutineRecord = { ownerId, name: input.name, status: 'draft', version: 1, definition, draft: null, spaceId: input.spaceId ?? null, visibility: 'shared', createdAt: now, updatedAt: now }
     await (await this.routines()).put(id, record)
     await this.storeVersion(id, 1, definition, now)
     return this.routineView(id, record)
@@ -694,28 +713,72 @@ export class FaberLoomRoutines extends Service {
   }
 
   /**
-   * Edit a routine, producing a new version. Executions keep their starting version.
+   * Edit a routine. An edit of an active routine is saved as a draft: the
+   * running version, its definition, and its run count stay untouched until
+   * {@link activateRoutine} promotes the draft. A draft or paused routine takes
+   * the edit as its next version immediately. A changed `spaceId` applies at
+   * once, because it scopes who sees the routine and changes no definition.
    * @param ownerId - the acting identity.
    * @param id - routine id.
    * @param input - the new name and definition.
-   * @returns the updated routine.
+   * @returns the routine, with the edit held as a draft when it is active.
    */
   async updateRoutine(ownerId: string, id: FaberLoomRoutineId, input: RoutineInput): Promise<FaberLoomRoutine> {
     const table = await this.routines()
     const record = table.get(id)
     if (record === undefined) throw new Error(`faberloom: routine ${id} not found`)
     if (record.ownerId !== ownerId) throw new Error('faberloom: only the owner can edit this routine')
-    const version = record.version + 1
     const now = new Date().toISOString()
     const definition = toStoredDefinition(normalizeDefinition(input.definition))
+    const space = input.spaceId === undefined ? {} : { spaceId: input.spaceId }
+    if (record.status === 'active') {
+      const draft = {
+        name: input.name,
+        definition,
+        baseVersion: record.version,
+        hash: definitionHash(definition),
+        createdAt: now,
+        updatedAt: now,
+      }
+      const next: RoutineRecord = { ...record, ...space, draft, updatedAt: now }
+      await table.update(id, () => next)
+      return this.routineView(id, next)
+    }
+    const version = record.version + 1
     const next: RoutineRecord = {
       ...record, name: input.name, version, definition,
-      ...input.spaceId === undefined ? {} : { spaceId: input.spaceId },
+      ...space,
       updatedAt: now,
     }
     await table.update(id, () => next)
     await this.storeVersion(id, version, definition, now)
     return this.routineView(id, next)
+  }
+
+  /**
+   * Read the draft a routine holds, without touching its running version.
+   * @param id - routine id.
+   * @returns the draft, or `undefined` when the routine has none.
+   */
+  async getRoutineDraft(id: FaberLoomRoutineId): Promise<RoutineDraft | undefined> {
+    return (await this.routines()).get(id)?.draft ?? undefined
+  }
+
+  /**
+   * Discard a draft, leaving the active version and its definition untouched.
+   * @param ownerId - the acting identity.
+   * @param id - routine id.
+   * @returns whether a draft was removed.
+   * @throws when the routine is absent or owned by another identity.
+   */
+  async discardRoutineDraft(ownerId: string, id: FaberLoomRoutineId): Promise<boolean> {
+    const table = await this.routines()
+    const record = table.get(id)
+    if (record === undefined) throw new Error(`faberloom: routine ${id} not found`)
+    if (record.ownerId !== ownerId) throw new Error('faberloom: only the owner can edit this routine')
+    if (record.draft === null) return false
+    await table.update(id, current => ({ ...current, draft: null, updatedAt: new Date().toISOString() }))
+    return true
   }
 
   /**
@@ -780,6 +843,7 @@ export class FaberLoomRoutines extends Service {
   async expireWaits(now: Date = new Date()): Promise<FaberLoomExecutionId[]> {
     const expired: FaberLoomExecutionId[] = []
     for (const [rawId, record] of (await this.executions()).entries()) {
+      if (record.shadow === true) continue
       if (record.status !== 'waiting' || record.deadlineAt === null) continue
       if (Date.parse(record.deadlineAt) > now.getTime()) continue
       const steps = { ...record.steps }
@@ -824,6 +888,8 @@ export class FaberLoomRoutines extends Service {
     const staleBefore = now.getTime() - timeoutMs
     const expired: FaberLoomExecutionId[] = []
     for (const [rawId, record] of (await this.executions()).entries()) {
+      // A shadow run is an inert observation: it is never moved to review.
+      if (record.shadow === true) continue
       if (record.status !== 'running') continue
       const startedAt = Date.parse(record.createdAt)
       // An unreadable instant is not evidence that the run is abandoned.
@@ -861,7 +927,8 @@ export class FaberLoomRoutines extends Service {
   }
 
   /**
-   * Count executions that started with a given routine version.
+   * Count executions that started with a given routine version. Shadow runs are
+   * observations of a version, not work done by it, so they never count.
    * @param id - routine id.
    * @param version - routine version.
    * @returns the execution count.
@@ -869,14 +936,101 @@ export class FaberLoomRoutines extends Service {
   async countExecutionsAtVersion(id: FaberLoomRoutineId, version: number): Promise<number> {
     let count = 0
     for (const [, record] of (await this.executions()).entries()) {
+      if (record.shadow === true) continue
       if (record.routineId === id && record.routineVersion === version) count += 1
     }
     return count
   }
 
   /**
-   * Validate and activate a routine. Missing handlers, missing dependencies, or
-   * cycles refuse activation with the exact problems.
+   * Simulate the draft definition against each case without running a handler,
+   * writing an execution or effect, or calling an effect adapter. Each case
+   * reports what the draft would do and the latest real execution at the
+   * active version it compares against.
+   * @param ownerId - the acting identity.
+   * @param id - routine id.
+   * @param cases - inputs and events to simulate.
+   * @returns the tested draft's hash and one result per case.
+   * @throws when the routine has no draft (`NO_ROUTINE_DRAFT`).
+   */
+  async testRoutineDraft(ownerId: string, id: FaberLoomRoutineId, cases: readonly RoutineDraftCase[]): Promise<RoutineDraftTestReport> {
+    const record = (await this.routines()).get(id)
+    if (record === undefined) throw new Error(`faberloom: routine ${id} not found`)
+    if (record.ownerId !== ownerId) throw new Error('faberloom: only the owner can test this routine')
+    const draft = record.draft
+    if (draft === null) throw new Error('faberloom: NO_ROUTINE_DRAFT')
+    const executions = await this.executions()
+    const results: RoutineDraftCaseResult[] = []
+    for (const testCase of cases) {
+      results.push({
+        proposed: this.simulateDefinition(draft.definition, testCase.event),
+        actual: this.comparableExecution(id, record, executions, testCase.event),
+      })
+    }
+    return { routineId: id, hash: draft.hash, cases: results }
+  }
+
+  /**
+   * Describe the steps a draft would reach for one case. No handler runs, so a
+   * gate outcome is unknown: an effectful step is reported as `wouldEffect`,
+   * and the run parks where the case carries no matching event.
+   * @param definition - the draft definition.
+   * @param event - the case's event, when it has one.
+   * @returns the proposed run.
+   */
+  private simulateDefinition(definition: RoutineDefinition, event: IngestEvent | undefined): RoutineDraftRun {
+    const steps: RoutineDraftStepResult[] = []
+    let waiting = false
+    for (const step of orderSteps(definition.steps)) {
+      if (waiting) {
+        steps.push({ stepId: step.id, status: 'pending', wouldEffect: step.effect })
+        continue
+      }
+      if (step.waitFor !== null && (event === undefined || !eventMatches(step.waitFor, event))) {
+        waiting = true
+        steps.push({ stepId: step.id, status: 'waiting', wouldEffect: step.effect })
+        continue
+      }
+      steps.push({ stepId: step.id, status: 'simulated', wouldEffect: step.effect })
+    }
+    return { status: waiting ? 'waiting' : 'simulated', steps }
+  }
+
+  /**
+   * The latest real execution of the active version that a case compares
+   * against: shadow runs never qualify, and a case with an event only matches a
+   * run that received that event.
+   * @param id - routine id.
+   * @param record - the routine whose active version is compared.
+   * @param executions - the execution table.
+   * @param event - the case's event, when it has one.
+   * @returns the comparable execution, or `null`.
+   */
+  private comparableExecution(
+    id: FaberLoomRoutineId,
+    record: RoutineRecord,
+    executions: KvTable<string, ExecutionRecord>,
+    event: IngestEvent | undefined,
+  ): Execution | null {
+    let found: { readonly id: FaberLoomExecutionId; readonly record: ExecutionRecord } | undefined
+    for (const [rawId, execution] of executions.entries()) {
+      if (execution.routineId !== id || execution.routineVersion !== record.version) continue
+      if (execution.shadow === true) continue
+      if (event !== undefined && !execution.events.some(entry => entry.key === event.key)) continue
+      if (found === undefined || execution.createdAt > found.record.createdAt) {
+        found = { id: rawId as FaberLoomExecutionId, record: execution }
+      }
+    }
+    return found === undefined ? null : toExecution(found.id, found.record)
+  }
+
+  /**
+   * Validate and activate a routine. A draft becomes the next version and the
+   * running definition, its run count starts at zero, and the grants scoped to
+   * the routine are revoked so no effect keeps the previous version's
+   * authorization; without a draft the current definition is activated.
+   * Missing handlers, missing dependencies, or cycles refuse activation with
+   * the exact problems.
    * @param ownerId - the acting identity.
    * @param id - routine id.
    * @returns the activated routine.
@@ -886,9 +1040,30 @@ export class FaberLoomRoutines extends Service {
     const record = table.get(id)
     if (record === undefined) throw new Error(`faberloom: routine ${id} not found`)
     if (record.ownerId !== ownerId) throw new Error('faberloom: only the owner can activate this routine')
-    const problems = validateDefinition(record.definition, new Set(this.handlers.keys()))
+    const draft = record.draft
+    const definition = draft === null ? record.definition : draft.definition
+    const problems = validateDefinition(definition, new Set(this.handlers.keys()))
     if (problems.length > 0) throw new Error(`faberloom: routine cannot activate — ${problems.join(', ')}`)
-    const next: RoutineRecord = { ...record, status: 'active', updatedAt: new Date().toISOString() }
+    const now = new Date().toISOString()
+    const next: RoutineRecord = draft === null
+      ? { ...record, status: 'active', updatedAt: now }
+      : {
+        ...record,
+        name: draft.name,
+        status: 'active',
+        version: record.version + 1,
+        definition: draft.definition,
+        draft: null,
+        updatedAt: now,
+      }
+    if (draft !== null) {
+      // A candidate version never inherits the previous version's autonomy:
+      // each effect of the new definition is authorized again from scratch.
+      for (const grant of await this.ctx.faberloomAccess.listGrants(ownerId, { activeOnly: true })) {
+        if (grant.context === String(id)) await this.ctx.faberloomAccess.revokeGrant(ownerId, grant.id)
+      }
+      await this.storeVersion(id, next.version, next.definition, now)
+    }
     await table.update(id, () => next)
     return this.routineView(id, next)
   }
@@ -951,7 +1126,11 @@ export class FaberLoomRoutines extends Service {
   /**
    * Start one execution, deduping by idempotency key: a repeated key appends the
    * new channel's evidence to the same case instead of starting another.
-   * @param request - routine, idempotency key, channel, input, and event.
+   *
+   * A shadow start is an observation of the active version: it writes its own
+   * execution, never consumes the idempotency key, simulates every effectful
+   * step, and leaves the version's run count untouched.
+   * @param request - routine, idempotency key, channel, input, event, and shadow flag.
    * @returns the execution and whether it was deduped.
    */
   async startExecution(request: StartExecutionRequest): Promise<StartExecutionResult> {
@@ -969,9 +1148,10 @@ export class FaberLoomRoutines extends Service {
       }
     }
 
+    const shadow = request.shadow === true
     const dedupeKey = `${routine.ownerId}:${request.idempotencyKey}`
     const keys = await this.eventKeys()
-    if (keys.get(dedupeKey) !== undefined) {
+    if (!shadow && keys.get(dedupeKey) !== undefined) {
       const executions = await this.executions()
       for (const [rawId, record] of executions.entries()) {
         if (record.ownerId !== routine.ownerId || record.idempotencyKey !== request.idempotencyKey) continue
@@ -1003,11 +1183,12 @@ export class FaberLoomRoutines extends Service {
       waitingFor: null,
       deadlineAt: null,
       reason: null,
+      shadow,
       createdAt: now,
       updatedAt: now,
     }
     await this.saveExecution(id, record)
-    await keys.put(dedupeKey, { ownerId: routine.ownerId, eventKey: request.idempotencyKey })
+    if (!shadow) await keys.put(dedupeKey, { ownerId: routine.ownerId, eventKey: request.idempotencyKey })
     const run = await this.runSteps(id, routine.definition, request.input, request.event)
     return { execution: toExecution(id, run), deduped: false }
   }
@@ -1021,6 +1202,9 @@ export class FaberLoomRoutines extends Service {
     const executions = await this.executions()
     let record = executions.get(id)
     if (record === undefined) throw new Error(`faberloom: execution ${id} not found`)
+    // A shadow run is an observation: effectful steps are simulated and a
+    // failure never reaches the review listeners.
+    const shadow = record.shadow === true
     const steps = { ...record.steps }
 
     for (const step of orderSteps(definition.steps)) {
@@ -1073,6 +1257,16 @@ export class FaberLoomRoutines extends Service {
           return record
         }
       }
+      if (shadow) {
+        // A shadow run observes every step: it records what would run, calls no
+        // handler, and writes no effect row. Skipping only the declared effects
+        // would trust the declaration; a misdeclared MCP or notify step could
+        // still write, so the whole run stays inert (A29).
+        steps[step.id] = { status: 'simulated', result: null, reason: 'SHADOW', attempts: 0 }
+        record = { ...record, steps, updatedAt: new Date().toISOString() }
+        await this.saveExecution(id, record)
+        continue
+      }
       if (step.effect) {
         const decision = await this.authorize(record.ownerId, definition, step.id, record.routineId)
         if (!decision.allowed) {
@@ -1095,7 +1289,7 @@ export class FaberLoomRoutines extends Service {
         steps[step.id] = { status: 'failed', result: null, reason: 'MISSING_HANDLER', attempts: 0 }
         record = { ...record, steps, status: 'needs_review', reason: 'MISSING_HANDLER', updatedAt: new Date().toISOString() }
         await this.saveExecution(id, record)
-        this.review(id, record, step.id, 'MISSING_HANDLER', 0)
+        if (!shadow) this.review(id, record, step.id, 'MISSING_HANDLER', 0)
         return record
       }
       if (event !== undefined && !record.events.some(entry => entry.key === event.key)) {
@@ -1139,7 +1333,7 @@ export class FaberLoomRoutines extends Service {
           const status: ExecutionStatus = step.effect ? 'needs_review' : definition.failurePolicy === 'stop' ? 'failed' : 'needs_review'
           record = { ...record, steps, status, deadlineAt: null, reason, updatedAt: new Date().toISOString() }
           await this.saveExecution(id, record)
-          this.review(id, record, step.id, reason, attempts)
+          if (!shadow) this.review(id, record, step.id, reason, attempts)
           return record
         }
       }

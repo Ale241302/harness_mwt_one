@@ -181,6 +181,8 @@ async function bench(
   }))
   const renameSpaceEntry = vi.fn(async () => ({ ok: true, value: undefined }))
   const deleteSpaceEntries = vi.fn(async () => ({ ok: true, value: { deleted: 1 } }))
+  const archiveSpaceEntries = vi.fn(async () => ({ ok: true, value: { archiveId: 'batch', archived: ['doc.md'] } }))
+  const restoreSpaceEntries = vi.fn(async () => ({ ok: true, value: { restored: ['doc.md'] } }))
   const moveSpaceEntry = vi.fn(async () => ({ ok: true, value: { movedTo: 'doc.md' } }))
   const costs = vi.fn(async () => ({
     ok: true,
@@ -376,6 +378,12 @@ async function bench(
   const mwtDisconnect = vi.fn(async () => ({ ok: true, value: 0 }))
   const saveSpace = vi.fn(async () => ({ ok: true, value: OVERVIEW }))
   const saveRoutine = vi.fn(async () => ({ ok: true, value: OVERVIEW }))
+  const routineDraft = vi.fn(async () => ({ ok: true, value: undefined }))
+  const testRoutineDraft = vi.fn(async () => ({
+    ok: true,
+    value: { routineId: 'routine-1', hash: 'abc', cases: [{ proposed: { status: 'simulated', steps: [] }, actual: null }] },
+  }))
+  const discardRoutineDraft = vi.fn(async () => ({ ok: true, value: true }))
   const removeRoutine = vi.fn(async () => ({ ok: true, value: OVERVIEW }))
   const executions = vi.fn(async () => ({ ok: true, value: [] }))
   const spaceAutonomy = vi.fn(async () => ({ ok: true, value: [] }))
@@ -464,9 +472,10 @@ async function bench(
     overview, createSpace, deleteSpace, openSpaceWorkspace, renameSpace, createAgent, renameAgent,
     deactivateAgent, deleteBoardItem, createRoutine, setRoutineActive, remember,
     purgeAgent, saveAgent, agentDetail, deleteWorkflow,
-    spaceDetail, spaceWorkspace, spaceTree, readSpaceFile, openSpaceFile, renameSpaceEntry, deleteSpaceEntries, moveSpaceEntry, costs,
+    spaceDetail, spaceWorkspace, spaceTree, readSpaceFile, openSpaceFile, renameSpaceEntry, deleteSpaceEntries,
+    archiveSpaceEntries, restoreSpaceEntries, moveSpaceEntry, costs,
     spaceLinks, linkSpace, unlinkSpace, searchSpaceSessions, setAgentPermission,
-    saveSpace, routineDetail, saveRoutine, boardDetail, caseP13, boardViews,
+    saveSpace, routineDetail, saveRoutine, routineDraft, testRoutineDraft, discardRoutineDraft, boardDetail, caseP13, boardViews,
     boardSaveView, boardRemoveView, boardRouteInstruction, boardClassify, boardAccounts, boardAssignAgent, openTaskEntry,
     noticeBanners, boardReassignMenu, boardReassignTaskAgent,
     boardArtifactUrl, setBoardRoutine, prepareHarness,
@@ -600,7 +609,7 @@ async function bench(
   return {
     runtime, theme, layout, locale, overview, createSpace, deleteSpace, openSpaceWorkspace, spaceDetail,
     startSession,
-    spaceTree, readSpaceFile, saveSpace, prepareHarness,
+    spaceTree, readSpaceFile, saveSpace, prepareHarness, archiveSpaceEntries, restoreSpaceEntries,
     deleteBoardItem, boardDetail, caseP13, boardViews, boardSaveView, boardRemoveView, boardRouteInstruction,
     boardClassify, boardAccounts, boardAssignAgent, openTaskEntry, boardArtifactUrl, boardSaveEdits,
     noticeBanners, boardReassignMenu, boardReassignTaskAgent,
@@ -919,6 +928,27 @@ describe('faberloom surface', () => {
     expect(await view.findByRole('button', { name: 'Marluvas' })).toBeTruthy()
   })
 
+  it('shows the nine Space sections with no filled button and one Configurar entry', async () => {
+    const { runtime, view } = await bench()
+    act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
+    await view.findByRole('button', { name: 'Marluvas' })
+    const rows = await view.findAllByRole('row')
+    fireEvent.click(rows[1] as HTMLTableRowElement)
+    await view.findByRole('heading', { name: 'Marluvas' })
+
+    const sections = view.container.querySelectorAll('[data-space-section]')
+    expect([...sections].map(section => section.getAttribute('data-space-section'))).toEqual([
+      'rutinas', 'contexto', 'documentos', 'controles', 'conexiones', 'agente', 'permisos', 'aprendio', 'trabaja',
+    ])
+    const home = view.container.querySelector('[data-space-sections="nine"]')
+    expect(home).not.toBeNull()
+    expect([...(home?.querySelectorAll('button') ?? [])].filter(button => button.className.includes('primary'))).toHaveLength(0)
+
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
+    expect(await view.findByRole('heading', { name: /Configure · Marluvas/u })).toBeTruthy()
+    expect(view.container.querySelector('[data-space-section="permisos"]')).toBeNull()
+  })
+
   it('renders real workspace rows from the host view and opens a new session from Conversar', async () => {
     const { runtime, overview, startSession, surface, view } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
@@ -996,6 +1026,7 @@ describe('faberloom surface', () => {
     const { runtime, view } = await bench({ ok: true, value: overview })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     // The card names the Space's gap instead of listing every catalog agent.
     expect(await view.findByText('This Space declares no responsible agent')).toBeTruthy()
@@ -1008,6 +1039,7 @@ describe('faberloom surface', () => {
     const { runtime, view } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const head = await view.findByText(/Needs your attention/u)
     expect(head.textContent).toBe('Needs your attention · 4')
@@ -1029,6 +1061,7 @@ describe('faberloom surface', () => {
     const { runtime, view } = await bench({ ok: true, value: overview })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const section = view.container.ownerDocument.getElementById('avisos') as HTMLElement
     const cards = section.querySelectorAll('[data-severity]')
@@ -1067,6 +1100,7 @@ describe('faberloom surface', () => {
     } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
     fireEvent.click(await view.findByText('Marluvas OC 700'))
 
     // The reader, not the old plain-text block: sender, attachment and body frame.
@@ -1087,6 +1121,7 @@ describe('faberloom surface', () => {
     } as never)
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     await waitFor(() => { expect(spaceAutonomy).toHaveBeenCalledWith('space-1') })
     expect(await view.findByText('Supervised · Proformas')).toBeTruthy()
@@ -1117,6 +1152,30 @@ describe('faberloom surface', () => {
     expect(await view.findByText('hola desde el espacio')).toBeTruthy()
   })
 
+  it('archives a Space document from its row menu instead of deleting it', async () => {
+    const { runtime, spaceTree, archiveSpaceEntries, view } = await bench()
+    spaceTree.mockResolvedValue({
+      ok: true,
+      value: {
+        root: '/work/marluvas',
+        entries: [{
+          name: 'AGENTS.md', path: 'AGENTS.md', kind: 'file', bytes: 21,
+          modifiedAt: '2026-11-26T10:00:00.000Z', createdAt: '2026-11-26T09:00:00.000Z',
+        }],
+      },
+    } as never)
+
+    act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
+    fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    const section = view.container.ownerDocument.getElementById('documentos') as HTMLElement
+    fireEvent.click(await within(section).findByLabelText('More actions: AGENTS.md'))
+    fireEvent.click(await within(section).findByRole('button', { name: 'Archive (recoverable)' }))
+    const confirms = await view.findAllByRole('button', { name: 'Archive (recoverable)' })
+    fireEvent.click(confirms[confirms.length - 1] as HTMLButtonElement)
+
+    await waitFor(() => { expect(archiveSpaceEntries).toHaveBeenCalledWith('space-1', ['AGENTS.md']) })
+  })
+
   it('pages the routine table five rows at a time', async () => {
     const routines = Array.from({ length: 6 }, (_, index) => ({
       id: `routine-${index + 1}`, name: `Routine ${index + 1}`, status: 'active', spaceId: 'space-1',
@@ -1124,6 +1183,7 @@ describe('faberloom surface', () => {
     const { runtime, view } = await bench({ ok: true, value: { ...OVERVIEW, routines } })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const section = view.container.ownerDocument.getElementById('rutinas') as HTMLElement
     const table = within(section)
@@ -1143,6 +1203,7 @@ describe('faberloom surface', () => {
     const { runtime, view, setAgentPermission } = await bench({ ok: true, value: OVERVIEW }, { ok: true, value: detail })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const card = view.container.ownerDocument.getElementById('permisos') as HTMLElement
     fireEvent.click(await within(card).findByRole('button', { name: 'Supervised' }))
@@ -1163,6 +1224,7 @@ describe('faberloom surface', () => {
     const { runtime, view, setAgentPermission } = await bench({ ok: true, value: OVERVIEW }, { ok: true, value: detail })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const section = view.container.ownerDocument.getElementById('agentes') as HTMLElement
     const row = (await within(section).findByText('Proformas')).closest('tr') as HTMLElement
@@ -1181,6 +1243,7 @@ describe('faberloom surface', () => {
     })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     fireEvent.change(await view.findByPlaceholderText('Search something written in a session'), { target: { value: 'flete' } })
     fireEvent.click(view.getByRole('button', { name: 'Search' }))
@@ -1204,6 +1267,7 @@ describe('faberloom surface', () => {
     })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const checkbox = await view.findByRole('checkbox', { name: /Tecmater/u })
     expect((checkbox as HTMLInputElement).checked).toBe(false)
@@ -1228,6 +1292,7 @@ describe('faberloom surface', () => {
     unlinkSpace.mockResolvedValue({ ok: true, value: [] })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const checkbox = await view.findByRole('checkbox', { name: /Tecmater/u })
     expect((checkbox as HTMLInputElement).checked).toBe(true)
@@ -1243,6 +1308,7 @@ describe('faberloom surface', () => {
     workflowOverview.mockResolvedValue({ ok: true, value: [flow] })
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const section = view.container.ownerDocument.getElementById('workflows') as HTMLElement
     fireEvent.click(await within(section).findByRole('button', { name: 'Edit' }))
@@ -1259,6 +1325,7 @@ describe('faberloom surface', () => {
     )
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const section = view.container.ownerDocument.getElementById('agentes') as HTMLElement
     const row = (await within(section).findByText('mwt-admin')).closest('tr') as HTMLElement
@@ -1277,6 +1344,7 @@ describe('faberloom surface', () => {
     )
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const section = view.container.ownerDocument.getElementById('agentes') as HTMLElement
     const cards = section.querySelectorAll('article')
@@ -1291,6 +1359,7 @@ describe('faberloom surface', () => {
     const { runtime, view, remember } = await bench()
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     fireEvent.change(await view.findByPlaceholderText('Write something the agent must remember'), {
       target: { value: 'Usar DDP' },
@@ -1309,6 +1378,7 @@ describe('faberloom surface', () => {
     )
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     fireEvent.click(await view.findByRole('button', { name: 'View the full memory: OC 505433' }))
     expect(await view.findByText(/^Correo «OC 505433»/u)).toBeTruthy()
@@ -1325,6 +1395,7 @@ describe('faberloom surface', () => {
     const { runtime, view } = await bench({ ok: true, value: OVERVIEW }, undefined, {}, entries)
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     fireEvent.click(await view.findByRole('button', { name: 'Marluvas' }))
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
 
     const section = view.container.ownerDocument.getElementById('memoria') as HTMLElement
     expect(await within(section).findAllByRole('button', { name: /^View the full memory:/u })).toHaveLength(5)
@@ -1337,6 +1408,7 @@ describe('faberloom surface', () => {
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     const rows = await view.findAllByRole('row')
     fireEvent.click(rows[1] as HTMLTableRowElement)
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
     // The file toolbar also carries a Delete control; the last one is the
     // Space's own action at the end of the configuration card.
     const actions = await view.findAllByRole('button', { name: 'Delete' })
@@ -2748,6 +2820,7 @@ describe('faberloom surface', () => {
     act(() => { runtime.panelInfo.set({ activePanelId: SPACES }) })
     const rows = await view.findAllByRole('row')
     fireEvent.click(rows[1] as HTMLTableRowElement)
+    fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
     fireEvent.change(await view.findByRole('combobox', { name: 'Agent' }), { target: { value: 'agent-1' } })
     fireEvent.click(await view.findByRole('button', { name: 'Save' }))
     await waitFor(() => { expect(saveSpace).toHaveBeenCalledWith('space-1', expect.objectContaining({ agentId: 'agent-1' })) })

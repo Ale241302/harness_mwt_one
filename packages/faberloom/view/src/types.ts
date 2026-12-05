@@ -1293,6 +1293,54 @@ export interface FaberLoomHarnessProjection {
 }
 
 /** One Space with its full editable configuration. */
+/** One saved routine draft projected to the Remote boundary without the engine definition. */
+export interface FaberLoomRoutineDraftRow {
+  /** Name the activated version would carry. */
+  readonly name: string
+  /** Version the running routine had when the draft was saved. */
+  readonly baseVersion: number
+  /** Hash of the proposed definition. */
+  readonly hash: string
+  /** What the draft is for. */
+  readonly intent: string
+  /** Declared trigger kind. */
+  readonly triggerKind: string
+  /** Declared trigger match, or null. */
+  readonly triggerMatch: string | null
+  /** Declared steps. */
+  readonly steps: readonly FaberLoomRoutineStepRow[]
+  /** Expected result. */
+  readonly expectedResult: string
+  /** Declared permissions. */
+  readonly permissions: readonly string[]
+  /** Failure policy. */
+  readonly failurePolicy: string
+  /** ISO-8601 instant the current draft was saved. */
+  readonly createdAt: string
+  /** ISO-8601 instant of the last edit of the draft. */
+  readonly updatedAt: string
+}
+
+/** One draft simulation projected to the Remote boundary without engine internals. */
+export interface FaberLoomRoutineDraftTestRow {
+  /** Routine tested. */
+  readonly routineId: string
+  /** Hash of the tested draft. */
+  readonly hash: string
+  /** One result per case. */
+  readonly cases: readonly {
+    /** What the draft would do. */
+    readonly proposed: {
+      /** `simulated` or `waiting`. */
+      readonly status: string
+      /** One entry per reached step. */
+      readonly steps: readonly { readonly stepId: string; readonly status: string; readonly wouldEffect: boolean }[]
+    }
+    /** Latest comparable real run, or null. */
+    readonly actual: { readonly status: string; readonly routineVersion: number } | null
+  }[]
+}
+
 export interface FaberLoomSpaceDetail {
   /** Space id. */
   readonly id: string
@@ -3720,14 +3768,17 @@ export interface FaberLoomTaskEntryResult {
 export type FaberLoomExperienceAnswer = import('@deepseek-ai/dsh-faberloom-learning').ExperienceAnswer
 
 /** Where one E1 control went: the panel anchor a reader opens to see it. */
-export type DondeQuedoAnchor = 'settings' | 'permissions' | 'spaces' | 'routines' | 'board'
+export type DondeQuedoAnchor = 'settings' | 'permissions' | 'spaces' | 'routines' | 'board' | 'mail' | 'files' | 'ctrlK' | 'menu'
 
-/** One row of «¿Dónde quedó?»: what E1 changed and where the control lives now. */
+/** The control inventory revision that changed a row. */
+export type DondeQuedoWave = 'W1.1' | 'W1.2' | 'W1.3' | 'W1.4a' | 'W1.4b' | 'W1.5' | 'W1.6' | 'W1.7' | 'V1'
+
+/** One row of «¿Dónde quedó?»: what changed and where the control lives now. */
 export interface DondeQuedoRow {
   /** Stable row id. */
   readonly id: string
-  /** E1 wave that changed the control. */
-  readonly wave: 'W1.1' | 'W1.2' | 'W1.3' | 'W1.4a' | 'W1.4b' | 'W1.5' | 'W1.6' | 'W1.7'
+  /** Wave or inventory revision that changed the control. */
+  readonly wave: DondeQuedoWave
   /** The control or door the person knew. */
   readonly control: string
   /** What happened before the wave. */
@@ -3736,13 +3787,18 @@ export interface DondeQuedoRow {
   readonly now: string
   /** One line explaining the change. */
   readonly happened: string
-  /** Where to open the control now; `settings` is this table. */
-  readonly anchor: {
+  /**
+   * Where to open the control now; `settings` is this table. A row that has no
+   * single destination carries {@link reason} instead, so no cell ships empty.
+   */
+  readonly anchor?: {
     /** Panel the anchor opens. */
     readonly kind: DondeQuedoAnchor
     /** Text the panel shows for the anchor. */
     readonly label: string
   }
+  /** Why a row has no anchor: removed, hidden, folded into a menu, or Ctrl+K. */
+  readonly reason?: string
 }
 
 /**

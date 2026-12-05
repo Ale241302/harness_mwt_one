@@ -110,6 +110,16 @@ export const routineRecord = z.object({
   status: z.union([z.literal('draft'), z.literal('active'), z.literal('paused')]),
   version: z.number(),
   definition: definitionRecord,
+  // The edit an active routine holds without replacing the version that runs.
+  // Defaulted so routines written before drafts existed keep loading.
+  draft: z.object({
+    name: z.string(),
+    definition: definitionRecord,
+    baseVersion: z.number(),
+    hash: z.string(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  }).nullable().default(null),
   // The Space the routine belongs to, or null for the personal scope. A routine
   // publishes only into the Space it names, so a personal one stays unshared.
   // Defaulted so routines written before the field keep loading as personal.
@@ -137,7 +147,7 @@ export const routineVersionRecord = z.object({
 const stepStateRecord = z.object({
   status: z.union([
     z.literal('pending'), z.literal('running'), z.literal('waiting'), z.literal('completed'), z.literal('failed'),
-    z.literal('skipped'),
+    z.literal('skipped'), z.literal('simulated'),
   ]),
   result: z.unknown(),
   reason: z.string().nullable(),
@@ -187,6 +197,9 @@ export const executionRecord = z.object({
    */
   deadlineAt: z.string().nullable().default(null),
   reason: z.string().nullable(),
+  // Whether this run is an observation that simulates effects and never counts
+  // as an execution at its version. Defaulted for rows written before shadows.
+  shadow: z.boolean().default(false),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

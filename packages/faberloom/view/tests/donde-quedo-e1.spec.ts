@@ -7,7 +7,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { FaberLoomViewService } from '../src/index.ts'
-import { DONDE_QUEDO_ANCHORS, E1_WHERE_IT_WENT, assertDondeQuedo, dondeQuedoProblems } from '../src/donde-quedo.ts'
+import { DONDE_QUEDO_ANCHORS, E1_WHERE_IT_WENT, WHERE_IT_WENT, assertDondeQuedo, dondeQuedoProblems } from '../src/donde-quedo.ts'
+import type { DondeQuedoRow } from '../src/types.ts'
+import { V1_WHERE_IT_WENT } from '../src/donde-quedo-v1.ts'
 
 const OWNER = 'alvaro@muitowork.com'
 
@@ -35,19 +37,32 @@ describe('W1.7 ¿Dónde quedó?', () => {
   })
 
   it('keeps only the known panels as anchors', () => {
-    expect(DONDE_QUEDO_ANCHORS).toEqual(['settings', 'permissions', 'spaces', 'routines', 'board'])
-    for (const row of E1_WHERE_IT_WENT) expect(DONDE_QUEDO_ANCHORS).toContain(row.anchor.kind)
+    expect(DONDE_QUEDO_ANCHORS).toEqual([
+      'settings', 'permissions', 'spaces', 'routines', 'board', 'mail', 'files', 'ctrlK', 'menu',
+    ])
+    for (const row of WHERE_IT_WENT) {
+      if (row.anchor !== undefined) expect(DONDE_QUEDO_ANCHORS).toContain(row.anchor.kind)
+    }
+  })
+
+  it('includes the full 239-row V1 inventory with an anchor or a reason', () => {
+    expect(V1_WHERE_IT_WENT).toHaveLength(239)
+    expect(WHERE_IT_WENT).toHaveLength(E1_WHERE_IT_WENT.length + 239)
+    expect(dondeQuedoProblems(WHERE_IT_WENT)).toEqual([])
+    for (const row of V1_WHERE_IT_WENT) {
+      expect(row.anchor !== undefined || (row.reason ?? '').trim().length > 0).toBe(true)
+    }
   })
 
   it('points Automático at the Permisos section, where the autonomy levels live', () => {
     const row = E1_WHERE_IT_WENT.find(candidate => candidate.id === 'w1.3-automatico')
-    expect(row?.anchor.kind).toBe('permissions')
+    expect(row?.anchor?.kind).toBe('permissions')
   })
 
   it('points the pause of a flow at its routine and declares the pending unification', () => {
     const row = E1_WHERE_IT_WENT.find(candidate => candidate.id === 'w1.7-pausar-flujo')
     expect(row).toBeDefined()
-    expect(row?.anchor.kind).toBe('routines')
+    expect(row?.anchor?.kind).toBe('routines')
     expect(row?.now.toLowerCase()).toContain('pendiente')
     expect(row?.happened.toLowerCase()).toContain('todavía')
   })
@@ -64,12 +79,12 @@ describe('W1.7 ¿Dónde quedó?', () => {
     const repeated = [...E1_WHERE_IT_WENT, E1_WHERE_IT_WENT[0] as (typeof E1_WHERE_IT_WENT)[number]]
     expect(dondeQuedoProblems(repeated)).not.toEqual([])
 
-    const unknown = E1_WHERE_IT_WENT.map(row => row.id === 'w1.2-pausa'
+    const unknown: readonly DondeQuedoRow[] = E1_WHERE_IT_WENT.map(row => row.id === 'w1.2-pausa'
       ? { ...row, anchor: { kind: 'mesa' as never, label: 'x' } }
       : row)
     expect(dondeQuedoProblems(unknown)).not.toEqual([])
 
-    const noLabel = E1_WHERE_IT_WENT.map(row => row.id === 'w1.2-pausa'
+    const noLabel: readonly DondeQuedoRow[] = E1_WHERE_IT_WENT.map(row => row.id === 'w1.2-pausa' && row.anchor !== undefined
       ? { ...row, anchor: { ...row.anchor, label: ' ' } }
       : row)
     expect(dondeQuedoProblems(noLabel)).not.toEqual([])
@@ -79,7 +94,7 @@ describe('W1.7 ¿Dónde quedó?', () => {
     const missing = E1_WHERE_IT_WENT.filter(row => row.id !== 'w1.7-pausar-flujo')
     expect(dondeQuedoProblems(missing)).toContain('missing w1.7-pausar-flujo')
 
-    const wrong = E1_WHERE_IT_WENT.map(row => row.id === 'w1.7-pausar-flujo'
+    const wrong: readonly DondeQuedoRow[] = E1_WHERE_IT_WENT.map(row => row.id === 'w1.7-pausar-flujo' && row.anchor !== undefined
       ? { ...row, anchor: { ...row.anchor, kind: 'board' as const } }
       : row)
     expect(dondeQuedoProblems(wrong)).toContain('w1.7-pausar-flujo: its anchor must open the routine')
@@ -92,13 +107,14 @@ describe('W1.7 ¿Dónde quedó?', () => {
   })
 
   it('does not leave a removed control without a destination', () => {
-    for (const row of E1_WHERE_IT_WENT) {
-      expect(row.anchor.label.trim().length).toBeGreaterThan(0)
+    for (const row of WHERE_IT_WENT) {
+      if (row.anchor !== undefined) expect(row.anchor.label.trim().length).toBeGreaterThan(0)
+      else expect((row.reason ?? '').trim().length).toBeGreaterThan(0)
       expect(row.happened.trim().length).toBeGreaterThan(0)
     }
   })
 
   it('serves the same inventory through the remote', async () => {
-    expect(await view().boardWhereItWent()).toEqual(E1_WHERE_IT_WENT)
+    expect(await view().boardWhereItWent()).toEqual(WHERE_IT_WENT)
   })
 })

@@ -39,16 +39,34 @@ describe('W1.8 propose gate', () => {
     expect(proposal.spaceId).toBeNull()
     expect(proposal.suggestedAgents).toEqual([{ id: 'agent-1', name: 'Compras' }])
     expect(proposal.suggestedSteps.length).toBeGreaterThan(0)
-    expect(proposal.blocked).toEqual([
-      expect.objectContaining({ id: 'convertir-en-rutina', reason: expect.stringContaining('bloqueado') }),
-    ])
+    expect(proposal.blocked).toEqual([])
   })
 
   it('refuses an empty request instead of proposing a blank piece', async () => {
     await expect(view().proposeWork('   ')).rejects.toThrow('describe the work first')
   })
 
-  it('shows the Convertir-in-routine block instead of hiding it', async () => {
-    await expect(view().createRoutineFromWork('texto', 'Rutina')).rejects.toThrow('bloqueado hasta E5')
+  it('converts the work into an inactive draft and never activates it', async () => {
+    const createRoutine = vi.fn(async () => ({ id: 'routine-1', name: 'Rutina' }))
+    const activateRoutine = vi.fn(async () => ({ id: 'routine-1', name: 'Rutina', version: 1 }))
+    const ctx = {
+      faberloomAgents: { listAgents: vi.fn(async () => []) },
+      faberloomRoutines: { createRoutine, activateRoutine },
+      provide: () => {},
+      reflect: { provide: () => {} },
+      effect: (run: () => unknown) => { run(); return () => {} },
+      on: () => () => {},
+      logger: { warn: () => {}, info: () => {} },
+      get: () => undefined,
+    } as unknown as Context
+    const service = new FaberLoomViewService(ctx, { ownerId: OWNER, role: 'admin', readOnly: false })
+    vi.spyOn(service, 'overview').mockResolvedValue({} as never)
+
+    await service.createRoutineFromWork('Preparar la proforma', 'Pedido a proforma')
+
+    expect(createRoutine).toHaveBeenCalledOnce()
+    expect(activateRoutine).not.toHaveBeenCalled()
+    const [firstCall] = createRoutine.mock.calls as unknown as readonly (readonly unknown[])[]
+    expect(firstCall?.[1]).toMatchObject({ name: 'Pedido a proforma' })
   })
 })

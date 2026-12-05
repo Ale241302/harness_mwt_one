@@ -187,10 +187,11 @@ function registerSurface(ctx: ClientContext): void {
   }
 
   /** Run one write and publish its fresh overview; a failure carries its message. */
-  const write = (run: () => Promise<OverviewResult>): void => {
-    if (actions === undefined) return
+  const write = (run: () => Promise<OverviewResult>): Promise<OverviewResult> => {
+    if (actions === undefined) return run()
     const bound = actions
-    void run()
+    const pending = run()
+    void pending
       .then((result) => {
         if (result.ok) {
           latestOverview = result.value
@@ -198,6 +199,7 @@ function registerSurface(ctx: ClientContext): void {
         } else bound.setError(result.error.message)
       })
       .catch(() => { bound.setError('write failed') })
+    return pending
   }
 
   /**
@@ -467,6 +469,9 @@ function registerSurface(ctx: ClientContext): void {
       },
       openEmail: () => {
         ctx.layout.selectPanel('faberloom-email' as never)
+      },
+      openFiles: () => {
+        ctx.layout.selectPanel('faberloom-files' as never)
       },
       openWorkflow: (workflowId, spaceId) => {
         bound.openWorkflow({ workflowId, spaceId })
@@ -781,7 +786,7 @@ function registerSurface(ctx: ClientContext): void {
       boardSignatureIssue: input => viewRemote().boardSignatureIssue(input),
       boardSignatureRevoke: signatureId => viewRemote().boardSignatureRevoke(signatureId),
       createRoutine: (name, spaceId) => { write(() => viewRemote().createRoutine(name, name, spaceId ?? undefined)) },
-      setRoutineActive: (id, active) => { write(() => viewRemote().setRoutineActive(id, active)) },
+      setRoutineActive: (id, active) => write(() => viewRemote().setRoutineActive(id, active)),
       remember: (text, spaceId) => { write(() => viewRemote().remember(text, spaceId ?? undefined)) },
       spaceMemory: spaceId => viewRemote().spaceMemory(spaceId),
       deleteSpaceMemory: id => viewRemote().deleteSpaceMemory(id),
@@ -830,6 +835,8 @@ function registerSurface(ctx: ClientContext): void {
       spaceTree: spaceId => viewRemote().spaceTree(spaceId),
       renameSpaceEntry: (spaceId, path, name) => viewRemote().renameSpaceEntry(spaceId, path, name),
       deleteSpaceEntries: (spaceId, paths) => viewRemote().deleteSpaceEntries(spaceId, paths),
+      archiveSpaceEntries: (spaceId, paths) => viewRemote().archiveSpaceEntries(spaceId, paths),
+      restoreSpaceEntries: (spaceId, archiveId, paths) => viewRemote().restoreSpaceEntries(spaceId, archiveId, paths),
       moveSpaceEntry: (spaceId, path, targetSpaceId, targetDir) => (
         viewRemote().moveSpaceEntry(spaceId, path, targetSpaceId, targetDir ?? '')
       ),
@@ -939,6 +946,9 @@ function registerSurface(ctx: ClientContext): void {
         write(() => run)
         return run
       },
+      routineDraft: id => viewRemote().routineDraft(id),
+      testRoutineDraft: id => viewRemote().testRoutineDraft(id),
+      discardRoutineDraft: id => viewRemote().discardRoutineDraft(id),
       removeRoutine: (id) => {
         const run = viewRemote().removeRoutine(id)
         write(() => run)

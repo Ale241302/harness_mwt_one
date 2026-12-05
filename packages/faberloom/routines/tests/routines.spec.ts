@@ -159,6 +159,11 @@ describe('FaberLoomRoutines', () => {
     expect(started.execution).toMatchObject({ routineVersion: 1, status: 'waiting' })
 
     await routines.updateRoutine(OWNER, routine.id, { name: 'r2', definition: definition([{ id: 's1', instruction: 'x', handler: 'step' }, { id: 's2', instruction: 'wait', handler: 'step', dependsOn: ['s1'], waitFor: 'reply' }, { id: 's3', instruction: 'extra', handler: 'step', dependsOn: ['s2'] }]) })
+    // Editing an active routine holds the change as a draft; activating it
+    // creates the next version without touching the run that started on v1.
+    expect((await routines.getRoutine(routine.id)).version).toBe(1)
+    await routines.activateRoutine(OWNER, routine.id)
+    expect((await routines.getRoutine(routine.id)).version).toBe(2)
     expect((await routines.getExecution(started.execution.id)).routineVersion).toBe(1)
 
     const plan = await routines.previewMigration(started.execution.id, 2)
