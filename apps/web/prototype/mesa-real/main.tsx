@@ -119,7 +119,7 @@ const base: Record<string, unknown> = {
   // open a horizontal scrollbar in the popover.
   boardAccounts: ok([
     'eguisa',
-    'Importaciones y Compras S. de R.L. (IMPORCOMP) · Honduras',
+    'Cuenta comercial de prueba · Honduras',
     'Jorge Alejandro Casierra Casanova — alejandro@muitowork.com (comprador del pedido de tienda MWT-0028-2025)',
   ]),
   noticeBanners: ok([]),

@@ -122,7 +122,7 @@ Medido: `mesa-panel.e2e.ts` 10/10 con el escenario nuevo que comprueba que Vista
 - **Chat flotante del pedido.** El mismo botón flotante de Correo y Espacio abre la conversación flotante sembrada con lo que el tablero declara: cuenta, espacio, estado, etapa, origen, resumen, dudas y evidencia, y la instrucción de no inventar la pieza. Funciona sin espacio, se titula con el pedido, se reabre por ítem y limpia la tarjeta de correo que otra conversación hubiera dejado.
 - **La semilla llega a la sesión.** `runTaskChat` leía la sesión recién creada antes de que el binding existiera; ahora refresca la lista antes de leerla, renombra la conversación con el título del pedido y limpia la tarjeta heredada.
 
-Medido en la app real: `REAL CASE CHAT {"opened":true,"seeded":true,"staleMailCard":false}`; la conversación abre con “Cuenta: IMPORTACIONES Y COMPRAS S DE RL · Espacio: Sin espacio · Estado: Tu criterio · prioridad: Alta · Vence: 2025-08-08 · Monto: 60.073,00 USD · Etapa actual: Decisión registrada”. `mesa-panel.e2e.ts` 10/10; `ui-faberloom/tests` 557/557; el contraste no cambia (solo el logotipo y los dos controles deshabilitados del Espacio).
+Medido en la app real: `REAL CASE CHAT {"opened":true,"seeded":true,"staleMailCard":false}`; la conversación abre con la cuenta, el espacio, el estado, la etapa y el resumen que el tablero declara —los valores concretos del pedido no se copian a este documento— y con la instrucción de no inventar la pieza. `mesa-panel.e2e.ts` 10/10; `ui-faberloom/tests` 557/557; el contraste no cambia (solo el logotipo y los dos controles deshabilitados del Espacio).
 
 ## Décima iteración: el verbo y la pantalla correcta
 

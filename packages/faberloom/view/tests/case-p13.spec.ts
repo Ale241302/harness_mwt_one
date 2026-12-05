@@ -344,14 +344,14 @@ describe('references', () => {
       { id: 'expediente', value: 'Expediente 7412-2026' },
       { id: 'pf', value: 'PF 7512-2026 v2' },
       { id: 'oc', value: 'OC 900412' },
-      { id: 'sap', value: 'SAP 208300' },
+      { id: 'sap', value: 'SAP 900123' },
     ]
     const declared = await harness({ item: boardItem({ content }) }).view.caseP13(ITEM_ID)
     expect(declared?.header.references.map(row => row.value)).toEqual([
       'Expediente 7412-2026',
       'PF 7512-2026 v2',
       'OC 900412',
-      'SAP 208300',
+      'SAP 900123',
     ])
 
     const derivedItem = boardItem({

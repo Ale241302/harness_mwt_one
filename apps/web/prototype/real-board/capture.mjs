@@ -13,7 +13,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
-const OUT = fileURLToPath(new URL('../../../../docs/scratch/faberloom-daily-work/evidence/W3/captures', import.meta.url))
+// Captures carry real client data: they stay in the gitignored .artifacts tree.
+const OUT = fileURLToPath(new URL('../../../../.artifacts/real-board/', import.meta.url))
 mkdirSync(OUT, { recursive: true })
 
 const user = process.env.FABERLOOM_USER?.trim()

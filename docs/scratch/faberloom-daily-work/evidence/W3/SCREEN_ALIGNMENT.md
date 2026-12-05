@@ -6,7 +6,7 @@
 
 ## Cómo se midió
 
-`apps/web/prototype/real-board/capture.mjs` inicia sesión con la cuenta del operador (credenciales por entorno, nunca en el archivo), recorre las pantallas en la app real, mide carga, contraste WCAG, zoom al 200 % y el ancho de 390 px, y deja las capturas en `captures/real-board-*.png`.
+`apps/web/prototype/real-board/capture.mjs` inicia sesión con la cuenta del operador (credenciales por entorno, nunca en el archivo), recorre las pantallas en la app real, mide carga, contraste WCAG, zoom al 200 % y el ancho de 390 px, y deja las capturas en `.artifacts/real-board/` (ignorado por git: llevan datos reales de clientes).
 
 ## Estado por pantalla
 
@@ -30,7 +30,7 @@ No existe como pantalla. La configuración vive en el diálogo Ajustes del shell
 
 ### Ctrl+K · V3_06
 
-Cumple el brief: diálogo de 760 px sobre la Mesa atenuada, campo con icono y “Esc”, resultados agrupados por tipo con etiqueta en mayúsculas, fila bloqueada con candado, chip y motivo, y pie “↑↓ moverse · Enter abrir · Lleva al control; nunca ejecuta por su cuenta”. La captura `real-board-ctrlk.png` lo muestra sobre los datos reales.
+Cumple el brief: diálogo de 760 px sobre la Mesa atenuada, campo con icono y “Esc”, resultados agrupados por tipo con etiqueta en mayúsculas, fila bloqueada con candado, chip y motivo, y pie “↑↓ moverse · Enter abrir · Lleva al control; nunca ejecuta por su cuenta”. La captura local `real-board-ctrlk.png` lo muestra sobre los datos reales.
 
 ### Avisos · V3_09
 

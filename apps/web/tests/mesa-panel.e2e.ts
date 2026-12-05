@@ -21,7 +21,7 @@ const OVERLAY = fileURLToPath(new URL('./mesa-panel.overlay.yml', import.meta.ur
 const BUNDLE = fileURLToPath(new URL('../../../packages/bundle/faberloom-app/package.json', import.meta.url))
 const CAPTURES = fileURLToPath(new URL('../../../docs/scratch/faberloom-daily-work/evidence/W3/captures/', import.meta.url))
 const TITLE = 'PF 9001-2026 - Cuenta Demo'
-const LONG_ACCOUNT = 'Importaciones y Compras S. de R.L. (IMPORCOMP) - Honduras - cuenta con nombre largo'
+const LONG_ACCOUNT = 'Distribuidora de Cuentas Largas S.A. - Honduras - cuenta con nombre largo'
 
 /**
  * Mount the confirmation controls a deployment supplies. Without them the board
