@@ -1,0 +1,54 @@
+{
+  "runId": "e5-2026-12-05",
+  "date": "2026-12-05T00:00:00.000Z",
+  "head": "f6c829b681624c6f7ba289bfc8a9a348652e3af7",
+  "wave": "E5",
+  "platform": "win32",
+  "node": "22.22.2",
+  "pnpm": "11.7.0",
+  "commands": [
+    {
+      "argv": ["corepack", "pnpm", "exec", "vitest", "run", "packages/client/ui-faberloom/tests"],
+      "cwd": ".",
+      "exitCode": 0,
+      "counts": { "files": 46, "passed": 583, "failed": 0, "skipped": 0 }
+    },
+    {
+      "argv": ["corepack", "pnpm", "exec", "vitest", "run", "packages/client/ui-faberloom/tests", "packages/faberloom/view/tests", "packages/faberloom/routines/tests", "packages/faberloom/execution/tests/liveness.spec.ts", "packages/faberloom/execution/tests/dispatcher.spec.ts", "packages/faberloom/workflows/tests", "packages/faberloom/harness-projection/tests"],
+      "cwd": ".",
+      "exitCode": 0,
+      "counts": { "files": 120, "passed": 1323, "failed": 0, "skipped": 3 }
+    },
+    {
+      "argv": ["corepack", "pnpm", "exec", "vitest", "run", "--config", "vitest.web.config.ts", "apps/web/tests/mesa-panel.e2e.ts"],
+      "env": { "DSH_SNAPSHOT": "replay" },
+      "cwd": ".",
+      "exitCode": 0,
+      "counts": { "files": 1, "passed": 11, "failed": 0 }
+    },
+    {
+      "argv": ["corepack", "pnpm", "exec", "tsc", "-b", "tsconfig.host.json"],
+      "cwd": ".",
+      "exitCode": 0
+    },
+    {
+      "argv": ["corepack", "pnpm", "exec", "tsc", "-b", "tsconfig.client.json"],
+      "cwd": ".",
+      "exitCode": 0
+    },
+    {
+      "argv": ["corepack", "pnpm", "exec", "tsx", "scripts/verify-client-ui-i18n.ts"],
+      "cwd": ".",
+      "exitCode": 0
+    },
+    {
+      "argv": ["corepack", "pnpm", "exec", "tsx", "scripts/faberloom-daily/check-v22.ts"],
+      "cwd": ".",
+      "exitCode": 0
+    }
+  ],
+  "limits": [
+    "test:gui keeps pre-existing ui-theme and ui-reference failures",
+    "verify-cordis-catalog keeps 114 pre-existing type-link violations and was not regenerated"
+  ]
+}

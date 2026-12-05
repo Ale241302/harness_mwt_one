@@ -40,9 +40,18 @@ Pruebas: `packages/faberloom/view/tests/donde-quedo-e1.spec.ts`, `packages/faber
 
 ## Medición
 
-Se completa al correr la matriz final. Los comandos y sus códigos de salida van en `run.json` y en la revisión independiente.
+Sobre `f6c829b681624c6f7ba289bfc8a9a348652e3af7`:
+
+- 120 archivos de prueba, **1323 pasan**, **3 omitidas de plataforma**, **0 fallan**; incluye `ui-faberloom`, `view`, `routines`, `execution`, `workflows` y `harness-projection`.
+- `mesa-panel.e2e.ts` **11/11**.
+- `tsc` host y cliente **0**.
+- `verify-client-ui-i18n` **0**.
+- `check-v22` **0**, E1–E5 OK, y toda prueba declarada existe.
+
+Los comandos completos están en `run.json`; los controles negativos, en `evals.md`.
 
 ## Límites
 
 - La aprobación visual del CEO sobre las nueve secciones y Configurar sigue siendo una puerta humana.
+- `verify-cordis-catalog` queda rojo por 114 tipos sin página de enlace (deuda previa); las cinco violaciones de JSDoc que este cambio agregaba se corrigieron.
 - El repo público del caso sigue pendiente de decisión de privacidad.
