@@ -2986,9 +2986,11 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
   const spaceDetailValue = detail.kind === 'ready' ? detail.value : undefined
   const executionRows = runs.kind === 'ready' ? runs.value : undefined
   /** The read line every summary card carries: source, coverage, and read date. */
-  const cardSource = (source: string, coverage: string): ReactNode => (
+  const cardSource = (source: string, coverage: string, date: string, error?: string | null): ReactNode => (
     <div className={styles.tableroWhy} data-card-source>
-      {t('spaces.home.cardSource', { source, coverage, date: new Date().toLocaleDateString() })}
+      {error === undefined || error === null
+        ? t('spaces.home.cardSource', { source, coverage, date })
+        : t('spaces.home.cardUnavailable', { reason: error })}
     </div>
   )
 
@@ -3088,7 +3090,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       })}
                     </div>
                   )}
-                {cardSource('rutinas', `${String(scopedRoutines.length)}`)}
+                {cardSource(t('spaces.home.routinesTitle'), `${String(scopedRoutines.length)}`, t('spaces.home.cardNoDate'))}
               </section>
 
               <section id="contexto" className={styles.tableroCard} data-space-section="contexto">
@@ -3115,7 +3117,12 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       ))}
                     </div>
                   )}
-                {cardSource('contexto', `${String(spaceDetailValue?.contextKeys.length ?? 0)}`)}
+                {cardSource(
+                  t('spaces.home.contextCardTitle'),
+                  `${String(spaceDetailValue?.contextKeys.length ?? 0)}`,
+                  t('spaces.home.cardNoDate'),
+                  detail.kind === 'error' ? detail.message : null,
+                )}
               </section>
 
               <section id="documentos" className={styles.tableroCard} data-space-section="documentos">
@@ -3134,6 +3141,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   <span className={styles.tableroSub}>{t('spaces.home.filesAvailable')}</span>
                   <SearchBox value={fileQuery} onChange={setFileQuery} placeholder={t('panel.files.search')} label={t('panel.files.search')} />
                 </div>
+                {filesError === null ? null : <StateBlock kind="error" title={t('panel.files.loadError')} text={filesError} />}
                 {filePageRows.length === 0
                   ? <p className={styles.tableroSub}>{files.length === 0 ? t('spaces.home.noFiles') : t('panel.files.searchEmpty')}</p>
                   : (
@@ -3167,7 +3175,12 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   )}
                 <TablePager page={filePage} pages={filePages} onChange={setFilePage}
                   previous={t('spaces.home.previous')} next={t('spaces.home.next')} of={t('spaces.home.docsLabel')} />
-                {cardSource('documentos', `${String(files.length)}`)}
+                {cardSource(
+                  t('spaces.home.docsCardTitle'),
+                  `${String(files.length)}`,
+                  files[0] === undefined ? t('spaces.home.cardNoDate') : new Date(files[0].modifiedAt).toLocaleDateString(),
+                  filesError,
+                )}
               </section>
 
               <section id="controles" className={styles.tableroCard} data-space-section="controles">
@@ -3192,7 +3205,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       </div>
                     </div>
                   ))}
-                {cardSource('controles', `${String(controlChecks.length)}`)}
+                {cardSource(t('spaces.home.controlsTitle'), `${String(controlChecks.length)}`, t('spaces.home.cardNoDate'))}
               </section>
 
               <section id="conexiones" className={styles.tableroCard} data-space-section="conexiones">
@@ -3214,7 +3227,11 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       ))}
                     </div>
                   )}
-                {cardSource('conexiones', `${String(links.length)}`)}
+                {cardSource(
+                  t('spaces.home.linksTitle'),
+                  `${String(links.length)}`,
+                  links[0] === undefined ? t('spaces.home.cardNoDate') : new Date(links[0].createdAt).toLocaleDateString(),
+                )}
               </section>
 
               <section id="agentes" className={styles.tableroCard} data-space-section="agente">
@@ -3233,7 +3250,7 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                   <span className={styles.tableroChip}>{agentCatalogRows.length} {t('spaces.home.agentsLabel')}</span>
                   <span className={styles.tableroChip}>{skillCatalogRows.length} {t('spaces.home.skillsLabel')}</span>
                 </div>
-                {cardSource('agentes', `${String(agentCatalogRows.length)} · ${String(skillCatalogRows.length)}`)}
+                {cardSource(t('spaces.home.catalogTitle'), `${String(agentCatalogRows.length)} · ${String(skillCatalogRows.length)}`, t('spaces.home.cardNoDate'))}
               </section>
 
               <section id="permisos" className={styles.tableroCard} data-space-section="permisos">
@@ -3249,7 +3266,12 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                 <button className={styles.tableroLinkBtn} type="button" onClick={() => { setConfigure(true) }}>
                   {t('spaces.home.openPermissions')}
                 </button>
-                {cardSource('permisos', `${String(grants.length)}`)}
+                {cardSource(
+                  t('spaces.home.permissionsTitle'),
+                  `${String(grants.length)}`,
+                  t('spaces.home.cardNoDate'),
+                  detail.kind === 'error' ? detail.message : null,
+                )}
               </section>
 
               <section id="memoria" className={styles.tableroCard} data-space-section="aprendio">
@@ -3268,7 +3290,12 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       ))}
                     </div>
                   )}
-                {cardSource('memoria', `${String(memoryRows.length)}`)}
+                {cardSource(
+                  t('spaces.home.rulesTitle'),
+                  `${String(memoryRows.length)}`,
+                  memoryRows[0] === undefined ? t('spaces.home.cardNoDate') : new Date(memoryRows[0].createdAt).toLocaleDateString(),
+                  memory.kind === 'error' ? memory.message : null,
+                )}
               </section>
 
               <section id="proceso" className={styles.tableroCard} data-space-section="trabaja">
@@ -3338,7 +3365,11 @@ function SpaceHome({ spaceId, onBack, onOpenSpace, ...props }: SpaceHomeProps) {
                       </div>
                     )
                   })()}
-                {cardSource('definición', `${String(routineDetails[featuredRoutine?.id ?? '']?.version ?? 0)}`)}
+                {cardSource(
+                  t('spaces.home.flowTitleSpace', { space: spaceTitle }),
+                  `${String(routineDetails[featuredRoutine?.id ?? '']?.version ?? 0)}`,
+                  t('spaces.home.cardNoDate'),
+                )}
               </section>
             </div>
           )}

@@ -952,7 +952,9 @@ describe('faberloom surface', () => {
     const home = view.container.querySelector('[data-space-sections="nine"]')
     expect(home).not.toBeNull()
     expect([...(home?.querySelectorAll('button') ?? [])].filter(button => button.className.includes('primary'))).toHaveLength(0)
-    expect(view.container.querySelectorAll('[data-card-source]')).toHaveLength(9)
+    const sources = [...view.container.querySelectorAll('[data-card-source]')]
+    expect(sources).toHaveLength(9)
+    expect(sources.every(source => source.textContent?.includes('Source:'))).toBe(true)
 
     fireEvent.click(await view.findByRole('button', { name: faberloomEn['spaces.home.openPermissions'] }))
     expect(await view.findByRole('heading', { name: /Configure · Marluvas/u })).toBeTruthy()
