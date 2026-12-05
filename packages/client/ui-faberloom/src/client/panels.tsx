@@ -11567,7 +11567,12 @@ function ProposalCard(props: {
                 </div>
                 <div className={styles.mesaProperties}>
                   <label className={styles.mesaProperty}>
-                    <span>{t('mesa.severity')}</span>
+                    <span className={styles.mesaPropertyLabel}>
+                      {t('mesa.severity')}
+                      {value.severitySource === null ? null : (
+                        <span className={styles.mesaHintLine}>{t(severitySourceKey(value.severitySource))}</span>
+                      )}
+                    </span>
                     <select
                       ref={severityRef}
                       value={value.severity ?? ''}
@@ -11582,9 +11587,6 @@ function ProposalCard(props: {
                       <option value="">{t('mesa.unclassified')}</option>
                       {SEVERITIES.map(severity => <option key={severity} value={severity}>{t(severityKey(severity))}</option>)}
                     </select>
-                    {value.severitySource === null ? null : (
-                      <span className={styles.mesaHintLine}>{t(severitySourceKey(value.severitySource))}</span>
-                    )}
                   </label>
                   <label className={styles.mesaProperty}>
                     <span>{t('mesa.agent')}</span>
@@ -11603,6 +11605,14 @@ function ProposalCard(props: {
                         <option key={agent.id} value={agent.id}>{agent.name}</option>
                       ))}
                     </select>
+                    {value.assignment?.status === 'assigned' && value.assignment.matches.some(match => match.origin !== null) && (
+                      <span
+                        className={styles.mesaHintLine}
+                        title={value.assignment.matches.flatMap(match => match.origin === null ? [] : [`${match.origin.by} · ${match.origin.at}`]).join(' · ')}
+                      >
+                        {t('mesa.assignedByRule')}
+                      </span>
+                    )}
                   </label>
                   <label className={styles.mesaProperty}>
                     <span>{t('mesa.assignRemember')}</span>
@@ -11613,37 +11623,6 @@ function ProposalCard(props: {
                       onChange={(event) => { setAssignRemember(event.target.checked) }}
                     />
                   </label>
-                  {assignRemember && value.accountRef !== null && (
-                    <span className={styles.mesaHintLine}>
-                      {t('mesa.assignRule', {
-                        account: value.accountRef,
-                        agent: (overview?.agents ?? []).find(agent => agent.id === value.assigneeId)?.name ?? t('mesa.agent.none'),
-                      })}
-                    </span>
-                  )}
-                  {value.assignment?.status === 'assigned' && value.assignment.matches.some(match => match.origin !== null) && (
-                    <span
-                      className={styles.mesaHintLine}
-                      title={value.assignment.matches.flatMap(match => match.origin === null ? [] : [`${match.origin.by} · ${match.origin.at}`]).join(' · ')}
-                    >
-                      {t('mesa.assignedByRule')}
-                    </span>
-                  )}
-                  <button
-                    className={styles.secondary}
-                    type="button"
-                    onClick={() => {
-                      setMessage(null)
-                      void openTaskEntry({ kind: 'item', title: value.title, ref: value.id, spaceId: value.spaceId })
-                        .then((result) => {
-                          if (!result.ok) { setMessage(result.error.message); return }
-                          setMessage(t('task.created', { title: value.title }))
-                        })
-                        .catch((cause: unknown) => { setMessage(String(cause)) })
-                    }}
-                  >
-                    {t('task.createItem')}
-                  </button>
                   <label className={styles.mesaProperty}>
                     <span>{t('mesa.space')}</span>
                     <select
@@ -11661,6 +11640,31 @@ function ProposalCard(props: {
                       ))}
                     </select>
                   </label>
+                  <div className={styles.mesaPropertyAction}>
+                    <button
+                      className={styles.secondary}
+                      type="button"
+                      onClick={() => {
+                        setMessage(null)
+                        void openTaskEntry({ kind: 'item', title: value.title, ref: value.id, spaceId: value.spaceId })
+                          .then((result) => {
+                            if (!result.ok) { setMessage(result.error.message); return }
+                            setMessage(t('task.created', { title: value.title }))
+                          })
+                          .catch((cause: unknown) => { setMessage(String(cause)) })
+                      }}
+                    >
+                      {t('task.createItem')}
+                    </button>
+                  </div>
+                  {assignRemember && value.accountRef !== null && (
+                    <span className={styles.mesaPropertyHintWide}>
+                      {t('mesa.assignRule', {
+                        account: value.accountRef,
+                        agent: (overview?.agents ?? []).find(agent => agent.id === value.assigneeId)?.name ?? t('mesa.agent.none'),
+                      })}
+                    </span>
+                  )}
                   {value.priority === undefined ? null : (
                     <div className={styles.mesaPriorityBlock}>
                       <PriorityScale
