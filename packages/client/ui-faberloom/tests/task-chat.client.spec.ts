@@ -28,7 +28,7 @@ function fakeCtx() {
     remote: { faberloomView: { boardAttachIterationChat: attach } },
     get: (name: string) => (name === 'remote.faberloomView' ? ctx.remote.faberloomView : undefined),
   } as unknown as Context
-  return { ctx, create, prompt, rename, open, selectPanel, openFloatConversation, attach, live }
+  return { ctx, create, binding, prompt, rename, open, selectPanel, openFloatConversation, attach, live }
 }
 
 beforeEach(() => { window.localStorage.clear() })
@@ -69,6 +69,13 @@ describe('runTaskChat', () => {
     expect(window.localStorage.getItem('faberloom.chat.binding.board.item-1')).toBe('session-1')
     // The card a previous mail chat left over the float does not survive here.
     expect(window.localStorage.getItem('faberloom.mail.suggestion')).toBeNull()
+  })
+
+  it('waits for the new session list before seeding the chat', async () => {
+    const { ctx, prompt, binding } = fakeCtx()
+    binding.mockReturnValueOnce(undefined).mockReturnValueOnce(undefined)
+    runTaskChat(ctx, { setError: vi.fn() }, { kind: 'board', title: 'Cobranza', detail: 'Cuenta: X' })
+    await vi.waitFor(() => { expect(prompt).toHaveBeenCalledOnce() })
   })
 
   it('names the agent the owner assigned to the task', async () => {

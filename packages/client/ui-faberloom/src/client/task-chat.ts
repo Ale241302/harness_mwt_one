@@ -195,10 +195,15 @@ export function runTaskChat(ctx: ClientContext, bound: TaskChatBound, input: Tas
     // Space still opens a global session instead of refusing the gesture.
     const sessionId = await ctx.sessions.create(input.cwd === undefined ? {} : { cwd: input.cwd })
     if (key !== undefined) writeBinding(key, sessionId)
-    // create() returns before the browser list carries the binding, so read the
-    // session only after the refresh; otherwise the seed prompt has no session
-    // to reach and the chat opens blank.
-    await ctx.sessions.refresh().catch(() => undefined)
+    // create() returns before the browser list carries the binding. The list
+    // refresh is asynchronous and can land one tick late, so keep asking for the
+    // session: a chat that opens without its seed is a chat that knows nothing.
+    let session = ctx.sessions.binding(toSessionRef(sessionId))?.session
+    for (let attempt = 0; session === undefined && attempt < 5; attempt += 1) {
+      await ctx.sessions.refresh().catch(() => undefined)
+      await new Promise(resolve => { setTimeout(resolve, 120) })
+      session = ctx.sessions.binding(toSessionRef(sessionId))?.session
+    }
     // An iteration chat is attached to the exact attempt it works, so a typed
     // field instruction is applied by the deterministic router instead of the
     // model (§9.7). A failed attach leaves an ordinary chat behind.
@@ -206,7 +211,6 @@ export function runTaskChat(ctx: ClientContext, bound: TaskChatBound, input: Tas
       await viewRemoteOf(ctx).boardAttachIterationChat(input.iteration.itemId, sessionId)
         .catch(() => undefined)
     }
-    const session = ctx.sessions.binding(sessionId)?.session
     if (session !== undefined) {
       // The float headers a conversation by its title; a task chat names the
       // task, not an opaque session id.

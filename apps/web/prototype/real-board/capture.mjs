@@ -131,7 +131,7 @@ try {
 
   // 3. Case as its own screen.
   await page.getByRole('button', { name: /^Revisar$/u }).first().click()
-  await page.waitForSelector('[data-case-frame]', { timeout: 30_000 })
+  await page.waitForSelector('[data-case-frame], [data-zone="1"]', { timeout: 30_000 })
   await page.waitForTimeout(800)
   await page.screenshot({ path: join(OUT, 'real-board-case.png'), fullPage: false })
   console.log('CONTRAST APP CASE', JSON.stringify(await page.evaluate(contrastAudit)))
@@ -142,7 +142,7 @@ try {
   // items may carry no piece content at all, which is the finding, not a failure.
   await page.waitForSelector('nav[aria-label="Cola"] ol > li', { timeout: 30_000 })
   await page.locator('nav[aria-label="Cola"] ol > li').first().locator('button').first().click()
-  const opened = await page.waitForSelector('[data-case-frame]', { timeout: 15_000 }).then(() => true).catch(() => false)
+  const opened = await page.waitForSelector('[data-case-frame]', { timeout: 4_000 }).then(() => true).catch(() => false)
   if (opened) {
     const piece = await page.evaluate(() => {
       const node = document.querySelector('[data-piece]')
@@ -297,6 +297,9 @@ try {
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
   await openPanel(page, 'Mesa de trabajo')
+  // The Mesa remembers Foco: return to the queue before asking for a card.
+  const backToQueue = page.getByRole('button', { name: /Lo mío/u })
+  if (await backToQueue.count() > 0) await backToQueue.first().click().catch(() => undefined)
   await page.waitForSelector('nav[aria-label="Cola"] ol > li', { timeout: 30_000 })
   await page.getByRole('button', { name: /^Revisar$/u }).first().click()
   await page.waitForSelector('[data-case-frame], [data-zone="1"]', { timeout: 30_000 })
