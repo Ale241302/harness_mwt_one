@@ -2,7 +2,7 @@
 
 - Entrega: E6.
 - Olas: W6.1 (pedir, aprobar, revocar y ver procedencia), W6.2 (extracto y herencia) y W6.3 (referencia viva y copia).
-- Commit medido: `08170991e0080f7227da91d575b359dc5d8edccb`.
+- Commit medido: `86fede6a775102a45ae5d0ea712f9fa6fd930adf`.
 - Fecha: 5-dic-2026.
 - Autor: sesión principal de FaberLoom con los contratos `contracts/W6.1.md`, `W6.2.md` y `W6.3.md`.
 - Agentes: `faberloom-mail` + `faberloom-ui` (W6.1), `faberloom-learning` (W6.2) y `faberloom-mail` (W6.3).
@@ -24,7 +24,7 @@
 
 ```
 corepack pnpm exec vitest run packages/faberloom/connections/tests packages/faberloom/spaces/tests packages/faberloom/view/tests/connection-flow.spec.ts packages/client/ui-faberloom/tests
-→ 69 archivos, 800 pruebas, 0 fallidas, 0 omitidas, exit 0
+→ 69 archivos, 819 pruebas, 0 fallidas, 0 omitidas, exit 0
 
 corepack pnpm exec tsc -b tsconfig.host.json
 → exit 0
@@ -42,7 +42,7 @@ corepack pnpm run verify-client-ui-i18n
 → 718 archivos usan texto desde locales, exit 0
 ```
 
-Las pruebas nuevas: 12 de flujo de conexión, 15 de entrega/referencia/copia y 11 de herencia aprobada, además de la prueba de remoto y la de la pantalla. El resto son regresiones de los paquetes tocados.
+Las pruebas nuevas: 13 de flujo de conexión, 27 de entrega/referencia/copia, 14 de herencia aprobada, 5 del remoto y 3 de la pantalla. El resto son regresiones de los paquetes tocados.
 
 ## Matriz por forma
 
@@ -76,6 +76,10 @@ Las pruebas nuevas: 12 de flujo de conexión, 15 de entrega/referencia/copia y 1
 - **T04 y T06** (consulta libre al agente del origen) siguen fuera por diseño: no hay ejecución aislada ni contrato de salida.
 - **Valores reales en producción**: el catálogo permite registrar recursos y valores, pero el producto todavía no tiene una superficie que los produzca automáticamente desde casos o documentos. Las pruebas usan fixtures sintéticos; la captura de producción muestra el flujo y su estado vacío, no una entrega con datos reales.
 - **Aprobación visual del CEO**: es la auditoría de producto de §12.2 y queda como paso externo de aceptación, igual que en E3.
+- **Cierre de caso**: no hay un hook del tablero que cierre conexiones o herencias al cerrar el caso. Toda solicitud congela una fecha dura (90 días si no se indica otra), así que nada queda indefinido; el cierre puede acortar la vigencia cuando el tablero lo publique.
+- **Una instalación de un solo dueño**: la aprobación cross-owner no es alcanzable desde la UI; el servicio resuelve el dueño del origen y falla cerrado si no puede confirmarlo. La clave del registro sigue siendo el `ownerId` del producto, límite que se documenta en el README de `connections`.
+- **N3**: sin distribuidor confirmado en el espacio destino, la proyección queda vacía y la conexión falla cerrada. No hay un caso de negocio N3 habilitado en esta entrega.
+- **`recordConnectionEvent`**: sigue siendo la primitiva de registro de W2.2 para llamadores internos de confianza; la UI y el Remote usan `requestConnection`/`decideConnection`/`revokeConnection`. Está documentado como límite.
 - **Pruebas ajenas inestables**: `mcp-server/tests/oauth.spec.ts` falla por `ECONNRESET` cuando corre junto con toda la suite y pasa aislada; `mirror/tests/sync.spec.ts` tiene una falla previa sobre enseñanzas. No son de E6.
 - **Reparación de arnés**: `mcp-server/tests/containment.spec.ts` resolvía el servicio de espacios por propiedad y el código lo lee por `ctx.get`; se alineó el doble de prueba. No cambia producto.
 

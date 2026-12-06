@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": "08170991e0080f7227da91d575b359dc5d8edccb",
+  "revision": "86fede6a775102a45ae5d0ea712f9fa6fd930adf",
   "entrega": "E6",
   "generated_from": [
     "PLAN_OLAS_v1.md §9.5 y §11",
@@ -26,10 +26,10 @@
       "entrega": "E6",
       "ola": "W6.1",
       "fuente": "CONEXIONES_ESPACIOS_acordado.md §6; W6.1",
-      "obligacion": "El pedido fija la versión, los recursos y los campos exactos; la fila descubrible del catálogo conserva empresa, distribuidor, marca y clase sin título interno",
+      "obligacion": "La fila descubrible del catálogo lleva versión, empresa, distribuidor, marca, clase y campos, sin título interno ni procedencia antes de la conexión",
       "propietario": "faberloom-mail",
-      "prueba": "packages/faberloom/connections/tests/connection-flow.spec.ts",
-      "negativo": "un pedido con una versión de recurso distinta a la del catálogo se rechaza",
+      "prueba": "packages/faberloom/connections/tests/catalog-v22.spec.ts",
+      "negativo": "un recurso de otra audiencia, sin clasificar o sin revisar no aparece en la lista, el conteo ni el JSON serializado",
       "estado": "demostrada",
       "evidencia": "docs/scratch/faberloom-daily-work/evidence/W6/CLOSE_E6.md"
     },
