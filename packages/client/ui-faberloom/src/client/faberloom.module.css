@@ -7254,7 +7254,7 @@ tr:hover .spaceOpenHint {
 .spaceConnectionsTitle {
   margin: 0 0 4px;
   color: var(--dsw-alias-label-primary);
-  font: var(--dsw-font-panel-label);
+  font: var(--dsw-font-screen-title);
 }
 
 .spaceConnectionsIntro {
@@ -7421,12 +7421,18 @@ tr:hover .spaceOpenHint {
 }
 
 .spaceConnectionsCatalogHead {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) 60px minmax(160px, 2fr);
+  gap: 8px 12px;
+  align-items: center;
+  padding: 6px 0;
   color: var(--dsw-alias-label-tertiary);
   font: var(--dsw-font-overline);
 }
 
 @media (max-width: 640px) {
-  .spaceConnectionsCatalog > li {
+  .spaceConnectionsCatalog > li,
+  .spaceConnectionsCatalogHead {
     grid-template-columns: minmax(0, 1fr);
   }
 }

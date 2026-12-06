@@ -1119,11 +1119,18 @@ export class FaberLoomSpaces extends Service {
     // One open inheritance per pair. An identical request is idempotent; a
     // different scope needs the previous one revoked instead of silently
     // reusing an approval the owner gave for another scope.
-    const scopeFingerprint = inheritanceFingerprint({ ...scope, ancestorSpaceId: parentId, descendantSpaceId: descendantId })
     for (const [, existing] of table.entries()) {
       if (existing.ancestorSpaceId !== parentId || existing.descendantSpaceId !== descendantId) continue
       if (existing.state === 'requested' || existing.state === 'approved') {
-        if (inheritanceFingerprint(existing as InheritanceRecord) === scopeFingerprint) return existing
+        // The default expiry depends on the instant, so compare the scope the
+        // caller named, not the generated date: an identical request stays
+        // idempotent; another scope needs the previous one revoked.
+        const sameScope = existing.purpose === scope.purpose
+          && existing.caseId === scope.caseId
+          && JSON.stringify([...existing.kinds].sort()) === JSON.stringify([...scope.kinds].sort())
+          && JSON.stringify([...existing.fields].sort()) === JSON.stringify([...scope.fields].sort())
+        const sameDate = input.validUntil === undefined || input.validUntil === null || input.validUntil === existing.validUntil
+        if (sameScope && sameDate) return existing
         throw new InheritanceError('INVALID_SCOPE', 'an inheritance with another scope is already open')
       }
     }

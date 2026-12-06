@@ -154,6 +154,10 @@ export function validateRequestScope(input: ConnectionRequestInput, now: string)
   if (resourceIds.length === 0) {
     throw new ConnectionFlowError('INVALID_SCOPE', 'at least one resource is required')
   }
+  // A copy is approved per element: one resource and one version.
+  if (input.form === 'copy' && resourceIds.length !== 1) {
+    throw new ConnectionFlowError('INVALID_SCOPE', 'a copy names exactly one element')
+  }
   if (resourceIds.some(id => input.resourceVersions[id] === undefined)) {
     throw new ConnectionFlowError('INVALID_SCOPE', 'every resource needs the version the request saw')
   }

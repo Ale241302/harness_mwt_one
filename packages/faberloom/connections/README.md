@@ -60,6 +60,8 @@ Independent of live requests: the service never touches a request prefix.
 - **One HTML alternative.** `sendMail` sends a UTF-8 text part plus, when the caller supplies `html`, an HTML alternative whose inline images travel as related parts. A draft's markup is sanitized by `sanitizeMailHtml` on save and again on send; without markup the alternative comes from the approved text plus the account signature, so the formatting is whatever the composer produced. `AUTH LOGIN` is the only authentication mechanism; OAuth providers are out.
 - **Remote backup destinations are not probed here.** `probe` reports that an rclone destination is checked by the backup flow instead.
 - **The egress policy is read when the service loads.** Changing `FABERLOOM_EGRESS_DENY` or `FABERLOOM_EGRESS_ALLOW` takes effect on the next restart, not on the next call.
+- **`recordConnectionEvent` is the trusted registry primitive.** It is the W2.2 write that the restore and registry tests use in process; the browser and Remote surface request, approve, and revoke through `requestConnection`, `decideConnection`, and `revokeConnection`. A new consumer must not call the primitive to mint an approval.
+- **A case close is not wired to connections yet.** Every request freezes a hard expiry (90 days when the caller omits one), so a closed case cannot extend a connection indefinitely; it can end it earlier once the board publishes the close.
 
 <a id="dev-note"></a>
 ### Dev Note

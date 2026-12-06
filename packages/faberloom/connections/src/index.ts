@@ -1718,8 +1718,10 @@ export class FaberLoomConnections extends Service {
     if (spaces?.get === undefined) return requester
     try {
       const space = await spaces.get({ id: ownerId, role: 'admin', companyId: undefined, readOnly: false }, destinationSpaceId)
-      if (space === undefined) throw new Error('missing')
-      return { ...requester, companyId: space.companyId ?? requester.companyId, distributorId: null }
+      if (space === undefined || space.companyId === undefined || space.companyId === null || space.companyId.length === 0) {
+        throw new Error('missing company')
+      }
+      return { ...requester, companyId: space.companyId, distributorId: null }
     } catch {
       throw new ConnectionFlowError('INVALID_SCOPE', 'the destination Space is not available')
     }
@@ -1780,8 +1782,12 @@ export class FaberLoomConnections extends Service {
       return record
     }
     // A version is immutable: a different body under the same id and version
-    // would let an approval deliver content it never saw.
-    if (JSON.stringify(existing.values) !== JSON.stringify(values)) {
+    // would let an approval deliver content it never saw. Compare by sorted
+    // key so the same values in another order remain idempotent.
+    const canonical = (body: Readonly<Record<string, string>>): string => JSON.stringify(
+      Object.keys(body).sort().map(key => [key, body[key]]),
+    )
+    if (canonical(existing.values) !== canonical(values)) {
       throw new ConnectionFlowError('INVALID_SCOPE', 'a resource version is immutable; register a new version')
     }
     return existing
@@ -1994,9 +2000,10 @@ export class FaberLoomConnections extends Service {
    */
   async connectionHistory(ownerId: string, connectionId: string): Promise<readonly ConnectionRegistryEntry[]> {
     const out: ConnectionRegistryEntry[] = []
+    const now = new Date().toISOString()
     for (const [key, record] of (await this.historyTable()).entries()) {
       if (!key.startsWith(`${ownerId}|${connectionId}|`)) continue
-      out.push(record)
+      out.push({ ...record, state: connectionStateAt(record, now) })
     }
     out.sort((left, right) => left.revision - right.revision)
     return out
@@ -2105,7 +2112,7 @@ export class FaberLoomConnections extends Service {
         revision: entry.revision,
         at: now,
       }
-      if (prior === null) await traceTable.put(traceKey, { ownerId, ...trace, connectionId, fields: [...trace.fields] })
+      if (prior === null) await traceTable.put(traceKey, { ownerId, ...trace, connectionId, fields: [...request.fields] })
       if (!decision.allowed) return { decision, values: {}, missing: [], trace }
       const values = (await this.valuesTable()).get(`${ownerId}|${request.resourceId}|${request.resourceVersion}`)?.values ?? {}
       const delivered: Record<string, string> = {}
@@ -2197,7 +2204,7 @@ export class FaberLoomConnections extends Service {
           revision: entry.revision,
           reason: decision.reason,
           allowed: decision.allowed,
-          fields: [...decision.fields],
+          fields: [...request.fields],
           resourceId: request.resourceId,
           resourceVersion: request.resourceVersion,
           caseId: request.caseId,
@@ -2287,22 +2294,27 @@ export class FaberLoomConnections extends Service {
       if (prior === null && entry.singleUse && singleUseConsumed(await this.tracesOf(ownerId, connectionId))) {
         decision = { allowed: false, reason: 'SINGLE_USE_CONSUMED', fields: [] }
       }
-      if (prior === null) {
+      /** Persist the final decision once, before any content is returned. */
+      const persistTrace = async (final: DeliveryDecision): Promise<void> => {
+        if (prior !== null) return
         await traceTable.put(traceKey, {
           ownerId,
           traceId: input.traceId,
           connectionId,
           revision: entry.revision,
-          reason: decision.reason,
-          allowed: decision.allowed,
-          fields: [...decision.fields],
+          reason: final.reason,
+          allowed: final.allowed,
+          fields: [...input.fields],
           resourceId: input.resourceId,
           resourceVersion: input.resourceVersion,
           caseId: input.caseId,
           at: new Date().toISOString(),
         })
       }
-      if (!decision.allowed) return { decision, copy: null }
+      if (!decision.allowed) {
+        await persistTrace(decision)
+        return { decision, copy: null }
+      }
       const existing = (await this.copyTable()).get(`${ownerId}|${input.copyId}`)
       if (existing !== undefined) {
         // A copy id is not a shared handle: the same id under another
@@ -2312,10 +2324,16 @@ export class FaberLoomConnections extends Service {
           || existing.resourceVersion !== input.resourceVersion) {
           throw new ConnectionFlowError('INVALID_SCOPE', 'copy id belongs to another element')
         }
+        await persistTrace(decision)
         return { decision, copy: { ...existing } }
       }
       const originContent = (await this.contentsTable()).get(`${ownerId}|${input.resourceId}|${input.resourceVersion}`)
-      if (originContent === undefined) return { decision: { allowed: false, reason: 'COPY_NOT_APPROVED', fields: [] }, copy: null }
+      if (originContent === undefined) {
+        decision = { allowed: false, reason: 'COPY_NOT_APPROVED', fields: [] }
+        await persistTrace(decision)
+        return { decision, copy: null }
+      }
+      await persistTrace(decision)
       const digest = copyDigest(originContent.content)
       const copy: CopyRecord = {
         ownerId,

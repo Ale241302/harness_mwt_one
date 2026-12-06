@@ -3882,8 +3882,8 @@ describe('faberloom panel editors', () => {
     act(() => { runtime.panelInfo.set({ activePanelId: CONNECTIONS }) })
     expect(await view.findByText(faberloomEn['spaceConnections.title'])).toBeTruthy()
 
-    const reduced = view.getAllByLabelText(faberloomEn['spaceConnections.reducedFields'])
-    fireEvent.change(reduced[0]!, { target: { value: 'sku' } })
+    const reduced = view.getByLabelText(faberloomEn['spaceConnections.reducedFieldsOf'].replace('{id}', 'cn-2'))
+    fireEvent.change(reduced, { target: { value: 'sku' } })
     fireEvent.click(view.getByRole('button', {
       name: faberloomEn['spaceConnections.approveReducedOf'].replace('{id}', 'cn-2'),
     }))

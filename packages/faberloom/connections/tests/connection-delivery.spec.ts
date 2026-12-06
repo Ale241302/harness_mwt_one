@@ -15,7 +15,7 @@ import type { CatalogRequester } from '../src/catalog.ts'
 const OWNER = 'owner@muitowork.com'
 
 /** Boot storage plus the connections service. */
-async function harness(spaces?: { readonly get: (actor: unknown, id: string) => Promise<{ readonly companyId?: string } | undefined> }) {
+async function harness(spaces?: { readonly get: (actor: unknown, id: string) => Promise<{ readonly companyId?: string | null } | undefined> }) {
   const ctx = new Context()
   await ctx.plugin(Storage)
   ctx.storage.backend.register('memory', new MemoryStorageBackend(new MemoryMediaPool()))
@@ -210,6 +210,19 @@ describe('W6.1–W6.2 delivery and provenance', () => {
     expect(second.decision).toMatchObject({ allowed: false, reason: 'SINGLE_USE_CONSUMED' })
   })
 
+  it('consumes a single-use connection under two concurrent deliveries', async () => {
+    const connections = await harness()
+    await approved(connections, { singleUse: true })
+    await connections.registerResourceValues(OWNER, { resourceId: 'res-1', version: '1', values: { sku: 'SKU-1', description: 'Uno' } })
+    const [first, second] = await Promise.all([
+      connections.deliverConnection(OWNER, REQUESTER, 'cn-1', delivery({ traceId: 'race-one' })),
+      connections.deliverConnection(OWNER, REQUESTER, 'cn-1', delivery({ traceId: 'race-two' })),
+    ])
+    const allowed = [first, second].filter(result => result.decision.allowed)
+    expect(allowed).toHaveLength(1)
+    expect([first, second].find(result => !result.decision.allowed)?.decision.reason).toBe('SINGLE_USE_CONSUMED')
+  })
+
   it('refuses a delivery after the connection expires', async () => {
     const connections = await harness()
     await approved(connections, { validUntil: new Date(Date.now() - 60_000).toISOString() })
@@ -354,6 +367,23 @@ describe('W6.3 reference and copy', () => {
     expect(two.decision).toMatchObject({ allowed: false, reason: 'SINGLE_USE_CONSUMED' })
   })
 
+  it('does not authorize a copy before the origin content exists', async () => {
+    const connections = await harness()
+    await approved(connections, { form: 'copy' })
+    const first = await connections.copyConnection(OWNER, REQUESTER, 'cn-1', {
+      ...delivery({ traceId: 'late-copy' }),
+      copyId: 'late-copy',
+    })
+    expect(first.decision).toMatchObject({ allowed: false, reason: 'COPY_NOT_APPROVED' })
+    await connections.registerResourceContent(OWNER, { resourceId: 'res-1', version: '1', content: 'llega tarde' })
+    const replay = await connections.copyConnection(OWNER, REQUESTER, 'cn-1', {
+      ...delivery({ traceId: 'late-copy' }),
+      copyId: 'late-copy',
+    })
+    expect(replay.decision).toMatchObject({ allowed: false, reason: 'COPY_NOT_APPROVED' })
+    expect(await connections.readCopy(OWNER, 'late-copy')).toBeNull()
+  })
+
   it('copies the origin content and refuses a mutable version', async () => {
     const connections = await harness()
     await approved(connections, { form: 'copy' })
@@ -375,6 +405,13 @@ describe('W6.3 reference and copy', () => {
     await expect(connections.registerResourceValues(OWNER, {
       resourceId: 'res-1', version: '1', values: { sku: 'NEW' },
     })).rejects.toMatchObject({ code: 'INVALID_SCOPE' })
+  })
+
+  it('fails closed when the destination Space has no company', async () => {
+    const connections = await harness({ get: async () => ({ companyId: null }) })
+    await connections.registerCatalogResource(OWNER, resource())
+    await expect(connections.requestConnection(OWNER, REQUESTER, request()))
+      .rejects.toMatchObject({ code: 'INVALID_SCOPE' })
   })
 
   it('uses the destination Space company for the brand exclusion', async () => {

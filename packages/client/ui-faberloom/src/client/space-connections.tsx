@@ -4,7 +4,7 @@
  * read the provenance a case keeps. Every state comes from the server; this
  * surface never computes an approval on its own.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type {
   CatalogItem, CatalogResourceInput, ConnectionRegistryEntry, FaberLoomConnectionDecision,
   FaberLoomConnectionVersion, FaberLoomSpaceConnectionRequest, InheritanceRecord, ProvenanceRecord,
@@ -48,6 +48,10 @@ export interface SpaceConnectionsProps {
   readonly t: (key: FaberloomKey, params?: Readonly<Record<string, string>>) => string
   /** Spaces the owner may name. */
   readonly spaces: readonly SpaceOption[]
+  /** Whether the overview is still loading. */
+  readonly spacesLoading?: boolean
+  /** Why the overview could not be read, when it failed. */
+  readonly spacesError?: string | null
   /** Server operations. */
   readonly api: SpaceConnectionsApi
 }
@@ -85,7 +89,8 @@ function formKey(form: ConnectionRegistryEntry['form']): FaberloomKey {
 /** One short date, localized by the browser. */
 function shortDate(value: string): string {
   const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString()
+  const lang = typeof document === 'undefined' ? undefined : document.documentElement.lang || undefined
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString(lang)
 }
 
 /**
@@ -93,7 +98,7 @@ function shortDate(value: string): string {
  * @param props - locale, spaces, and server operations.
  * @returns the block.
  */
-export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProps) {
+export function SpaceConnectionsSection({ t, spaces, spacesLoading, spacesError, api }: SpaceConnectionsProps) {
   const [rows, setRows] = useState<readonly ConnectionRegistryEntry[] | null>(null)
   const [catalog, setCatalog] = useState<readonly CatalogItem[] | null>(null)
   const [inheritances, setInheritances] = useState<readonly InheritanceRecord[] | null>(null)
@@ -112,6 +117,7 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
   const [reduced, setReduced] = useState<Record<string, string>>({})
   const [confirming, setConfirming] = useState<string | null>(null)
   const [versions, setVersions] = useState<{ id: string; rows: readonly ConnectionRegistryEntry[]; currentRevision: number; viewed: ConnectionRegistryEntry | null } | null>(null)
+  const versionsRef = useRef<HTMLElement>(null)
   const [provenanceFor, setProvenanceFor] = useState('')
   const [provenance, setProvenance] = useState<readonly ProvenanceRecord[] | null>(null)
   const [resourceSpace, setResourceSpace] = useState('')
@@ -152,10 +158,15 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
     load()
     loadCatalog()
     void api.inheritances().then((result) => {
-      if (result.ok) setInheritances(result.value)
+      if (result.ok) setInheritances(result.value.filter(row => row.state === 'requested'))
       else { setInheritances([]); setError(result.error.message) }
     }).catch((cause: unknown) => { setInheritances([]); setError(String(cause)) })
   }, [api])
+
+  useEffect(() => {
+    if (versions === null) return
+    versionsRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [versions])
 
   /** Run one write with the busy guard and the shared feedback. */
   const write = (operation: Promise<Result<unknown>>, done: (value: unknown) => void): void => {
@@ -196,6 +207,7 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
   }
 
   const submit = (): void => {
+    setConfirming(null)
     const parsed = parseResources(resources)
     const pickedFields = parseFields(fields)
     if (origin.length === 0 || destination.length === 0 || parsed.ids.length === 0
@@ -221,17 +233,24 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
   }
 
   const decide = (row: ConnectionRegistryEntry, kind: FaberLoomConnectionDecision['kind']): void => {
-    void api.fingerprint(row.connectionId).then((fingerprint) => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    setConfirming(null)
+    void api.fingerprint(row.connectionId).then(async (fingerprint) => {
       if (!fingerprint.ok) { setError(fingerprint.error.message); return }
       const picked = kind === 'approve-reduced' ? parseFields(reduced[row.connectionId] ?? '') : undefined
-      write(api.decide(row.connectionId, {
+      const result = await api.decide(row.connectionId, {
         kind,
         expectedRevision: row.revision,
         expectedFingerprint: fingerprint.value,
         ...(picked === undefined ? {} : { fields: picked }),
-        ...(kind === 'reject' ? { reason: t('spaceConnections.rejectedReason') } : {}),
-      }), () => { load() })
-    }).catch((cause: unknown) => { setError(String(cause)) })
+      })
+      if (!result.ok) { setError(result.error.message); return }
+      setNotice(t('spaceConnections.saved'))
+      load()
+    }).catch((cause: unknown) => { setError(String(cause)) }).finally(() => { setBusy(false) })
   }
 
   const revoke = (id: string): void => {
@@ -239,6 +258,7 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
   }
 
   const openVersions = (id: string): void => {
+    setConfirming(null)
     // The live row, not the last item of the history, decides which revision is
     // current: another tab may have advanced it after this panel loaded.
     void Promise.all([api.history(id), api.list()]).then(([history, live]) => {
@@ -269,6 +289,7 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
   }
 
   const loadProvenance = (): void => {
+    setConfirming(null)
     if (provenanceFor.trim().length === 0) return
     void api.provenance(provenanceFor.trim()).then((result) => {
       if (result.ok) setProvenance(result.value)
@@ -277,13 +298,19 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
   }
 
   const approveInheritance = (row: InheritanceRecord): void => {
-    void api.inheritanceFingerprint(row.id).then((result) => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    setConfirming(null)
+    void api.inheritanceFingerprint(row.id).then(async (result) => {
       if (!result.ok) { setError(result.error.message); return }
       if (result.value.entry.revision !== row.revision) { setError(t('spaceConnections.stale')); return }
-      write(api.decideInheritance(row.id, row.revision, result.value.fingerprint), () => {
-        setInheritances(current => (current ?? []).filter(item => item.id !== row.id))
-      })
-    }).catch((cause: unknown) => { setError(String(cause)) })
+      const decided = await api.decideInheritance(row.id, row.revision, result.value.fingerprint)
+      if (!decided.ok) { setError(decided.error.message); return }
+      setNotice(t('spaceConnections.saved'))
+      setInheritances(current => (current ?? []).filter(item => item.id !== row.id))
+    }).catch((cause: unknown) => { setError(String(cause)) }).finally(() => { setBusy(false) })
   }
 
   const revokeInheritance = (row: InheritanceRecord): void => {
@@ -302,9 +329,20 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
     <section className={styles.spaceConnectionsSection}>
       <h2 className={styles.spaceConnectionsTitle}>{t('spaceConnections.title')}</h2>
       <p className={styles.spaceConnectionsIntro}>{t('spaceConnections.intro')}</p>
-      {error === null ? null : <StateBlock kind="error" title={t('spaceConnections.errorTitle')} text={error} />}
+      {error === null ? null : (
+        <StateBlock
+          kind="error"
+          title={t('spaceConnections.errorTitle')}
+          text={error}
+          action={<button className={styles.secondary} type="button" onClick={() => { setError(null); load(); loadCatalog() }}>{t('spaceConnections.retry')}</button>}
+        />
+      )}
       {notice === null ? null : <p className={styles.spaceConnectionsNotice} role="status">{notice}</p>}
-      {spaces.length === 0 ? <p className={styles.mesaHintLine}>{t('spaceConnections.noSpaces')}</p> : null}
+      {spacesError !== undefined && spacesError !== null
+        ? <StateBlock kind="error" title={t('spaceConnections.spacesErrorTitle')} text={spacesError} />
+        : spacesLoading === true
+          ? <StateBlock kind="loading" title={t('state.loading')} />
+          : spaces.length === 0 ? <p className={styles.mesaHintLine}>{t('spaceConnections.noSpaces')}</p> : null}
 
       <details className={styles.spaceConnectionsForm}>
         <summary>{t('spaceConnections.request')}</summary>
@@ -388,39 +426,42 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
         </div>
         {catalog === null
           ? <StateBlock kind="loading" title={t('state.loading')} />
-          : catalog.length === 0
-            ? <p className={styles.mesaHintLine}>{t('spaceConnections.catalogNone')}</p>
-            : (
-              <ul className={styles.spaceConnectionsCatalog}>
-                <li className={styles.spaceConnectionsCatalogHead}>
-                  <span>{t('spaceConnections.catalogResource')}</span>
-                  <span>{t('spaceConnections.catalogAlias')}</span>
-                  <span>{t('spaceConnections.catalogClass')}</span>
-                  <span>{t('spaceConnections.catalogFields')}</span>
-                </li>
-                {catalog.map(item => (
-                  <li key={`${item.id}@${item.version}`}>
-                    <button className={styles.ghost} type="button" aria-label={t('spaceConnections.useResource', { resource: `${item.id}@${item.version}` })} onClick={() => {
-                      setResources(current => current.trim().length === 0 ? `${item.id}@${item.version}` : `${current}, ${item.id}@${item.version}`)
-                      setFields(item.fields.join(', '))
-                    }}>{`${item.id}@${item.version}`}</button>
-                    <span>{item.alias}</span>
-                    <span>{item.dataClass}</span>
-                    <span>{item.fields.join(', ')}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+          : error !== null
+            ? null
+            : catalog.length === 0
+              ? <p className={styles.mesaHintLine}>{t('spaceConnections.catalogNone')}</p>
+              : (
+                <>
+                  <div className={styles.spaceConnectionsCatalogHead} aria-hidden="true">
+                    <span>{t('spaceConnections.catalogResource')}</span>
+                    <span>{t('spaceConnections.catalogAlias')}</span>
+                    <span>{t('spaceConnections.catalogClass')}</span>
+                    <span>{t('spaceConnections.catalogFields')}</span>
+                  </div>
+                  <ul className={styles.spaceConnectionsCatalog}>
+                    {catalog.map(item => (
+                      <li key={`${item.id}@${item.version}`}>
+                        <button className={styles.ghost} type="button" aria-label={t('spaceConnections.useResource', { resource: `${item.id}@${item.version}` })} onClick={() => {
+                          setResources(current => current.trim().length === 0 ? `${item.id}@${item.version}` : `${current}, ${item.id}@${item.version}`)
+                          setFields(current => [...new Set([...parseFields(current), ...item.fields])].join(', '))
+                          setNotice(t('spaceConnections.resourcePicked', { resource: `${item.id}@${item.version}` }))
+                        }}>{`${item.id}@${item.version}`}</button>
+                        <span>{item.alias}</span>
+                        <span>{item.dataClass}</span>
+                        <span>{item.fields.join(', ')}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
       </details>
 
       <h3 className={styles.spaceConnectionsHeading}>{t('spaceConnections.pending')}</h3>
       {rows === null
         ? <StateBlock kind="loading" title={t('state.loading')} />
-        : error !== null
-          ? null
-          : pending.length === 0
-            ? <p className={styles.mesaHintLine}>{t('spaceConnections.pendingNone')}</p>
-            : pending.map(row => (
+        : pending.length === 0
+          ? error === null ? <p className={styles.mesaHintLine}>{t('spaceConnections.pendingNone')}</p> : null
+          : pending.map(row => (
               <article key={row.connectionId} className={styles.spaceConnectionsRow}>
                 <div className={styles.spaceConnectionsMeta}>
                   <Chip tone="accent">{t(stateKey(row.state))}</Chip>
@@ -440,7 +481,7 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
                   <Field label={t('spaceConnections.reducedFields')}>
                     <input
                       type="text"
-                      aria-label={t('spaceConnections.reducedFields')}
+                      aria-label={actionName('spaceConnections.reducedFieldsOf', row.connectionId)}
                       value={reduced[row.connectionId] ?? ''}
                       onChange={(event) => { setReduced(current => ({ ...current, [row.connectionId]: event.target.value })) }}
                     />
@@ -458,11 +499,9 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
       <h3 className={styles.spaceConnectionsHeading}>{t('spaceConnections.active')}</h3>
       {rows === null
         ? <StateBlock kind="loading" title={t('state.loading')} />
-        : error !== null
-          ? null
-          : live.length === 0
-            ? <p className={styles.mesaHintLine}>{t('spaceConnections.activeNone')}</p>
-            : live.map(row => (
+        : live.length === 0
+          ? error === null ? <p className={styles.mesaHintLine}>{t('spaceConnections.activeNone')}</p> : null
+          : live.map(row => (
               <article key={row.connectionId} className={styles.spaceConnectionsRow}>
                 <div className={styles.spaceConnectionsMeta}>
                   <Chip tone={row.state === 'approved' ? 'accent' : 'muted'}>{t(stateKey(row.state))}</Chip>
@@ -485,8 +524,11 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
             ))}
 
       {versions === null ? null : (
-        <section className={styles.spaceConnectionsVersions} aria-label={t('spaceConnections.versions')}>
-          <h3 className={styles.spaceConnectionsHeading}>{t('spaceConnections.versions')}</h3>
+        <section ref={versionsRef} className={styles.spaceConnectionsVersions} aria-label={t('spaceConnections.versions')}>
+          <h3 className={styles.spaceConnectionsHeading}>
+            {t('spaceConnections.versions')}
+            <button className={styles.ghost} type="button" onClick={() => { setVersions(null) }}>{t('spaceConnections.closeVersions')}</button>
+          </h3>
           <ul>
             {versions.rows.map(row => {
               const current = row.revision === versions.currentRevision
@@ -509,7 +551,6 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
               {versions.viewed.revision === versions.currentRevision
                 ? t('spaceConnections.currentSuffix')
                 : t('spaceConnections.oldSuffix')}
-              <button className={styles.ghost} type="button" onClick={() => { setVersions(null) }}>{t('spaceConnections.closeVersions')}</button>
             </p>
           )}
         </section>
@@ -519,11 +560,11 @@ export function SpaceConnectionsSection({ t, spaces, api }: SpaceConnectionsProp
       {inheritances === null
         ? <StateBlock kind="loading" title={t('state.loading')} />
         : inheritances.length === 0
-          ? <p className={styles.mesaHintLine}>{t('spaceConnections.inheritancesNone')}</p>
+          ? error === null ? <p className={styles.mesaHintLine}>{t('spaceConnections.inheritancesNone')}</p> : null
           : inheritances.map(row => (
             <article key={row.id} className={styles.spaceConnectionsRow}>
               <div className={styles.spaceConnectionsMeta}>
-                <Chip tone="accent">{t('spaceConnections.state.requested')}</Chip>
+                <Chip tone="accent">{t(stateKey(row.state === 'requested' ? 'requested' : 'approved'))}</Chip>
                 <span>{t('spaceConnections.inheritanceLine', { ancestor: row.ancestorSpaceId, descendant: row.descendantSpaceId })}</span>
                 <span>{row.kinds.join(', ')}</span>
                 <span>{t('spaceConnections.revisionLine', { version: String(row.revision) })}</span>

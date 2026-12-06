@@ -4749,7 +4749,14 @@ export class FaberLoomViewService extends TypertRemoteService {
   @Remote('registerSpaceResource')
   async registerSpaceResource(input: CatalogResourceInput): Promise<CatalogResourceInput> {
     if (this.actor().readOnly) throw new Error('faberloom: identity is read-only and cannot register resources')
-    return await this.connectionsService().registerCatalogResource(this.actor().id, input)
+    // The resource's company is the origin Space's company, resolved on the
+    // server; a caller cannot register a Marluvas resource as company-less and
+    // dodge the cross-brand exclusion.
+    const space = await this.ctx.faberloomSpaces.get(this.actor(), input.spaceId as never)
+    return await this.connectionsService().registerCatalogResource(this.actor().id, {
+      ...input,
+      companyId: space.companyId ?? input.companyId,
+    })
   }
 
   @Remote('connectionCatalog')

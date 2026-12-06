@@ -126,6 +126,17 @@ describe('W6.1 connection flow', () => {
       .rejects.toMatchObject({ code: 'FIELDS_OUTSIDE_PROJECTION' })
   })
 
+  it('refuses a copy that names more than one element', async () => {
+    const connections = await harness()
+    await connections.registerCatalogResource(OWNER, resource('res-1', '1'))
+    await connections.registerCatalogResource(OWNER, resource('res-2', '2'))
+    await expect(connections.requestConnection(OWNER, REQUESTER, request({
+      form: 'copy',
+      resourceIds: ['res-1', 'res-2'],
+      resourceVersions: { 'res-1': '1', 'res-2': '2' },
+    }))).rejects.toMatchObject({ code: 'INVALID_SCOPE' })
+  })
+
   it('refuses an origin equal to the destination', async () => {
     const connections = await harness()
     await expect(connections.requestConnection(OWNER, REQUESTER, request({ destinationSpaceId: 'sp-origin' })))

@@ -13792,6 +13792,8 @@ function connectionsScreen() {
         <SpaceConnectionsSection
           t={t}
           spaces={(overviewState.overview?.spaces ?? []).map(space => ({ id: space.id, title: space.title }))}
+          spacesLoading={overviewState.overview === null && overviewState.error === null}
+          spacesError={overviewState.error}
           api={spaceConnections}
         />
         <Modal

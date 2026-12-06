@@ -188,6 +188,17 @@ describe('W6.2 approved inheritance', () => {
     expect(resolution.contributions.map(entry => entry.id)).not.toContain('rule:secret')
   })
 
+  it('excludes one memory contribution while keeping the rest', async () => {
+    const harness = await bootBoard()
+    const parent = await harness.spaces.create(OWNER, { title: 'Padre' })
+    const kept = await harness.spaces.remember(OWNER, 'memoria que queda', [parent.id])
+    const dropped = await harness.spaces.remember(OWNER, 'memoria que se excluye', [parent.id])
+    const child = await harness.spaces.create(OWNER, { title: 'Hijo', parentId: parent.id })
+    await approve(harness, child.id, parent.id)
+    await harness.spaces.update(OWNER, child.id, { excluded: [`memory:${dropped.id}` as FaberLoomSpaceId] })
+    expect((await harness.spaces.effectiveMemory(OWNER, child.id)).map(entry => entry.id)).toEqual([kept.id])
+  })
+
   it('a memory-only approval delivers memory but not context', async () => {
     const harness = await bootBoard()
     const parent = await harness.spaces.create(OWNER, { title: 'Padre' })
